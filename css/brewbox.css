@@ -5,17 +5,20 @@
   --nachschlagen: "Source Sans 3", "Noto Sans", system-ui, sans-serif;
   --vorlesen: Literata, Georgia, serif;
   --grund: #14181d; --blatt: #232a31; --feld: #1b2127; --tinte: #e8e1d3; --leise: #aab4bb; --linie: #43505a;
-  --haupt: #9cc9e6; --auf-haupt: #0f2230; --fokus: #f2c14e;
+  --stimme-2: #d6bdec; --stimme-3: #a5d8d0; --haupt: #9cc9e6; --auf-haupt: #0f2230; --fokus: #f2c14e;
   --warnung: #3a300f; --warnung-linie: #e9bd55;
   --person: #24506e; --auf-person: #e8f3fa;
   --ort: #8db7ce; --auf-ort: #0d222e;
   --szene: #e9bd55; --auf-szene: #2b2005;
+  --skript: #6a4a80; --auf-skript: #f5edfa;
+  --statblock: #dc8a72; --auf-statblock: #2c0f07;
   --notiz: #414c55; --auf-notiz: #f0ebe0;
   color-scheme: dark;
 }
 :root[data-licht=tag] {
   --grund: #ebe6da; --blatt: #fffdf7; --feld: #fffdf7; --tinte: #1d2327; --leise: #525d65; --linie: #b9b2a3;
-  --haupt: #24506e; --auf-haupt: #fff; --fokus: #24506e;
+  --stimme-2: #6a4a80; --stimme-3: #1f5f58; --haupt: #24506e; --auf-haupt: #fff; --fokus: #24506e;
+  --statblock: #a3452c; --auf-statblock: #fff;
   --warnung: #fdf0cc; --warnung-linie: #a87c0d;
   color-scheme: light;
 }
@@ -72,7 +75,9 @@ svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; s
 [data-art=person] > svg { background: var(--person) !important; color: var(--auf-person) !important; }
 [data-art=ort] > svg { background: var(--ort) !important; color: var(--auf-ort) !important; }
 [data-art=szene] > svg { background: var(--szene) !important; color: var(--auf-szene) !important; }
-#akte[data-art=szene] #text { font: 20px/1.6 var(--vorlesen); }
+[data-art=skript] > svg { background: var(--skript) !important; color: var(--auf-skript) !important; }
+[data-art=statblock] > svg { background: var(--statblock) !important; color: var(--auf-statblock) !important; }
+#akte:is([data-art=szene], [data-art=skript]) #text { font: 20px/1.6 var(--vorlesen); }
 .treffer small { color: var(--leise); font-size: 14px; }
 #art { display: inline-flex; gap: 8px; align-items: center; color: var(--leise); font-weight: 600; margin-right: auto; }
 #zurueck { display: none; }
@@ -92,18 +97,88 @@ svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; s
 /* Spieltisch */
 .spieltisch #leer { padding: 18vh 20px; text-align: center; font-size: 21px; color: var(--leise); }
 #matte { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 16px; padding: 16px; align-items: start; }
-.karte { background: var(--blatt); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
-:root[data-licht=tag] .karte { outline: 1px solid var(--linie); }
-.karte header { display: flex; gap: 8px; align-items: center; padding: 8px 16px; font-weight: 600; background: var(--notiz); color: var(--auf-notiz); }
-.karte[data-art=person] header { background: var(--person); color: var(--auf-person); }
-.karte[data-art=ort] header { background: var(--ort); color: var(--auf-ort); }
-.karte[data-art=szene] header { background: var(--szene); color: var(--auf-szene); }
-.karte h2 { font-size: 25px; font-weight: 600; line-height: 1.2; padding: 14px 16px 4px; overflow-wrap: anywhere; }
-.karte p { padding: 0 16px 14px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 19px; }
-.karte[data-art=szene] p { font: 21px/1.6 var(--vorlesen); }
-.karte footer { display: flex; gap: 8px; padding: 0 12px 12px; margin-top: auto; }
-.karte footer button { background: none; color: var(--leise); font-size: 16px; }
-.karte.gross { grid-column: 1 / -1; order: -1; }
+.karte { --kopf: var(--notiz); --auf-kopf: var(--auf-notiz); display: flex; flex-direction: column; height: 590px; }
+.karte[data-art=person] { --kopf: var(--person); --auf-kopf: var(--auf-person); }
+.karte[data-art=ort] { --kopf: var(--ort); --auf-kopf: var(--auf-ort); }
+.karte[data-art=szene] { --kopf: var(--szene); --auf-kopf: var(--auf-szene); }
+.karte[data-art=skript] { --kopf: var(--skript); --auf-kopf: var(--auf-skript); }
+.karte[data-art=statblock] { --kopf: var(--statblock); --auf-kopf: var(--auf-statblock); }
+.karte header { flex: none; display: flex; gap: 8px; align-items: center; min-height: 44px; padding: 0 16px; background: var(--kopf); color: var(--auf-kopf); }
+.was { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pegel { margin-left: auto; margin-right: -12px; border: 0; background: none; font-size: 16px; padding: 0 12px; flex: none; }
+.pegel span { letter-spacing: 2px; font-size: 18px; }
+.leib { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--blatt); }
+/* Akte: ein Reiter ragt oben heraus */
+.karte.akte header { align-self: flex-start; max-width: 75%; border-radius: 10px 10px 0 0; padding-right: 22px; min-height: 40px; }
+.karte.akte .leib { border-top: 4px solid var(--kopf); border-radius: 0 10px 10px 10px; }
+/* Spielkarte: voller Kopf */
+.karte.spiel { border-radius: 10px; overflow: clip; }
+/* Regelkarte: Doppelrahmen, eckig, Kopf ohne Fläche */
+.karte.regel { border: 7px double var(--statblock); border-radius: 2px; background: var(--blatt); }
+.karte.regel header { background: none; color: inherit; border-bottom: 1px solid var(--statblock); margin: 0 10px; padding: 0 2px; min-height: 40px; }
+.karte.regel header svg { color: var(--statblock); }
+:root[data-licht=tag] .karte:not(.akte, .regel), :root[data-licht=tag] .karte.akte .leib { outline: 1px solid var(--linie); }
+
+.karte h2 { font-size: 25px; font-weight: 600; line-height: 1.2; padding: 12px 16px 6px; overflow-wrap: anywhere; }
+.karte dl { margin: 0; }
+.karte dt { font-size: 15px; line-height: 1.3; color: var(--leise); font-weight: 600; }
+.karte dd { margin: 0; }
+.fest { padding: 0 16px 8px; font-size: 19px; line-height: 1.35; }
+.fest .feld { display: grid; grid-template-columns: 4.6em 1fr; align-items: baseline; padding: 2px 0; }
+.karte.regel .fest .feld { grid-template-columns: 6em 1fr; }
+.karte.spiel .fest .feld { display: block; }
+.karte.spiel .fest .feld:first-child dd { font-size: 21px; font-weight: 600; }
+.kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(76px, 1fr)); gap: 8px; padding: 2px 16px 10px; }
+.kacheln .feld { background: var(--grund); border-radius: 6px; padding: 4px 8px 6px; text-align: center; }
+.kacheln dd { font-size: 24px; font-weight: 700; line-height: 1.15; white-space: nowrap; }
+.kacheln dt { font-size: 14px; }
+.reiter { flex: none; display: flex; gap: 4px; margin: 2px 12px 0; border-bottom: 1px solid var(--linie); }
+.reiter button { flex: 1; border: 0; border-radius: 6px 6px 0 0; background: none; color: var(--leise); padding: 6px 8px; font-size: 17px; line-height: 1.2; }
+.reiter button[aria-pressed=true] { color: var(--tinte); font-weight: 700; box-shadow: inset 0 -4px var(--haupt); }
+.inhalt { flex: 1; min-height: 0; overflow-y: auto; padding: 10px 16px; font-size: 19px; line-height: 1.4; overflow-wrap: anywhere; }
+.inhalt p { white-space: pre-wrap; margin-bottom: 10px; }
+.inhalt h3, .inhalt h4 { font-size: 16px; color: var(--leise); font-weight: 700; margin: 8px 0 2px; }
+.inhalt section:first-child > :first-child { margin-top: 0; }
+.inhalt ul { margin: 0 0 8px; padding-left: 1.1em; }
+.inhalt li { margin-bottom: 2px; }
+.inhalt dl { margin: 8px 0; padding-left: 12px; border-left: 4px solid var(--warnung-linie); }
+.vorlesen, .karte[data-art=skript] .inhalt { font: 21px/1.6 var(--vorlesen); }
+.karte footer { flex: none; display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 12px 12px; background: var(--blatt); border-radius: 0 0 10px 10px; }
+.karte footer button { background: none; color: var(--leise); font-size: 16px; padding: 8px 12px; }
+.karte footer .weiter { margin-left: auto; color: var(--tinte); border-color: var(--haupt); }
+
+/* Skript. Regie, Pausen und Sprecher stehen in der schlichten Schrift: Buchschrift heißt vorlesen. */
+.karte[data-art=skript] .inhalt h3 { font: 700 16px/1.3 var(--nachschlagen); margin: 22px 0 8px; padding-top: 10px; border-top: 1px solid var(--linie); }
+.karte[data-art=skript] .inhalt h3:first-child { margin-top: 0; border: 0; padding: 0; }
+.sprecher { font: 700 16px/1.3 var(--nachschlagen); letter-spacing: .04em; margin: 12px 0 6px; }
+[data-stimme="1"] { color: var(--stimme-2); }
+[data-stimme="2"] { color: var(--stimme-3); }
+.inhalt .atem { margin-bottom: .55em; }
+.inhalt .formel { margin: .2em 0 .6em; padding: .15em .5em; border-left: 5px solid var(--szene); background: var(--warnung); color: var(--tinte); }
+.inhalt .regie { font: 16px/1.4 var(--nachschlagen); color: var(--leise); background: var(--grund); border-radius: 6px; padding: 8px 12px; margin: 10px 0 12px; }
+.regie .wort { font-weight: 700; margin-right: 8px; }
+.pause { display: flex; align-items: center; gap: 10px; font: 600 15px/1.2 var(--nachschlagen); color: var(--leise); margin: 12px 0; }
+.pause::before, .pause::after { content: ""; flex: 1; border-top: 2px dashed var(--linie); }
+.pause.lang { margin: 26px 0; color: var(--tinte); }
+.pause.lang::before, .pause.lang::after { border-top: 5px double var(--leise); }
+.amtisch { font: 18px/1.45 var(--nachschlagen); margin-top: 24px; border: 1px solid var(--linie); border-radius: 8px; padding: 0 12px; }
+.amtisch summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.amtisch summary::before { content: "▸"; margin-right: 8px; }
+.amtisch[open] summary::before { content: "▾"; }
+
+/* iPad mini hochkant: zwei Karten nebeneinander */
+@media (min-width: 700px) and (max-width: 800px) { #matte { grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px; } }
+
+/* Groß gezogen: alles auf einmal, die Seite rollt statt der Karte */
+.karte.gross { grid-column: 1 / -1; order: -1; height: auto; }
+.karte.gross .leib > * { width: 100%; max-width: 900px; margin-inline: auto; }
 .karte.gross h2 { font-size: 36px; }
-.karte.gross h2, .karte.gross p { width: 100%; max-width: 800px; margin-inline: auto; }
-.karte.gross p { font-size: 32px; }
+.karte.gross .inhalt { overflow: visible; font-size: 24px; }
+.karte.gross .fest, .karte.gross .fest .feld:first-child dd { font-size: 24px; }
+.karte.gross .inhalt :is(h3, h4) { font-size: 20px; }
+.karte.gross .vorlesen, .karte.gross[data-art=skript] .inhalt { font-size: 32px; }
+.karte.gross[data-art=skript] .inhalt .regie { font-size: 21px; }
+.karte.gross .sprecher { font-size: 20px; }
+.karte.gross .pause { font-size: 18px; }
+.karte.gross .reiter { position: sticky; top: 0; z-index: 1; background: var(--blatt); }
+.karte.gross footer { position: sticky; bottom: 0; border-top: 1px solid var(--linie); }

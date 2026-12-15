@@ -12,10 +12,12 @@ let tippUhr = null;
 async function zeigeListe() {
   const suche = $('#suche').value.trim().toLocaleLowerCase('de');
   const tisch = (await angabe('tisch')) ?? [];
+  // Treffer im Namen zuerst, bloße Erwähnungen danach.
+  const rang = (e) => { const i = (e.felder.name ?? '').toLocaleLowerCase('de').indexOf(suche); return i === 0 ? 0 : i > 0 ? 1 : 2; };
   const treffer = (await alle())
     .map((e) => ({ ...e, ...lies(e.text), roh: e.text }))
     .filter((e) => !suche || e.roh.toLocaleLowerCase('de').includes(suche))
-    .sort((a, b) => (a.felder.name ?? '').localeCompare(b.felder.name ?? '', 'de'));
+    .sort((a, b) => rang(a) - rang(b) || (a.felder.name ?? '').localeCompare(b.felder.name ?? '', 'de'));
   $('#liste').replaceChildren(...treffer.map((e) => {
     const art = artVon(e.felder);
     return el('li', {}, el('button', { className: 'treffer', 'data-art': art, onclick: () => oeffne(e.pfad), 'aria-current': String(e.pfad === offen) },

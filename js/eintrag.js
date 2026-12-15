@@ -1,9 +1,12 @@
 // Ein Eintrag ist eine Markdown-Datei: oben Felder zwischen ---, darunter freier Text.
+// Die Familie bestimmt die Form der Karte: akte = Reiter, spiel = voller Kopf, regel = Doppelrahmen.
 export const ARTEN = {
-  person: { name: 'Person', bild: 'M12 4a4 4 0 1 1-.1 0M4 21q0-8 8-8t8 8' },
-  ort: { name: 'Ort', bild: 'M12 22q-7-7-7-12a7 7 0 0 1 14 0q0 5-7 12M12 10v.1' },
-  szene: { name: 'Szene', bild: 'M6 4l13 8-13 8z' },
-  notiz: { name: 'Notiz', bild: 'M5 4h14v11l-5 5H5zM19 15h-5v5' },
+  person: { name: 'Person', familie: 'akte', bild: 'M12 4a4 4 0 1 1-.1 0M4 21q0-8 8-8t8 8' },
+  ort: { name: 'Ort', familie: 'akte', bild: 'M12 22q-7-7-7-12a7 7 0 0 1 14 0q0 5-7 12M12 10v.1' },
+  szene: { name: 'Szene', familie: 'spiel', bild: 'M6 4l13 8-13 8z' },
+  skript: { name: 'Skript', familie: 'spiel', bild: 'M4 6h16M4 12h16M4 18h9' },
+  notiz: { name: 'Notiz', familie: 'spiel', bild: 'M5 4h14v11l-5 5H5zM19 15h-5v5' },
+  statblock: { name: 'Statblock', familie: 'regel', bild: 'M12 3l8 3v6q0 6-8 9-8-3-8-9V6z' },
 };
 
 export function lies(text) {

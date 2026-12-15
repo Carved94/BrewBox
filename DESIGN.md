@@ -4,13 +4,14 @@ Leitsatz: Form folgt Funktion. Schmuck ist erlaubt, wenn er nichts verlangsamt.
 
 1. **Schrift zeigt die Aufgabe.** Buchschrift (Literata) heißt vorlesen: Szenen, Skripte, Teleprompter. Schlichte Schrift (Source Sans 3) heißt nachschlagen: alles andere.
 2. **Nacht ist Standard,** Tag ist ein Schalter. Gebrochenes Weiß auf Dunkelgrau, nie Weiß auf Schwarz. Ausdrucke und Handouts sind immer hell.
-3. **Große Schrift.** Auf dem Spieltisch ab 19 px, Vorlesetext ab 21 px, groß gezogen 32 px. Nirgends unter 14 px.
+3. **Große Schrift.** Auf dem Spieltisch ab 19 px, Vorlesetext ab 21 px. Groß gezogen: Vorlesetext 32 px, Nachschlagen 24 px. Beschriftungen dürfen kleiner sein. Nirgends unter 14 px.
 4. **Kartenart dreifach erkennbar:** Symbol, Wort und Kopffarbe. Die Kopffarben unterscheiden sich auch in der Helligkeit, nie nur im Farbton. Kein Rot gegen Grün.
-5. **Form zeigt die Familie:** Akte mit Reiter, Spielkarte mit vollem Kopf, Regelkarte mit Doppelrahmen.
+5. **Form zeigt die Familie:** Akte mit Reiter, Spielkarte mit vollem Kopf, Regelkarte mit Doppelrahmen, eckig und ohne farbige Kopffläche. Alle Karten im Jetzt sind gleich groß. Passt der Text nicht, erscheint „Weiter“, abgeschnitten wird nie ohne Hinweis.
 6. **Spieltisch luftig, Kasten kompakt.** Der Tisch wird aus Abstand gelesen, der Kasten steht nah.
 7. **Eine Hauptfarbe für Handlungen** (helles Blau). Gelb heißt Achtung oder Szene, sonst nichts.
 8. **Welten haben eigene Stimmung:** eine Akzentfarbe und ein Titelbild je Welt. Bedienung und Kartenfarben bleiben überall gleich.
 9. **Flächen statt Effekte.** Keine Verläufe, keine Texturen, keine Zierschrift. Bewegung nur, wenn sie zeigt, wohin eine Karte geht.
 10. **Finger zuerst:** Tippflächen ab 44 px, nichts nur über Mausschweben.
+11. **Skript:** Nur Gesprochenes steht in Buchschrift. Sprecher, Regie und Pausen stehen in schlichter Schrift, damit nichts davon aus Versehen vorgelesen wird. Die zweite Stimme ist violett, die dritte türkis, der Name steht immer dabei.
 
 Alle Farben stehen als Variablen oben in `css/brewbox.css`.
