@@ -11,9 +11,12 @@ import { ARTEN, artVon, lies, symbol, el } from './eintrag.js';
 import { starte } from './rahmen.js';
 
 const $ = (s) => document.querySelector(s);
+// Im Spieltisch steckt der Kasten als schmale Spalte: nur Suche und Akte, ohne die zweite Arbeitsweise.
+const nur = new URLSearchParams(location.search).has('nur');
+document.body.classList.toggle('nur', nur);
 let vorschau = null, vorschauStand = {}; // Karte in der Vorschau beim Vorbereiten
 const auswahl = new Set(), filter = new Set(); // gewählte Karten und Arten beim Vorbereiten
-const modus = () => (localStorage.getItem('brewbox-modus') === 'session' ? 'session' : 'welt');
+const modus = () => (!nur && localStorage.getItem('brewbox-modus') === 'session' ? 'session' : 'welt');
 
 // ---- Session vorbereiten: die Liste links ----
 async function zeigeListe() {

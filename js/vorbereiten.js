@@ -20,6 +20,7 @@ const maskiere = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export function vorbereiten(wurzel, auswahl, f) {
   const wahl = el('select', { 'aria-label': 'Playmat wählen', onchange: () => { const w = wahl.value; wahl.blur(); waehlePlaymat(w); } });
   const stand = el('span', { className: 'verteilt', role: 'status' });
+  const zwecke = el('span', { className: 'verteilt zwecke' });
   const brett = el('div', { className: 'brett' });
   const feld = el('input', { placeholder: 'Neue Hand, z. B. Tag 3', 'aria-label': 'Name der neuen Hand', autocomplete: 'off' });
   const anlegen = el('button', { className: 'haupt' });
@@ -33,7 +34,7 @@ export function vorbereiten(wurzel, auswahl, f) {
     await tue(p ? [p.pfad] : [], () => neueHand(name, karten.reduce((s, k, i) => { (s[i % 3] ??= []).push(k); return s; }, [])));
     f.geaendert();
   } }, feld, anlegen);
-  wurzel.replaceChildren(el('div', { className: 'brettkopf' }, wahl, stand, neu), brett);
+  wurzel.replaceChildren(el('div', { className: 'brettkopf' }, wahl, stand, zwecke, neu), brett);
 
   async function lege(hand, karten) {
     auswahl.clear();
@@ -53,6 +54,10 @@ export function vorbereiten(wurzel, auswahl, f) {
     wahl.value = p?.pfad ?? ALLE;
     const verteilt = new Set(abschnitte.flatMap((a) => a.haende.flatMap((h) => spaltenAus(nachPfad.get(h).text).flat())));
     stand.textContent = `${[...verteilt].filter((x) => da.has(x)).length} von ${karten.length} Karten verteilt`;
+    // Ein Abend nur aus Dread ermüdet. Die Zählung zeigt, ob die Mischung stimmt.
+    const szenen = [...verteilt].map((x) => liste.find((e) => e.pfad === x)).filter((e) => e && lies(e.text).felder.art === 'szene').map((e) => lies(e.text).felder.zweck || 'ohne Zweck');
+    const zahl = new Map(); for (const z of szenen) zahl.set(z, (zahl.get(z) ?? 0) + 1);
+    zwecke.textContent = szenen.length ? `Szenen: ${[...zahl].sort((a, b) => b[1] - a[1]).map(([z, n]) => `${n} × ${z}`).join(', ')}` : '';
     anlegen.textContent = auswahl.size ? `Hand mit ${auswahl.size} ${auswahl.size === 1 ? 'Karte' : 'Karten'} anlegen` : 'Hand anlegen';
 
     const spalte = (pfad) => {

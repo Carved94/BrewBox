@@ -12,6 +12,7 @@ const geheim = { k: 'seite:Geheimnisse', gruppe: GEHEIM, frage: 'Was weiß niema
 const hinter = { k: 'seite:Akte', gruppe: HINTER, frage: 'Was sollte man außerdem wissen?' };
 const runde = { k: 'teil:Akte/Deine Runde', name: 'Deine Runde', gruppe: HINTER, frage: 'Was ist in deiner Runde anders?' };
 const teil = (name, frage, mehr) => ({ k: `teil:${BLICK}/${name}`, name, gruppe: BLICK, frage, ...mehr });
+export const ZWECKE = ['Dread', 'Verlust', 'Ohnmacht', 'Falsche Normalität', 'Verrat'];
 export const VORLAGEN = {
   person: [
     { k: 'kopf:rolle', name: 'Rolle', gruppe: BLICK, frage: 'Wer ist das, in einer Zeile?', fehlt: true },
@@ -50,7 +51,8 @@ export const VORLAGEN = {
     { k: 'seite:Spielen', gruppe: 'Spielen' },
     { k: 'teil:Spielen/Bild', name: 'Bild', gruppe: 'Spielen', frage: 'Was sieht man?', fehlt: true, fehltName: 'Bild der Szene' },
     { k: 'teil:Spielen/Tempo', name: 'Tempo', gruppe: 'Spielen', frage: 'Wann passiert was?', fehlt: true },
-    { k: 'zeile:Zweck', name: 'Zweck', gruppe: 'Spielen', frage: 'Was soll die Szene auslösen?', seite: 'Spielen' },
+    { k: 'kopf:zweck', name: 'Zweck', gruppe: 'Spielen', auswahl: ZWECKE, frage: 'Was soll die Szene auslösen?', fehlt: true },
+    { k: 'zeile:Zweck', name: 'Wozu genau', gruppe: 'Spielen', frage: 'Der Zweck in einem Satz.', seite: 'Spielen' },
     { k: 'zeile:Tabubruch', name: 'Tabubruch', gruppe: 'Spielen', frage: 'Was bricht bei Pegel 3?', seite: 'Spielen' },
     { k: 'seite:Ausgang', gruppe: 'Ausgang', frage: 'Was folgt daraus?', fehlt: true },
   ],

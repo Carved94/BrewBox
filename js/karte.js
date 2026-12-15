@@ -1,12 +1,13 @@
 // Macht aus dem Text eines Eintrags eine Karte für den Spieltisch. Schreibweise: siehe README, „So liest die Karte den Text“.
-import { ARTEN, artVon, lies, symbol, el } from './eintrag.js';
+import { ARTEN, artVon, lies, symbol, el, LINK, link, istLink, zellen, istTrenner } from './eintrag.js';
 
 const FELD = /^(Stimme|Geste|Will|Anker|Zweck|Pegel|Tabubruch|Wer|SG|Schwellen|Treffer|Stress|Angriff|Erfahrungen): (.+)$/;
 const KACHELN = ['SG', 'Schwellen', 'Treffer', 'Stress'];
 
 /** Fett, kursiv und Formel. Alles andere bleibt Text. */
 function zeile(text) {
-  return text.split(/(\*\*.+?\*\*|==.+?==|\*[^*\s][^*]*\*)/).filter(Boolean).map((t) => {
+  return text.split(LINK).filter(Boolean).flatMap((s) => (istLink(s) ? [link(s)] : s.split(/(\*\*.+?\*\*|==.+?==|\*[^*\s][^*]*\*)/).filter(Boolean))).map((t) => {
+    if (typeof t !== 'string') return t;
     if (/^\*\*.+\*\*$/.test(t)) return el('b', {}, t.slice(2, -2));
     if (/^==.+==$/.test(t)) return el('mark', {}, t.slice(2, -2));
     if (/^\*.+\*$/.test(t)) return el('i', {}, t.slice(1, -1));
@@ -24,6 +25,9 @@ function bausteine(text) {
     if (feld) liste.push({ t: 'feld', name: feld[1], wert: feld[2] });
     else if (z.startsWith('### ')) liste.push({ t: 'titel', text: z.slice(4) });
     else if (z.startsWith('- ')) letzter?.t === 'liste' ? letzter.punkte.push(z.slice(2)) : liste.push({ t: 'liste', punkte: [z.slice(2)] });
+    else if (/^\d+\. /.test(z)) { const p = z.replace(/^\d+\. /, ''); letzter?.t === 'nummern' ? letzter.punkte.push(p) : liste.push({ t: 'nummern', punkte: [p] }); }
+    else if (/^\|.*\|\s*$/.test(z)) { if (!istTrenner(z)) letzter?.t === 'tabelle' && !frei ? letzter.zeilen.push(zellen(z)) : liste.push({ t: 'tabelle', zeilen: [zellen(z)] }); }
+    else if (/^> ?/.test(z)) { const q = z.replace(/^> ?/, ''); letzter?.t === 'zitat' && !frei ? letzter.text += `\n${q}` : liste.push({ t: 'zitat', text: q }); }
     else if (!frei && letzter?.t === 'absatz') letzter.text += `\n${z}`;
     else liste.push({ t: 'absatz', text: z });
     frei = false;
@@ -42,7 +46,10 @@ const feldZeile = (b) => el('div', { className: 'feld' }, el('dt', {}, b.name), 
 function zeichne(liste, pegel) {
   return liste.map((b) => {
     if (b.t === 'titel') return el('h4', {}, b.text);
-    if (b.t === 'liste') return el('ul', {}, ...b.punkte.map((p) => el('li', {}, ...zeile(p))));
+    if (b.t === 'liste') return el('ul', {}, ...b.punkte.map((p) => { const h = p.match(/^\[([ xX])\] (.*)$/); return h ? el('li', { className: `haken-${h[1] === ' ' ? 'leer' : 'voll'}` }, ...zeile(h[2])) : el('li', {}, ...zeile(p)); }));
+    if (b.t === 'nummern') return el('ol', {}, ...b.punkte.map((p) => el('li', {}, ...zeile(p))));
+    if (b.t === 'zitat') return el('blockquote', {}, ...zeile(b.text));
+    if (b.t === 'tabelle') return el('div', { className: 'tabelle' }, el('table', {}, el('tbody', {}, ...b.zeilen.map((r, i) => el('tr', {}, ...r.map((x) => el(i ? 'td' : 'th', {}, ...zeile(x))))))));
     if (b.t === 'absatz') return el('p', {}, ...zeile(b.text));
     if (b.name === 'Tabubruch' && pegel < 3) return el('dl', { className: 'achtung' }, feldZeile({ name: 'Tabubruch', wert: 'verdeckt bis Pegel 3' }));
     return el('dl', { className: b.name === 'Tabubruch' ? 'achtung' : '' }, feldZeile(b));
@@ -105,12 +112,12 @@ function zerlege(text, abend, merke) {
  * Baut die Karte. `abend` hält, was nur für diesen Abend gilt: eingeklappt, offene Seite, Variante, Regie, Pegel.
  * `merke(aenderung)` speichert davon etwas, `knoepfe` kommen in die Fußzeile.
  */
-export function karte(text, { abend = {}, merke = () => {}, knoepfe = [] } = {}) {
+export function karte(text, { abend = {}, merke = () => {}, knoepfe = [], stift = null } = {}) {
   const k = zerlege(text, abend, merke), titel = k.felder.name || 'Ohne Namen', zu = !!abend.zu;
   const klappe = el('button', { className: 'einklappen', 'data-k': 'zu', 'aria-expanded': String(!zu), 'aria-label': `${titel} ${zu ? 'ausklappen' : 'einklappen'}`, title: zu ? 'Ausklappen' : 'Einklappen', onclick: () => merke({ zu: !zu }) }, zu ? '▸' : '▾');
   const huelle = (...leib) => el('article', { className: `karte ${k.familie}${zu ? ' zu' : ''}`, 'data-art': k.art },
     el('header', {}, symbol(k.art), el('span', { className: 'was' }, el('b', {}, k.artname), k.felder.unterart ? ` · ${k.felder.unterart}` : ''), k.pegelknopf),
-    el('div', { className: 'leib' }, el('div', { className: 'titelzeile' }, el('h2', {}, titel), klappe), ...leib));
+    el('div', { className: 'leib' }, el('div', { className: 'titelzeile' }, el('h2', {}, titel), stift ? el('button', { className: 'kartenstift', 'data-k': 'stift', 'aria-label': `${titel} bearbeiten`, title: 'Felder bearbeiten', onclick: stift }, '✎') : null, klappe), ...leib));
   if (zu) {
     // Eine Zeile reicht zum Wiedererkennen: Anker der Szene, Stimme der Person, sonst das erste Feld.
     const satz = k.reihen[0]?.wert ?? k.kacheln.map((b) => `${b.name} ${b.wert}`).join(', ') ?? '';

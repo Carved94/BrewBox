@@ -42,6 +42,17 @@ export function symbol(art) {
   return s;
 }
 
+/** Nur http und https dürfen Verweise werden, alles andere bleibt Text. */
+export const LINK = /(\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|https?:\/\/[^\s<>()]+[^\s<>().,;:!?“”"'])/;
+export function link(t) {
+  const m = t.match(/^\[([^\]]+)\]\((.+)\)$/);
+  return el('a', { className: 'weblink', href: m ? m[2] : t, target: '_blank', rel: 'noopener noreferrer' }, m ? m[1] : t);
+}
+export const istLink = (t) => /^https?:\/\//.test(t) || /^\[[^\]]+\]\(https?:\/\//.test(t);
+/** Eine Tabellenzeile „| a | b |“ in Zellen. \| ist ein Strich im Text. */
+export const zellen = (z) => z.trim().replace(/^\||\|$/g, '').split(/(?<!\\)\|/).map((x) => x.trim().replace(/\\\|/g, '|'));
+export const istTrenner = (z) => /^\|?(\s*:?-{2,}:?\s*\|)+\s*(:?-{2,}:?\s*)?$/.test(z.trim());
+
 /** Baut ein Element. Texte kommen immer als Text hinein, nie als HTML. */
 export function el(name, eigenschaften = {}, ...kinder) {
   const e = document.createElement(name);

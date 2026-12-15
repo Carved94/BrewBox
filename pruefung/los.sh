@@ -13,3 +13,4 @@ python3 "$hier/playmat.py"
 python3 "$hier/vorbereiten.py"
 
 python3 "$hier/werkstatt.py"
+python3 "$hier/eingang.py"

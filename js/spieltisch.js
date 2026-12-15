@@ -1,7 +1,8 @@
 import { sichtbare, hole, angabe, aendereAngabe, beiAenderung, melden } from './speicher.js';
-import { artVon, lies, symbol, el } from './eintrag.js';
+import { artVon, lies, schreibe, symbol, el } from './eintrag.js';
 import { karte, aufgeschlagen } from './karte.js';
-import { LOSE, tisch, aendereTisch, spaltenAus, reihum, setzeSpalten, benenne, nimmLose, legeDazu, schalteHand, merkeAlsHand, karteInHand, playmat } from './haende.js';
+import { LOSE, tisch, aendereTisch, spaltenAus, reihum, setzeSpalten, benenne, nimmLose, legeDazu, schalteHand, merkeAlsHand, karteInHand, playmat, neuerPfad } from './haende.js';
+import { speichere } from './abgleich.js';
 import { starte } from './rahmen.js';
 import { tue, rueckKnopf } from './zurueck.js';
 import { zug, stapelBei, markiere } from './ziehen.js';
@@ -26,6 +27,33 @@ zeigeDichte();
 rueckKnopf($('#rueck'));
 $('#raeumen').addEventListener('click', () => tue([], () => aendereTisch(() => ({ reihe: [], lose: [] }))));
 
+// ---- Kasten neben der Matte: derselbe Kasten, nur schmal. So gibt es Formulare und Suche am Tisch nicht doppelt. ----
+const seite = $('#seitenkasten');
+let rahmen = null;
+function zeigeKasten(ziel = 'sammlung/jetzt') {
+  if (!rahmen) { rahmen = el('iframe', { title: 'Kasten', src: `kasten.html?nur#${ziel}` }); seite.append(rahmen); }
+  else rahmen.contentWindow.location.hash = `#${ziel}`;
+  seite.hidden = false;
+  document.body.classList.add('mitkasten');
+  $('#kastenknopf').setAttribute('aria-expanded', 'true');
+}
+function kastenZu() {
+  rahmen?.contentDocument?.activeElement?.blur(); // ein offenes Feld speichert beim Verlassen
+  seite.hidden = true;
+  document.body.classList.remove('mitkasten');
+  $('#kastenknopf').setAttribute('aria-expanded', 'false');
+}
+$('#kastenknopf').addEventListener('click', () => (seite.hidden ? zeigeKasten() : kastenZu()));
+$('#seitenzu').addEventListener('click', () => { kastenZu(); $('#kastenknopf').focus(); });
+/** Neue Karte, lose oder gleich in eine Hand. Der Name wird daneben im Kasten getippt. */
+async function neueKarte(hand = null) {
+  const p = await playmat(), welt = (hand ?? p?.pfad ?? (await sichtbare())[0]?.pfad ?? 'welt').split('/')[0], pfad = neuerPfad(welt, 'notiz', 'neue-karte');
+  await speichere(pfad, schreibe({ felder: { art: 'notiz', name: 'Neue Karte', status: 'entwurf' }, text: '' }));
+  await tue(hand ? [hand] : [], () => (hand ? karteInHand(hand, pfad) : legeDazu(pfad)));
+  zeigeKasten(`neu/${pfad}`);
+}
+$('#neuekarte').addEventListener('click', () => neueKarte());
+
 // ---- Aufbau ----
 const merker = (pfad) => async (neu) => {
   await aendereAngabe('abend', (a = {}) => ({ ...a, [pfad]: { ...a[pfad], ...neu } }));
@@ -38,6 +66,7 @@ function lege(pfad, eintrag, gruppe, abend) {
   const k = karte(eintrag.text, {
     abend: abend[pfad],
     merke: merker(pfad),
+    stift: () => zeigeKasten(`akte/${pfad}`),
     knoepfe: [
       el('button', { className: 'auf', 'data-k': 'auf', onclick: () => schlageAuf({ hand: gruppe, pfad }) }, artVon(felder) === 'skript' ? 'Vorlesen' : 'Aufschlagen'),
       gruppe === LOSE
@@ -88,6 +117,7 @@ function zeigeBogen(da, gruppen, abend) {
     // Zur Szene gehören die Personen, die mit ihr in derselben Hand liegen.
     dabei: buehne ? reihe.filter((x) => x.hand === bogen.hand && artVon(lies(da.get(x.pfad).text).felder) === 'person').map((x) => ({ text: da.get(x.pfad).text, oeffne: () => schlageAuf(x) })) : [],
     knoepfe: [
+      el('button', { 'data-k': 'stift', 'aria-label': 'Karte bearbeiten', title: 'Felder bearbeiten', onclick: () => zeigeKasten(`akte/${bogen.pfad}`) }, '✎'),
       el('button', { 'data-k': 'vor', disabled: i === 0, 'aria-label': 'Vorige Karte', title: i ? name(reihe[i - 1].pfad) : '', onclick: () => schlageAuf(reihe[i - 1]) }, '‹'),
       el('button', { 'data-k': 'nach', disabled: i === reihe.length - 1, 'aria-label': 'Nächste Karte', title: i < reihe.length - 1 ? name(reihe[i + 1].pfad) : '', onclick: () => schlageAuf(reihe[i + 1]) }, '›'),
       el('button', { 'data-k': 'zurueck', className: 'schliesse', onclick: () => schlageAuf(null) }, 'Zurück zum Tisch'),
@@ -125,7 +155,8 @@ function gruppe(id, name, spalten, da, nr, abend) {
       el('button', { onclick: () => ordneNeu(id, 0), title: 'Karten so verteilen, dass wenig Lücken bleiben' }, 'Ordnen'),
       el('button', { onclick: () => ordneNeu(id, 1), 'aria-label': 'Breiter', title: 'Eine Spalte mehr' }, '+'),
       lose ? el('button', { className: 'haupt', onclick: () => (feld.value.trim() ? speichern() : feld.focus()) }, 'Als Hand merken')
-        : el('button', { onclick: () => tue([], () => schalteHand(id)) }, 'Einpacken')),
+        : el('button', { onclick: () => neueKarte(id), title: 'Neue Karte in dieser Hand' }, '+ Karte'),
+      lose ? null : el('button', { onclick: () => tue([], () => schalteHand(id)) }, 'Einpacken')),
     el('div', { className: 'spalten' },
       ...spalten.map((s) => el('div', { className: 'spalte' }, ...s.map((p) => lege(p, da.get(p), id, abend)))),
       el('div', { className: 'spalte neu' })));

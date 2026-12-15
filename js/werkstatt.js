@@ -3,6 +3,7 @@ import { alle, hole, imKorb } from './speicher.js';
 import { speichere, schreibeStelle, entscheide } from './abgleich.js';
 import { ARTEN, artVon, lies, schreibe, symbol, el } from './eintrag.js';
 import { LOSE, ortVon, legeDazu, nimmLose, spaltenAus, abschnitteAus, karteInHand, neueHand, inKorb, neuerPfad } from './haende.js';
+import { jetztVerbunden } from './jetzt.js';
 import { felderVon, feldWert, setzeFeld, IMMER, GRUPPE, BEZIEHUNG, verbindungenAus, verbinde, loese } from './akte.js';
 import { alsElemente, schreibfeld } from './schreibfeld.js';
 import { bildAdresse, verkleinere, legeBild } from './bilder.js';
@@ -59,7 +60,7 @@ export function werkstatt(wurzel) {
     if (w !== welt) waehleWelt(w);
     return gehe('akte', pfad);
   };
-  const titelVon = (z) => (z.was === 'akte' ? da.get(z.wert)?.name ?? 'Akte' : SAMMLUNGEN.find(([k]) => k === z.wert)?.[1] ?? { alle: 'Alle Einträge', eingang: 'Eingang', korb: 'Papierkorb' }[z.wert] ?? 'Zurück');
+  const titelVon = (z) => (z.was === 'akte' ? da.get(z.wert)?.name ?? 'Akte' : SAMMLUNGEN.find(([k]) => k === z.wert)?.[1] ?? { alle: 'Alle Einträge', jetzt: 'Zum Jetzt', eingang: 'Eingang', korb: 'Papierkorb' }[z.wert] ?? 'Zurück');
   addEventListener('popstate', async () => { await sichere(); verbindet = null; aendert = false; stapelName = false; suche.value = ''; zeige(); });
 
   // ---- Bestand lesen ----
@@ -86,7 +87,7 @@ export function werkstatt(wurzel) {
   const lebende = () => liste.filter((x) => !x.tot && x.art !== 'hand' && x.art !== 'playmat');
   const nachName = (a, b) => deutsch(a.felder.nummer ?? '', b.felder.nummer ?? '') || deutsch(a.name, b.name);
   const unterorte = (pfad) => lebende().filter((x) => x.art === 'ort' && x.felder.ort === pfad && x.pfad !== pfad).sort(nachName);
-  const imEingang = (x) => x.art === 'notiz' && !x.felder.ort && !x.felder.fraktion && !x.verbindungen.length;
+  const imEingang = (x) => x.art === 'notiz' && !x.felder.ort && !x.felder.fraktion && !x.verbindungen.length && !x.felder.abgelegt;
   /** Ein Ort samt allem darunter. Ein Kreis in den Daten darf nicht hängen. */
   function bereich(pfad, gesehen = new Set()) {
     if (gesehen.has(pfad)) return gesehen;
@@ -96,6 +97,8 @@ export function werkstatt(wurzel) {
   }
 
   // ---- Zeichnen. Solange ein Finger oder die Maus unten ist, wartet es, sonst ginge der Tipp ins Leere. ----
+  let namenNeu = false;
+  const merkeZuletzt = (pfad) => { try { lager('brewbox-zuletzt', JSON.stringify([pfad, ...JSON.parse(lager('brewbox-zuletzt') ?? '[]').filter((p) => p !== pfad)].slice(0, 12))); } catch { /* egal */ } };
   let gedrueckt = false, wartend = false, laeuft = null;
   addEventListener('pointerdown', () => { gedrueckt = true; }, true);
   for (const was of ['pointerup', 'pointercancel']) addEventListener(was, () => setTimeout(() => { gedrueckt = false; if (wartend) zeige(); }, 0), true);
@@ -109,6 +112,8 @@ export function werkstatt(wurzel) {
   async function zeichne() {
     await lade();
     let z = ziel();
+    if (z.was === 'neu') { history.replaceState(history.state, '', `#akte/${z.wert}`); z = { was: 'akte', wert: z.wert }; namenNeu = true; }
+    if (z.was === 'akte' && da.has(z.wert)) merkeZuletzt(z.wert);
     if (!z.was || (z.was === 'akte' && !da.has(z.wert) && !liste.length)) {
       const erster = lebende().filter((x) => x.art === 'ort' && !da.has(x.felder.ort)).sort((a, b) => bereich(b.pfad).size - bereich(a.pfad).size)[0];
       z = erster ? { was: 'akte', wert: erster.pfad } : { was: 'sammlung', wert: 'alle' };
@@ -122,7 +127,7 @@ export function werkstatt(wurzel) {
     const akte = !!e;
     wurzel.classList.toggle('ohne-rechts', !akte || e.tot || e.art === 'hand' || e.art === 'playmat');
     $('#rechtsknopf').hidden = wurzel.classList.contains('ohne-rechts');
-    const eingang = lebende().filter(imEingang).length;
+    const eingang = lebende().filter((x) => imEingang(x) && !x.felder.spaeter).length;
     $('#eingang').textContent = `Eingang (${eingang})`;
     $('#eingang').setAttribute('aria-current', String(!sucht && z.was === 'sammlung' && z.wert === 'eingang'));
     const fokus = document.activeElement?.dataset?.k;
@@ -131,11 +136,14 @@ export function werkstatt(wurzel) {
       const oben = mitte.scrollTop;
       mitte.dataset.art = e?.art ?? '';
       mitte.id = 'mitte';
-      mitte.replaceChildren(...(akte ? await zeigeAkte() : sucht ? zeigeTreffer(sucht) : zeigeSammlung(z.wert)));
+      const inhalt = akte ? await zeigeAkte() : sucht ? zeigeTreffer(sucht) : z.wert === 'eingang' ? zeigeEingang() : z.wert === 'jetzt' ? await zeigeJetzt() : zeigeSammlung(z.wert);
+      // Im Eingang bleibt das Schreibfeld stehen, nur die Liste darunter wird neu. Sonst risse jeder Abgleich den Strich heraus.
+      if (inhalt && (!schreibt || schreibt.pfad !== e?.pfad)) mitte.replaceChildren(...inhalt);
       mitte.scrollTop = oben;
     } else if (e.konflikt) zeigeKonflikt();
     if (akte) await zeigeRechts(); else rechts.replaceChildren();
     if (fokus && document.activeElement === document.body) wurzel.querySelector(`[data-k="${CSS.escape(fokus)}"]`)?.focus({ preventScroll: true });
+    if (namenNeu && akte) { namenNeu = false; $('#name')?.focus(); $('#name')?.select(); }
     if (oeffneGleich && akte) { const k = oeffneGleich; oeffneGleich = null; schreibe_(k); }
   }
 
@@ -160,13 +168,16 @@ export function werkstatt(wurzel) {
       el('hr'), el('h2', {}, 'Sammlungen'),
       ...SAMMLUNGEN.map(([k, name, arten]) => sammlung(k, name, lebende().filter((x) => arten.includes(x.art)).length)),
       sammlung('alle', 'Alle Einträge', lebende().length),
+      el('button', { className: 'sammlung', 'data-k': 'sammlung:jetzt', 'aria-current': String(z.was === 'sammlung' && z.wert === 'jetzt'), onclick: () => gehe('sammlung', 'jetzt') }, 'Zum Jetzt'),
       ...SPAETER.map(([name, etappe]) => el('p', { className: 'spaeter' }, name, el('small', {}, `Etappe ${etappe}`))),
       tote ? sammlung('korb', 'Papierkorb', tote, 'korb') : null].filter(Boolean));
   }
 
   // ---- Mitte: Listen ----
   const unterzeile = (x) => [ARTEN[x.art].name, x.felder.rolle, x.art === 'ort' ? da.get(x.felder.ort)?.kurz : x.art === 'person' ? da.get(x.felder.fraktion)?.name : '', x.art === 'plot' ? x.felder.ab : '', x.konflikt && 'zwei Fassungen', x.tot && `gelöscht am ${x.felder.papierkorb.split('-').reverse().join('.')}`].filter(Boolean).join(' · ');
-  const treffer = (x, satz) => el('button', { className: 'treffer', 'data-art': x.art, 'data-pfad': x.pfad, 'data-k': `t:${x.pfad}`, onclick: () => oeffne(x.pfad) },
+  const eingebettet = document.body.classList.contains('nur');
+  const treffer = (x, satz) => (eingebettet ? el('div', { className: 'mitknopf' }, trefferKnopf(x, satz), el('button', { className: 'hin', 'data-k': `hin:${x.pfad}`, title: 'Auf den Tisch', 'aria-label': `${x.name} auf den Tisch`, onclick: () => tue([], () => legeDazu(x.pfad)) }, 'Hinlegen')) : trefferKnopf(x, satz));
+  const trefferKnopf = (x, satz) => el('button', { className: 'treffer', 'data-art': x.art, 'data-pfad': x.pfad, 'data-k': `t:${x.pfad}`, onclick: () => oeffne(x.pfad) },
     symbol(x.art), el('span', {}, el('b', {}, x.name), el('small', {}, satz ?? unterzeile(x))));
 
   function zeigeTreffer(text) {
@@ -178,7 +189,7 @@ export function werkstatt(wurzel) {
     return [el('h1', { className: 'listentitel' }, t.length ? `${t.length} Treffer` : `Nichts zu „${text}“ gefunden`),
       el('div', { className: 'listen' }, ...im.map((x) => treffer(x))),
       nur.length ? el('h3', {}, 'Im Text erwähnt') : null, nur.length ? el('div', { className: 'listen' }, ...nur.map((x) => treffer(x, stelle(x)))) : null,
-      el('h3', {}, `„${text}“ neu anlegen als`), el('div', { className: 'chips' }, ...ANLEGEN.map((a) => el('button', { 'data-art': a, onclick: () => lege(a, text) }, symbol(a), ARTEN[a].name)))].filter(Boolean);
+      eingebettet ? el('button', { className: 'haupt sofort', onclick: async () => { const pfad = await lege('notiz', text); await tue([], () => legeDazu(pfad)); } }, `„${kuerze(text, 30)}“ als Karte auf den Tisch`) : null, el('h3', {}, `„${text}“ neu anlegen als`), el('div', { className: 'chips' }, ...ANLEGEN.map((a) => el('button', { 'data-art': a, onclick: () => lege(a, text) }, symbol(a), ARTEN[a].name)))].filter(Boolean);
   }
 
   function zeigeSammlung(k) {
@@ -204,6 +215,96 @@ export function werkstatt(wurzel) {
         el('div', { className: 'listen breit' }, ...geheimes.map((g) => treffer(g.x, `${g.enthuellt ? 'Enthüllt: ' : ''}${ohneZeichen(g.text)}`)))] : [])].filter(Boolean);
   }
 
+  // ---- Mitte: Eingang, Notizen schnell ablegen und per Knopf einordnen ----
+  let haengtAn = null; // { pfad, als }: zu dieser Notiz wird gerade die Akte gesucht
+  const ersteZeile = (t) => ohneZeichen(t.trim().split('\n')[0]);
+  const schnell = el('textarea', { id: 'schnell', rows: 2, placeholder: 'Notiz schreiben oder viele auf einmal einfügen. Enter legt sie ab.', 'aria-label': 'Neue Notiz' });
+  const schnellKnopf = el('button', { className: 'haupt' });
+  const bloecke = () => schnell.value.split(/\n\s*\n/).map((x) => x.trim()).filter(Boolean);
+  const schnellZeige = () => { const n = bloecke().length; schnellKnopf.textContent = n > 1 ? `Als ${n} Notizen ablegen` : 'Ablegen'; schnellKnopf.disabled = !n; };
+  async function legeSchnell() {
+    const alleB = bloecke();
+    if (!alleB.length) return;
+    schnell.value = ''; schnellZeige(); schnell.focus();
+    for (const [i, t] of alleB.entries()) {
+      const name = kuerze(ersteZeile(t), 60), pfad = neuerPfad(welt ?? 'welt', 'notiz', name);
+      await speichere(pfad, schreibe({ felder: { art: 'notiz', name, status: 'entwurf', eingang: String(Date.now() + i) }, text: ohneZeichen(t) === name ? '' : t }));
+    }
+  }
+  schnell.addEventListener('input', schnellZeige);
+  schnell.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && !ev.shiftKey && bloecke().length < 2) { ev.preventDefault(); legeSchnell(); } });
+  schnellKnopf.addEventListener('click', legeSchnell);
+  schnellZeige();
+  const setzeKopf = (x, neu) => tue([x.pfad], async () => { let t = (await hole(x.pfad)).text; for (const [k, w] of Object.entries(neu)) t = setzeFeld(t, `kopf:${k}`, w); await speichere(x.pfad, t); });
+  /** Aus der Notiz wird eine Akte: Der Name bleibt, der Text wandert in „Auf einen Blick“. */
+  const werde = (x, art) => tue([x.pfad], async () => {
+    const { felder, text } = lies((await hole(x.pfad)).text);
+    delete felder.eingang; delete felder.spaeter;
+    felder.art = art;
+    await speichere(x.pfad, text ? setzeFeld(schreibe({ felder, text: '' }), 'seite:Auf einen Blick', text) : schreibe({ felder, text: '' }));
+  });
+  const haengeAn = (x, ziel, als) => tue([x.pfad, ziel], async () => {
+    const t = (await hole(ziel)).text, voll = x.text.trim() || x.name, k = als === 'geheim' ? 'seite:Geheimnisse' : lies(t).felder.art === 'notiz' ? 'ganz' : 'seite:Akte', alt = feldWert(t, k);
+    const zusatz = als === 'geheim' ? voll.split('\n').map((z) => z.replace(/^- /, '').trim()).filter(Boolean).map((z) => `- ${z}`).join('\n') : voll;
+    const vorher = als === 'geheim' && alt ? alt.split('\n').filter((z) => z.trim()).map((z) => (z.startsWith('- ') ? z : `- ${z}`)).join('\n') : alt;
+    await speichere(ziel, setzeFeld(t, k, vorher ? `${vorher}${als === 'geheim' ? '\n' : '\n\n'}${zusatz}` : zusatz));
+    await inKorb(x.pfad);
+  });
+  const einTitel = el('h1', { className: 'listentitel' }), einListe = el('div', { className: 'einliste' }), einKopf = el('div', { className: 'schnell' }, schnell, schnellKnopf);
+  function zeigeEingang() {
+    const steht = mitte.contains(einListe);
+    if (steht && document.activeElement?.closest?.('.einsuche')) return null; // hier tippt gerade jemand
+    const alleN = lebende().filter(imEingang).sort((a, b) => (a.felder.eingang ?? '').localeCompare(b.felder.eingang ?? '') || deutsch(a.name, b.name));
+    const jetztN = alleN.filter((x) => !x.felder.spaeter), spaeter = alleN.filter((x) => x.felder.spaeter);
+    const knopf = (x, text, tu, mehr = {}) => el('button', { 'data-k': `ein:${x.pfad}:${text}`, onclick: tu, ...mehr }, text);
+    const karte = (x) => {
+      const sucht = haengtAn?.pfad === x.pfad;
+      return el('article', { className: 'einnotiz', 'data-pfad': x.pfad }, el('div', { className: 'eintext' }, el('button', { className: 'einname', onclick: () => oeffne(x.pfad) }, x.name), x.text.trim() ? el('div', { className: 'wert' }, ...alsElemente(kuerze(ersteZeile(x.text) === x.name ? x.text.trim().split('\n').slice(1).join('\n') : x.text, 420))) : null),
+        el('div', { className: 'chips' }, ...['person', 'ort', 'fraktion', 'plot', 'szene'].map((a) => el('button', { 'data-art': a, 'data-k': `ein:${x.pfad}:${a}`, onclick: () => werde(x, a) }, symbol(a), ARTEN[a].name)),
+          knopf(x, 'Geheimnis von …', (ev) => sucheAkte(ev, x, 'geheim'), { 'aria-pressed': String(sucht && haengtAn.als === 'geheim') }),
+          knopf(x, 'Gehört in …', (ev) => sucheAkte(ev, x, 'text'), { 'aria-pressed': String(sucht && haengtAn.als === 'text') }),
+          knopf(x, 'Bleibt Notiz', () => setzeKopf(x, { abgelegt: 'ja', eingang: '', spaeter: '' })),
+          knopf(x, x.felder.spaeter ? 'Doch jetzt' : 'Später', () => setzeKopf(x, { spaeter: x.felder.spaeter ? '' : 'ja' })),
+          knopf(x, 'Weg', () => tue([x.pfad], () => inKorb(x.pfad)))),
+        sucht ? aktensuche(x) : null);
+    };
+    einTitel.replaceChildren('Eingang', el('small', {}, `${jetztN.length} zum Einordnen`));
+    einListe.replaceChildren(...[...jetztN.map(karte), jetztN.length ? null : el('p', { className: 'nichts' }, spaeter.length ? 'Alles eingeordnet, bis auf die Notizen unter „Später“.' : 'Alles eingeordnet. Hier landen Notizen, die noch zu nichts gehören.'),
+      ...(spaeter.length ? [el('h3', {}, `Später (${spaeter.length})`), ...spaeter.map(karte)] : [])].filter(Boolean));
+    return steht ? null : [einTitel, einKopf, einListe];
+  }
+  /** Sofort im Tipp öffnen und den Strich setzen, sonst bleibt am iPad die Tastatur zu. */
+  function sucheAkte(ev, x, als) {
+    const zu_ = haengtAn?.pfad === x.pfad && haengtAn.als === als, kasten = ev.currentTarget.closest('.einnotiz');
+    mitte.querySelector('.einsuche')?.remove();
+    mitte.querySelectorAll('.einnotiz [aria-pressed=true]').forEach((b) => b.setAttribute('aria-pressed', 'false'));
+    haengtAn = zu_ ? null : { pfad: x.pfad, als };
+    if (zu_) return;
+    ev.currentTarget.setAttribute('aria-pressed', 'true');
+    const s = aktensuche(x);
+    kasten.append(s);
+    s.querySelector('input').focus();
+  }
+  function aktensuche(x) {
+    const ergebnis = el('div', { className: 'chips' }), feld = el('input', { placeholder: haengtAn.als === 'geheim' ? 'Wessen Geheimnis? Name tippen' : 'In welche Akte? Name tippen', 'aria-label': 'Akte suchen', autocomplete: 'off' });
+    const vor = vornamen(), nimm = (y) => { const { als } = haengtAn; haengtAn = null; feld.blur(); haengeAn(x, y.pfad, als); };
+    const male = () => {
+      const s = feld.value.trim().toLocaleLowerCase('de'), moeglich = lebende().filter((y) => y.pfad !== x.pfad && y.art !== 'skript' && ARTEN[y.art].familie !== 'regel' && !imEingang(y));
+      // Ohne Eingabe: wer im Text der Notiz vorkommt.
+      const t = s ? moeglich.filter((y) => [y.name, ...y.rufe].some((n) => n.toLocaleLowerCase('de').includes(s))) : moeglich.filter((y) => [...y.rufe, ...vor.filter(([, z]) => z === y).map(([n]) => n)].some((n) => `${x.name} ${x.text}`.includes(n)));
+      ergebnis.replaceChildren(...t.sort((a, b) => Number(!a.name.toLocaleLowerCase('de').startsWith(s)) - Number(!b.name.toLocaleLowerCase('de').startsWith(s)) || deutsch(a.name, b.name)).slice(0, 8).map((y) => el('button', { 'data-art': y.art, onclick: () => nimm(y) }, symbol(y.art), y.name)));
+    };
+    feld.addEventListener('input', male);
+    feld.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') ergebnis.querySelector('button')?.click(); if (ev.key === 'Escape') { haengtAn = null; feld.blur(); zeige(); } });
+    male();
+    return el('div', { className: 'einsuche' }, feld, ergebnis);
+  }
+  async function zeigeJetzt() {
+    const { nah, zuletzt } = await jetztVerbunden(lebende(), welt);
+    return [el('h1', { className: 'listentitel' }, 'Zum Jetzt'), el('p', { className: 'frage' }, nah.length ? 'Hängt mit den Karten zusammen, die gerade auf dem Tisch liegen.' : 'Auf dem Tisch liegt nichts, womit etwas verbunden ist.'),
+      el('div', { className: 'listen' }, ...nah.map((x) => treffer(x))), zuletzt.length ? el('h3', {}, 'Zuletzt geöffnet') : null, el('div', { className: 'listen' }, ...zuletzt.map((x) => treffer(x)))].filter(Boolean);
+  }
+
   // ---- Mitte: die Akte ----
   const verweis = (x, text) => el('a', { className: 'verweis', href: `#akte/${x.pfad}`, title: `${ARTEN[x.art].name}: ${x.name}`, draggable: false, onclick: (ev) => {
     ev.stopPropagation();
@@ -216,7 +317,7 @@ export function werkstatt(wurzel) {
     const zahl = new Map();
     for (const x of lebende()) {
       const m = x.art === 'person' && x.name.match(/^(\p{Lu}[\p{L}-]{2,}) \p{L}/u);
-      if (m && !ANREDEN.has(m[1])) zahl.set(m[1], [...(zahl.get(m[1]) ?? []), x]);
+      if (m && !ANREDEN.has(m[1]) && !/^(Der|Die|Das|Ein|Eine|Alte|Alter|Junge|Junger|Verschwundene)$/.test(m[1])) zahl.set(m[1], [...(zahl.get(m[1]) ?? []), x]);
     }
     return [...zahl].filter(([, xs]) => xs.length === 1).map(([n, [x]]) => [n, x]);
   }
@@ -269,12 +370,12 @@ export function werkstatt(wurzel) {
       const voll = felder.filter((y) => y.wert), leer = felder.filter((y) => !y.wert), haupt = felder.find((y) => !y.name && !y.eigen) ?? felder[0];
       if (x.tot && !voll.length) return null;
       const anbieten = leer.filter((y) => y.name && !y.fehlt && !x.tot);
-      if (!voll.length && !IMMER.has(titel) && titel !== 'Text') {
+      if (!voll.length && !felder.some((y) => y.auswahl) && !IMMER.has(titel) && titel !== 'Text') {
         return anbieten.length || haupt ? el('section', { className: 'aktenteil leise-teil', 'data-gruppe': titel }, el('h3', {}, titel), el('div', { className: 'chips' }, ...[haupt, ...anbieten.filter((y) => y !== haupt)].map(plus))) : null;
       }
       return el('section', { className: `aktenteil${titel === GRUPPE.SPIELER ? ' freigabe' : ''}`, 'data-gruppe': titel },
         titel === 'Text' ? null : el('h3', {}, titel === GRUPPE.SPIELER ? 'Für Spieler freigegeben' : titel),
-        ...felder.filter((y) => y.wert || (y === haupt && !voll.length) || (y.schlicht)).map((y) => feld_(y, nenne())),
+        ...felder.filter((y) => y.wert || y.auswahl || (y === haupt && !voll.length) || (y.schlicht)).map((y) => feld_(y, nenne())),
         anbieten.length && voll.length ? el('div', { className: 'chips' }, ...anbieten.map(plus)) : null);
     };
     const plus = (y) => el('button', { className: 'plus', 'data-k': `plus:${y.k}`, title: y.frage ?? '', onclick: () => schreibe_(y.k) }, `+ ${y.name ?? (y.fehltName || 'Text')}`);
@@ -354,6 +455,7 @@ export function werkstatt(wurzel) {
 
   function feld_(y, nenne) {
     const tot = e.tot, name = y.name || y.gruppe;
+    if (y.auswahl) return el('div', { className: 'feldblock', 'data-feld': y.k }, el('h4', {}, y.name), el('div', { className: 'chips auswahl', role: 'group', 'aria-label': y.frage }, ...y.auswahl.map((w) => el('button', { 'data-k': `wahl:${w}`, disabled: tot, 'aria-pressed': String(w === y.wert), onclick: () => setzeKopf(e, { [y.k.slice(5)]: w === y.wert ? '' : w }) }, w))));
     if (y.schlicht) { // Skripte und Regelkarten haben eigene Zeichen, ihre Bausteine kommen später
       const t = el('textarea', { id: 'text', 'aria-label': 'Text', value: y.wert, disabled: tot, 'data-k': 'text' });
       t.addEventListener('focus', () => { schreibt = { pfad: e.pfad, k: y.k, basis: y.wert, stand: t.value }; });
@@ -411,6 +513,7 @@ export function werkstatt(wurzel) {
     if (schreibt && (schreibt.pfad !== e.pfad || schreibt.k !== k)) { oeffneGleich = k; verlassen(); return; }
     const feld = felderVon(e.roh).find((f) => f.k === k);
     if (!feld) return;
+    if (feld.auswahl) { klappeZu(); const b = mitte.querySelector(`[data-feld="${CSS.escape(k)}"]`); b?.scrollIntoView({ block: 'nearest' }); b?.querySelector('button')?.focus(); return; }
     if (feld.schlicht) { $('#text')?.focus(); return; }
     let block = mitte.querySelector(`[data-feld="${CSS.escape(k)}"]`);
     if (!block) { // bisher leer: an seinen Platz in der Gruppe setzen

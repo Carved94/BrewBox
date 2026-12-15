@@ -241,9 +241,52 @@ button.falte { justify-content: center !important; padding: 0; }
 }
 @media (max-width: 560px) { .kasten .leiste .knopf { display: none; } .fassungen { grid-template-columns: 1fr; } }
 
+/* Eingang */
+.schnell { display: grid; gap: 8px; margin: 10px 0 18px; max-width: 900px; }
+.schnell textarea { min-height: 78px; resize: vertical; }
+.schnell button { justify-self: end; }
+.einnotiz { border: 1px solid var(--linie); border-radius: 10px; padding: 10px 14px 12px; margin-bottom: 10px; max-width: 900px; background: var(--blatt); }
+.einnotiz .chips { margin-bottom: 0; }
+.einname { border: 0; background: none; padding: 0; min-height: 32px; font-weight: 600; font-size: 19px; text-align: left; justify-content: flex-start; }
+.einname:hover { text-decoration: underline; }
+.einsuche { margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--linie); }
+/* Tabellen, Zitate, Kästchen: überall gleich */
+:is(.wert, .schreiben, .inhalt, .plan) table { border-collapse: collapse; margin: 8px 0; max-width: 100%; }
+.schreiben table { min-width: min(320px, 100%); }
+:is(.wert, .schreiben, .inhalt, .plan) :is(td, th) { border: 1px solid var(--linie); padding: 5px 10px; text-align: left; vertical-align: top; min-width: 44px; }
+:is(.wert, .schreiben, .inhalt, .plan) th { background: var(--grund); font-weight: 600; }
+.tabelle { overflow-x: auto; }
+:is(.wert, .schreiben, .inhalt, .plan) blockquote { margin: 8px 0; padding: 2px 0 2px 14px; border-left: 4px solid var(--haupt); white-space: pre-wrap; }
+:is(.inhalt, .plan) ol { margin: 0 0 8px; padding-left: 1.4em; }
+.weblink { color: var(--haupt); text-underline-offset: 3px; overflow-wrap: anywhere; }
+li:is([data-haken], .haken-leer, .haken-voll) { list-style: none; position: relative; }
+li:is([data-haken], .haken-leer, .haken-voll)::before { content: "☐"; position: absolute; right: 100%; margin-right: .25em; font-size: 1.05em; cursor: pointer; }
+li:is([data-haken="1"], .haken-voll)::before { content: "☑"; }
+.werkzeug { flex-wrap: wrap; }
+.werkzeug input { flex: 1 1 220px; min-height: var(--knopf, 44px); padding: 2px 10px; }
+.auswahl { margin: 0; grid-column: 2 / -1; }
+
+/* Kasten als Spalte neben der Matte */
+.nur .leiste > :is(.modus, .knopf, #eingang), .nur .fussleiste, .nur #weltwahl { display: none !important; }
+.nur .leiste { padding: 8px 10px; gap: 6px; }
+.nur .leiste button { font-size: 16px; padding: 4px 10px; }
+.nur #suchplatz { flex: 1 1 120px; }
+.kartenstift { flex: none; border: 0; background: none; color: var(--leise); padding: 0; font-size: 18px; min-width: 38px; }
+.nur #werkstatt { padding: 8px !important; }
+.mitknopf { display: flex; align-items: center; }
+.mitknopf .treffer { flex: 1; }
+.hin { flex: none; color: var(--haupt); background: none; font-size: 16px; padding: 4px 12px; }
+.sofort { margin-top: 12px; }
+
 /* Spieltisch */
 .spieltisch #leer { padding: 18vh 20px; text-align: center; font-size: 21px; color: var(--leise); }
 #matte { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; padding: 14px; }
+#seitenkasten { position: fixed; z-index: 7; right: 0; top: 0; bottom: 0; width: min(560px, 100vw); display: flex; flex-direction: column; background: var(--grund); border-left: 2px solid var(--haupt); }
+.seitenkopf { display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; border-bottom: 1px solid var(--linie); }
+#seitenkasten iframe { flex: 1; width: 100%; border: 0; }
+@media (min-width: 1100px) { .mitkasten { padding-right: 560px !important; } }
+.spieltisch .leiste .knopf { margin-left: 0; }
+#neuekarte { margin-left: auto; }
 /* Größe je Gerät: die Karten werden als Ganzes kleiner oder größer */
 :root { --mass: 1; --breite: 350px; --klein: 15px; --titel: 21px; --knopf: 42px; }
 :root[data-dichte=kompakt] { --mass: .84; --breite: 320px; --klein: 14px; --titel: 18px; --knopf: 32px; }
@@ -544,7 +587,7 @@ button.falte { justify-content: center !important; padding: 0; }
 .gewaehlt .haken { background: var(--haupt); border-color: var(--haupt); color: var(--auf-haupt); }
 #vorschau { flex: 0 1 auto; min-height: 0; max-height: 42%; display: flex; border-top: 1px solid var(--linie); padding-top: 10px; }
 #vorschau .karte { zoom: .84; width: 100%; max-height: none; }
-#vorschau .einklappen { display: none; }
+#vorschau :is(.einklappen, .kartenstift) { display: none; }
 .kasten main #vorbereitung { padding: 12px 16px 0; overflow: hidden; }
 .brettkopf { flex: none; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 8px; }
 .brettkopf select { background: var(--blatt); color: var(--tinte); border: 1px solid var(--linie); border-radius: 8px; font: inherit; font-size: 17px; font-weight: 600; min-height: 44px; padding: 4px 10px; }
