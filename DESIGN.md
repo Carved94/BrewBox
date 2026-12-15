@@ -4,7 +4,7 @@ Leitsatz: Form folgt Funktion. Schmuck ist erlaubt, wenn er nichts verlangsamt.
 
 1. **Schrift zeigt die Aufgabe.** Buchschrift (Literata) heißt vorlesen: Szenen, Skripte, Teleprompter. Schlichte Schrift (Source Sans 3) heißt nachschlagen: alles andere.
 2. **Nacht ist Standard,** Tag ist ein Schalter. Gebrochenes Weiß auf Dunkelgrau, nie Weiß auf Schwarz. Ausdrucke und Handouts sind immer hell.
-3. **Große Schrift.** Auf dem Spieltisch ab 19 px, Vorlesetext ab 21 px. Groß gezogen: Vorlesetext 32 px, Nachschlagen 24 px. Beschriftungen dürfen kleiner sein. Nirgends unter 14 px.
+3. **Schriftgröße passt zum Gerät.** Drei Stufen je Gerät: Kompakt (4K mit 27 Zoll bei 170 %, normaler Text rund 12 pt), Normal (iPad), Groß. Groß gezogener Vorlesetext 32 px.
 4. **Kartenart dreifach erkennbar:** Symbol, Wort und Kopffarbe. Die Kopffarben unterscheiden sich auch in der Helligkeit, nie nur im Farbton. Kein Rot gegen Grün.
 5. **Form zeigt die Familie:** Akte mit Reiter, Spielkarte mit vollem Kopf, Regelkarte mit Doppelrahmen, eckig und ohne farbige Kopffläche. Alle Karten im Jetzt sind gleich groß. Passt der Text nicht, erscheint „Weiter“, abgeschnitten wird nie ohne Hinweis.
 6. **Spieltisch luftig, Kasten kompakt.** Der Tisch wird aus Abstand gelesen, der Kasten steht nah.
@@ -15,3 +15,5 @@ Leitsatz: Form folgt Funktion. Schmuck ist erlaubt, wenn er nichts verlangsamt.
 11. **Skript:** Nur Gesprochenes steht in Buchschrift. Sprecher, Regie und Pausen stehen in schlichter Schrift, damit nichts davon aus Versehen vorgelesen wird. Die zweite Stimme ist violett, die dritte türkis, der Name steht immer dabei.
 
 Alle Farben stehen als Variablen oben in `css/brewbox.css`.
+
+11. **Eine Hand ist eine Fläche.** Sie hat eine leichte eigene Tönung und immer einen Namen, denn der Ton allein reicht nicht. Karten sind so hoch wie ihr Inhalt, höchstens ein festes Maß. So füllen kurze Karten die Lücken neben langen.

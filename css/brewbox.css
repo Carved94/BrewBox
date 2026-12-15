@@ -13,6 +13,7 @@
   --skript: #6a4a80; --auf-skript: #f5edfa;
   --statblock: #dc8a72; --auf-statblock: #2c0f07;
   --notiz: #414c55; --auf-notiz: #f0ebe0;
+  --ton0: #1c2c3a; --ton1: #332b1d; --ton2: #2b2740; --ton3: #1d302c; --tonlose: #1b2026;
   color-scheme: dark;
 }
 :root[data-licht=tag] {
@@ -20,6 +21,7 @@
   --stimme-2: #6a4a80; --stimme-3: #1f5f58; --haupt: #24506e; --auf-haupt: #fff; --fokus: #24506e;
   --statblock: #a3452c; --auf-statblock: #fff;
   --warnung: #fdf0cc; --warnung-linie: #a87c0d;
+  --ton0: #cfdde6; --ton1: #f1dfb4; --ton2: #dcd5ea; --ton3: #cfe0d6; --tonlose: #dfd9cb;
   color-scheme: light;
 }
 * { box-sizing: border-box; min-width: 0; }
@@ -96,8 +98,35 @@ svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; s
 
 /* Spieltisch */
 .spieltisch #leer { padding: 18vh 20px; text-align: center; font-size: 21px; color: var(--leise); }
-#matte { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 16px; padding: 16px; align-items: start; }
-.karte { --kopf: var(--notiz); --auf-kopf: var(--auf-notiz); display: flex; flex-direction: column; height: 590px; }
+#matte { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; padding: 14px; }
+/* Größe je Gerät: die Karten werden als Ganzes kleiner oder größer */
+:root { --mass: 1; --breite: 350px; --klein: 15px; --titel: 21px; --knopf: 42px; }
+:root[data-dichte=kompakt] { --mass: .84; --breite: 320px; --klein: 14px; --titel: 18px; --knopf: 32px; }
+:root[data-dichte=gross] { --mass: 1.15; --breite: 430px; --klein: 17px; --titel: 24px; --knopf: 44px; }
+@media (pointer: coarse) { :root { --knopf: 44px !important; } }
+.gruppe { max-width: 100%; border-radius: 12px; padding: 8px 10px 10px; background: var(--ton0); border: 1px solid var(--linie); }
+.gruppe[data-ton="1"] { background: var(--ton1); } .gruppe[data-ton="2"] { background: var(--ton2); } .gruppe[data-ton="3"] { background: var(--ton3); }
+.gruppe[data-ton=lose] { background: var(--tonlose); border-style: dashed; }
+.kopf { display: flex; gap: 4px; align-items: center; margin-bottom: 8px; width: 0; min-width: 100%; flex-wrap: wrap; }
+.kopf .name { flex: 1 1 130px; width: auto; min-height: var(--knopf); padding: 2px 8px; background: none; border-color: transparent; font-weight: 600; font-size: var(--titel); text-overflow: ellipsis; }
+.gruppe[data-ton=lose] .name { font-size: var(--klein); font-weight: 400; }
+.kopf .name:hover, .kopf .name:focus { border-color: var(--linie); background: var(--feld); }
+.kopf button { min-height: var(--knopf); min-width: var(--knopf); padding: 2px 10px; font-size: var(--klein); background: none; }
+.kopf .haupt { background: var(--haupt); }
+.ganz, .griff { cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.kopf .ganz { border: 0; font-size: 20px; padding: 0; }
+.spalten { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; }
+.spalte { width: var(--breite); max-width: 100%; display: flex; flex-direction: column; gap: 10px; }
+.spalte.neu { display: none; }
+.zieht { cursor: grabbing; }
+.zieht .gruppe:not(.wandert) .spalte.neu { display: flex; width: 44px; align-self: stretch; min-height: 90px; border: 2px dashed var(--linie); border-radius: 10px; }
+.zieht .spalte.neu:has(.luecke) { width: var(--breite) !important; border: 0 !important; }
+.luecke { border: 2px dashed var(--fokus); border-radius: 10px; }
+.wandert { outline: 3px solid var(--fokus); }
+.geist { position: fixed; left: 0; top: 0; z-index: 9; pointer-events: none; box-shadow: 0 14px 34px rgb(0 0 0 / .5); }
+:is(.spalte, .geist) .karte { zoom: var(--mass); }
+#gross:not(:empty) { padding: 14px 14px 0; }
+.karte { --kopf: var(--notiz); --auf-kopf: var(--auf-notiz); display: flex; flex-direction: column; max-height: 590px; }
 .karte[data-art=person] { --kopf: var(--person); --auf-kopf: var(--auf-person); }
 .karte[data-art=ort] { --kopf: var(--ort); --auf-kopf: var(--auf-ort); }
 .karte[data-art=szene] { --kopf: var(--szene); --auf-kopf: var(--auf-szene); }
@@ -167,10 +196,10 @@ svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; s
 .amtisch[open] summary::before { content: "▾"; }
 
 /* iPad mini hochkant: zwei Karten nebeneinander */
-@media (min-width: 700px) and (max-width: 800px) { #matte { grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px; } }
+@media (min-width: 700px) and (max-width: 800px) { :root { --breite: calc(50vw - 33px) !important; } }
 
 /* Groß gezogen: alles auf einmal, die Seite rollt statt der Karte */
-.karte.gross { grid-column: 1 / -1; order: -1; height: auto; }
+.karte.gross { max-height: none; }
 .karte.gross .leib > * { width: 100%; max-width: 900px; margin-inline: auto; }
 .karte.gross h2 { font-size: 36px; }
 .karte.gross .inhalt { overflow: visible; font-size: 24px; }
@@ -182,3 +211,9 @@ svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; s
 .karte.gross .pause { font-size: 18px; }
 .karte.gross .reiter { position: sticky; top: 0; z-index: 1; background: var(--blatt); }
 .karte.gross footer { position: sticky; bottom: 0; border-top: 1px solid var(--linie); }
+
+/* Hände im Kasten */
+#haende { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px; border-bottom: 1px solid var(--linie); }
+#haende button { background: none; }
+#haende button[aria-pressed=true] { background: var(--haupt); color: var(--auf-haupt); border-color: var(--haupt); font-weight: 600; }
+#inhalt { list-style: none; padding: 0; margin: 14px 0; }

@@ -8,3 +8,4 @@ sed -i 's#https://api.github.com#http://127.0.0.1:8902#' "$T"/app/js/config.js "
 python3 "$hier/server.py" "$T/app" & dienst=$!
 trap 'kill $dienst' EXIT
 sleep 1; python3 "$hier/pruefung.py"
+python3 "$hier/haende.py"

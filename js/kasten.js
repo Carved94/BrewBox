@@ -1,5 +1,6 @@
 import { WELT } from './config.js';
-import { alle, hole, angabe, aendereAngabe, beiAenderung, melden } from './speicher.js';
+import { alle, hole, beiAenderung } from './speicher.js';
+import { LOSE, tisch, ortVon, legeDazu, nimmLose, schalteHand, alleHaende, spaltenAus } from './haende.js';
 import { speichere, entscheide } from './abgleich.js';
 import { ARTEN, artVon, lies, schreibe, symbol, el } from './eintrag.js';
 import { starte } from './rahmen.js';
@@ -11,7 +12,10 @@ let tippUhr = null;
 
 async function zeigeListe() {
   const suche = $('#suche').value.trim().toLocaleLowerCase('de');
-  const tisch = (await angabe('tisch')) ?? [];
+  const t = await tisch(), haende = await alleHaende();
+  const liegen = new Set([...t.reihe, ...t.lose.flat(), ...haende.filter((h) => t.reihe.includes(h.pfad)).flatMap((h) => spaltenAus(h.text).flat())]);
+  $('#haende').replaceChildren(...haende.map((h) => el('button', { onclick: () => schalteHand(h.pfad), 'aria-pressed': String(t.reihe.includes(h.pfad)), title: t.reihe.includes(h.pfad) ? 'Einpacken' : 'Auf den Tisch' }, symbol('hand'), h.felder.name || 'Hand')));
+  $('#haende').hidden = !haende.length;
   // Treffer im Namen zuerst, bloße Erwähnungen danach.
   const rang = (e) => { const i = (e.felder.name ?? '').toLocaleLowerCase('de').indexOf(suche); return i === 0 ? 0 : i > 0 ? 1 : 2; };
   const treffer = (await alle())
@@ -23,7 +27,7 @@ async function zeigeListe() {
     return el('li', {}, el('button', { className: 'treffer', 'data-art': art, onclick: () => oeffne(e.pfad), 'aria-current': String(e.pfad === offen) },
       symbol(art),
       el('span', {}, el('b', {}, e.felder.name || 'Ohne Namen'),
-        el('small', {}, [ARTEN[art].name, tisch.includes(e.pfad) && 'auf dem Tisch', e.konflikt && 'zwei Fassungen'].filter(Boolean).join(' · ')))));
+        el('small', {}, [ARTEN[art].name, liegen.has(e.pfad) && 'auf dem Tisch', e.konflikt && 'zwei Fassungen'].filter(Boolean).join(' · ')))));
   }));
   $('#leer').hidden = treffer.length > 0;
   $('#leer').textContent = suche ? `Nichts zu „${$('#suche').value.trim()}“ gefunden.` : 'Noch keine Einträge. Leg eine Notiz an oder warte auf den ersten Abgleich.';
@@ -43,9 +47,15 @@ async function zeigeAkte() {
   const art = artVon(lies(e.text).felder);
   $('#akte').dataset.art = $('#art').dataset.art = art;
   $('#art').replaceChildren(symbol(art), ARTEN[art].name);
-  const liegt = ((await angabe('tisch')) ?? []).includes(offen);
-  $('#tisch').textContent = liegt ? 'Zurücklegen' : 'Auf den Tisch';
-  $('#tisch').setAttribute('aria-pressed', String(liegt));
+  const ort = await ortVon(offen), hand = art === 'hand', inHand = ort && ort !== LOSE && ort !== offen;
+  $('#tisch').textContent = inHand ? `Liegt in „${lies((await hole(ort)).text).felder.name ?? 'Hand'}“` : !ort ? 'Auf den Tisch' : hand ? 'Einpacken' : 'Zurücklegen';
+  $('#tisch').disabled = !!inHand;
+  $('#text').hidden = $('[for=text]').hidden = hand;
+  $('#inhalt').hidden = !hand;
+  if (hand) {
+    const namen = new Map((await alle()).map((x) => [x.pfad, lies(x.text).felder.name]));
+    $('#inhalt').replaceChildren(...spaltenAus(e.text).flat().map((p) => el('li', {}, el('button', { className: 'leise', onclick: () => oeffne(p) }, namen.get(p) ?? 'Fehlender Eintrag'))));
+  }
   $('#konflikt').hidden = !e.konflikt;
   if (e.konflikt) {
     $('#hier').textContent = lies(e.text).text;
@@ -59,7 +69,7 @@ async function sichere() {
   tippUhr = null;
   const pfad = offen, e = await hole(pfad);
   if (!e) return;
-  const neu = schreibe({ felder: { ...lies(e.text).felder, name: $('#name').value.trim() }, text: $('#text').value });
+  const neu = schreibe({ felder: { ...lies(e.text).felder, name: $('#name').value.trim() }, text: artVon(lies(e.text).felder) === 'hand' ? lies(e.text).text : $('#text').value });
   geladen = neu;
   await speichere(pfad, neu);
 }
@@ -95,8 +105,10 @@ $('#neu').addEventListener('click', async () => {
 $('#tisch').addEventListener('click', async () => {
   await sichere();
   const pfad = offen;
-  await aendereAngabe('tisch', (t = []) => (t.includes(pfad) ? t.filter((p) => p !== pfad) : [...t, pfad]));
-  melden({ art: 'tisch' });
+  const ort = await ortVon(pfad);
+  if (artVon(lies((await hole(pfad)).text).felder) === 'hand') await schalteHand(pfad);
+  else if (ort === LOSE) await nimmLose(pfad);
+  else if (!ort) await legeDazu(pfad);
 });
 $('#nimm-hier').addEventListener('click', () => entscheide(offen, 'hier'));
 $('#nimm-dort').addEventListener('click', () => entscheide(offen, 'dort'));

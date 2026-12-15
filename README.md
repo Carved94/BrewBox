@@ -15,6 +15,7 @@ Karteikasten für Spielleiter: Welten bauen im Kasten, Karten ausspielen auf dem
 | `spieltisch.html`, `kasten.html` | Die zwei Fenster. Ihre Titel „BrewBox Spieltisch“ und „BrewBox Kasten“ sind fest, BrewBot erkennt sie daran |
 | `js/speicher.js` | Kopie auf dem Gerät, meldet Änderungen an alle Fenster |
 | `js/abgleich.js` | Abgleich mit GitHub, zwei Fassungen bei gleichzeitiger Änderung |
+| `js/haende.js` | Hände: Dateien mit dem Raster der Karten, und was gerade auf dem Tisch liegt |
 | `js/eintrag.js` | Markdown-Dateien lesen und schreiben, Kartenarten |
 | `js/karte.js` | Macht aus dem Text eines Eintrags die Karte auf dem Spieltisch |
 | `DESIGN.md` | Gestaltung „Nachtpapier“ |

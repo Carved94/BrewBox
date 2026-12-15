@@ -5,6 +5,7 @@ export const ARTEN = {
   ort: { name: 'Ort', familie: 'akte', bild: 'M12 22q-7-7-7-12a7 7 0 0 1 14 0q0 5-7 12M12 10v.1' },
   szene: { name: 'Szene', familie: 'spiel', bild: 'M6 4l13 8-13 8z' },
   skript: { name: 'Skript', familie: 'spiel', bild: 'M4 6h16M4 12h16M4 18h9' },
+  hand: { name: 'Hand', familie: 'spiel', bild: 'M4 7h9v13H4zM8 7V4h12v13h-7' },
   notiz: { name: 'Notiz', familie: 'spiel', bild: 'M5 4h14v11l-5 5H5zM19 15h-5v5' },
   statblock: { name: 'Statblock', familie: 'regel', bild: 'M12 3l8 3v6q0 6-8 9-8-3-8-9V6z' },
 };
