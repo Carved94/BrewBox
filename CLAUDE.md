@@ -1,5 +1,6 @@
 # BrewBox: Regeln für Claude
 
+Gestaltung: `DESIGN.md`. Plan und Übergabe: `PROJEKT.md` im privaten Repo `BrewBox-Daten`.
 Plan mit Etappen und Layout: https://claude.ai/artifact/3kqCCwN1Mgy1sjqaEewZCK
 
 - Maßstab ist die Nutzung am Spieltisch. Keine neue Etappe ohne Daniels Freigabe.

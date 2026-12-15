@@ -3,7 +3,7 @@
 set -euo pipefail
 hier=$(cd "$(dirname "$0")" && pwd); T=/tmp/brewbox-pruefung
 rm -rf "$T"; mkdir -p "$T/app"
-cp -r "$hier"/../{index.html,spieltisch.html,kasten.html,sw.js,manifest.webmanifest,js,css,bild} "$T/app/"
+cp -r "$hier"/../{index.html,spieltisch.html,kasten.html,sw.js,manifest.webmanifest,js,css,bild,schrift} "$T/app/"
 sed -i 's#https://api.github.com#http://127.0.0.1:8902#' "$T"/app/js/config.js "$T"/app/*.html
 python3 "$hier/server.py" "$T/app" & dienst=$!
 trap 'kill $dienst' EXIT

@@ -1,13 +1,29 @@
+/* Nachtpapier. Regeln: DESIGN.md. Farben nur hier oben ändern. */
+@font-face { font-family: "Source Sans 3"; src: url(../schrift/source-sans.woff2) format("woff2"); font-weight: 200 900; font-display: swap; }
+@font-face { font-family: Literata; src: url(../schrift/literata.woff2) format("woff2"); font-weight: 200 900; font-display: swap; }
 :root {
-  --grund: #f4f1ea; --blatt: #fffdf8; --tinte: #1d2327; --leise: #566069; --linie: #cdc7ba;
-  --blau: #1f3b4d; --gelb: #f2c14e;
+  --nachschlagen: "Source Sans 3", "Noto Sans", system-ui, sans-serif;
+  --vorlesen: Literata, Georgia, serif;
+  --grund: #14181d; --blatt: #232a31; --feld: #1b2127; --tinte: #e8e1d3; --leise: #aab4bb; --linie: #43505a;
+  --haupt: #9cc9e6; --auf-haupt: #0f2230; --fokus: #f2c14e;
+  --warnung: #3a300f; --warnung-linie: #e9bd55;
+  --person: #24506e; --auf-person: #e8f3fa;
+  --ort: #8db7ce; --auf-ort: #0d222e;
+  --szene: #e9bd55; --auf-szene: #2b2005;
+  --notiz: #414c55; --auf-notiz: #f0ebe0;
+  color-scheme: dark;
+}
+:root[data-licht=tag] {
+  --grund: #ebe6da; --blatt: #fffdf7; --feld: #fffdf7; --tinte: #1d2327; --leise: #525d65; --linie: #b9b2a3;
+  --haupt: #24506e; --auf-haupt: #fff; --fokus: #24506e;
+  --warnung: #fdf0cc; --warnung-linie: #a87c0d;
   color-scheme: light;
 }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; }
 body {
-  background: var(--grund); color: var(--tinte); font: 17px/1.5 "Noto Sans", -apple-system, system-ui, sans-serif;
+  background: var(--grund); color: var(--tinte); font: 18px/1.5 var(--nachschlagen);
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
 }
 h1, h2, h3, p { margin: 0; }
@@ -15,9 +31,9 @@ button, input, textarea, .knopf { font: inherit; color: inherit; border: 1px sol
 button, .knopf { min-height: 44px; padding: 8px 16px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
 button:hover, .knopf:hover { border-color: currentColor; }
 button:disabled { opacity: .5; cursor: default; }
-:focus-visible { outline: 3px solid #2f7fb5; outline-offset: 2px; }
-.haupt { background: var(--blau); border-color: var(--blau); color: #fff; font-weight: 600; }
-input, textarea { width: 100%; padding: 10px 12px; min-height: 44px; }
+:focus-visible { outline: 3px solid var(--fokus); outline-offset: 2px; }
+.haupt { background: var(--haupt); border-color: var(--haupt); color: var(--auf-haupt); font-weight: 600; }
+input, textarea { background: var(--feld); width: 100%; padding: 10px 12px; min-height: 44px; }
 label { font-weight: 600; font-size: 15px; display: block; margin: 14px 0 4px; }
 svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .zeile { display: flex; gap: 10px; align-items: center; }
@@ -28,7 +44,7 @@ svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; s
 .stand::before { content: "✓"; font-weight: 700; }
 .stand[data-art=wartet]::before { content: "…"; }
 .stand[data-art=achtung] { color: var(--tinte); font-weight: 600; }
-.stand[data-art=achtung]::before { content: "!"; background: var(--gelb); color: #1d2327; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; flex: none; }
+.stand[data-art=achtung]::before { content: "!"; background: #e9bd55; color: #2b2005; width: 22px; height: 22px; line-height: 22px; text-align: center; border-radius: 50%; flex: none; }
 .leise { background: none; border: 0; color: var(--leise); text-decoration: underline; padding-inline: 8px; }
 
 /* Startseite */
@@ -37,8 +53,8 @@ svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; s
 .start form .haupt { margin-top: 14px; }
 .start #meldung { margin-top: 12px; font-weight: 600; }
 .start nav { display: grid; gap: 12px; margin-bottom: 16px; }
-.start nav a { display: block; padding: 18px 20px; border-radius: 10px; background: var(--blau); color: #fff; text-decoration: none; }
-.start nav a + a { background: var(--blatt); color: var(--tinte); border: 2px solid var(--blau); }
+.start nav a { display: block; padding: 18px 20px; border-radius: 10px; background: var(--haupt); color: var(--auf-haupt); text-decoration: none; }
+.start nav a + a { background: var(--blatt); color: var(--tinte); border: 2px solid var(--haupt); }
 .start nav b { display: block; font-size: 22px; }
 .start #drin button { display: flex; }
 
@@ -50,16 +66,21 @@ svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; s
 .finden .haupt { flex: none; }
 #liste { list-style: none; margin: 12px 0; padding: 0; }
 .treffer { width: 100%; justify-content: flex-start; text-align: left; background: none; border-color: transparent; padding: 8px 10px; }
-.treffer[aria-current=true] { background: var(--blatt); border-color: var(--blau); }
+.treffer[aria-current=true] { background: var(--blatt); border-color: var(--haupt); }
 .treffer b, .treffer small { display: block; }
+.treffer svg, #art svg { box-sizing: content-box; padding: 5px; border-radius: 6px; background: var(--notiz); color: var(--auf-notiz); }
+[data-art=person] > svg { background: var(--person) !important; color: var(--auf-person) !important; }
+[data-art=ort] > svg { background: var(--ort) !important; color: var(--auf-ort) !important; }
+[data-art=szene] > svg { background: var(--szene) !important; color: var(--auf-szene) !important; }
+#akte[data-art=szene] #text { font: 20px/1.6 var(--vorlesen); }
 .treffer small { color: var(--leise); font-size: 14px; }
 #art { display: inline-flex; gap: 8px; align-items: center; color: var(--leise); font-weight: 600; margin-right: auto; }
 #zurueck { display: none; }
 #text { flex: 1; min-height: 160px; resize: none; line-height: 1.55; }
-#konflikt { background: #fdf0cc; border: 1px solid #c99a1e; border-radius: 10px; padding: 14px; margin-top: 12px; }
+#konflikt { background: var(--warnung); border: 1px solid var(--warnung-linie); border-radius: 10px; padding: 14px; margin-top: 12px; }
 .fassungen { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
 .fassungen h3 { font-size: 15px; }
-.fassungen pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; background: var(--blatt); padding: 10px; border-radius: 8px; margin: 6px 0 10px; max-height: 30vh; overflow-y: auto; }
+.fassungen pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; background: var(--feld); padding: 10px; border-radius: 8px; margin: 6px 0 10px; max-height: 30vh; overflow-y: auto; }
 @media (max-width: 760px) {
   .kasten main { grid-template-columns: 1fr; }
   .finden { border: 0; }
@@ -69,20 +90,20 @@ svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; s
 }
 
 /* Spieltisch */
-.spieltisch { --grund: #16232b; --linie: #40525e; --leise: #b6c3cb; background: var(--grund); color: #eef2f4; color-scheme: dark; }
-.spieltisch .leiste button, .spieltisch .knopf { background: none; color: inherit; }
-.spieltisch .stand[data-art=achtung] { color: #fff; }
-.spieltisch #leer { padding: 18vh 20px; text-align: center; font-size: 20px; color: var(--leise); }
+.spieltisch #leer { padding: 18vh 20px; text-align: center; font-size: 21px; color: var(--leise); }
 #matte { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 16px; padding: 16px; align-items: start; }
-.karte { background: #fffdf8; color: #1d2327; border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 6px 18px rgb(0 0 0 / .4); }
-.karte header { display: flex; gap: 8px; align-items: center; padding: 8px 14px; font-weight: 600; background: #dcdad3; }
-.karte[data-art=person] header { background: #1f5f8b; color: #fff; }
-.karte[data-art=ort] header { background: #f2c14e; }
-.karte[data-art=szene] header { background: #2b2350; color: #fff; }
-.karte h2 { font-size: 23px; line-height: 1.2; padding: 14px 16px 4px; overflow-wrap: anywhere; }
-.karte p { padding: 0 16px 12px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 18px; }
+.karte { background: var(--blatt); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+:root[data-licht=tag] .karte { outline: 1px solid var(--linie); }
+.karte header { display: flex; gap: 8px; align-items: center; padding: 8px 16px; font-weight: 600; background: var(--notiz); color: var(--auf-notiz); }
+.karte[data-art=person] header { background: var(--person); color: var(--auf-person); }
+.karte[data-art=ort] header { background: var(--ort); color: var(--auf-ort); }
+.karte[data-art=szene] header { background: var(--szene); color: var(--auf-szene); }
+.karte h2 { font-size: 25px; font-weight: 600; line-height: 1.2; padding: 14px 16px 4px; overflow-wrap: anywhere; }
+.karte p { padding: 0 16px 14px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 19px; }
+.karte[data-art=szene] p { font: 21px/1.6 var(--vorlesen); }
 .karte footer { display: flex; gap: 8px; padding: 0 12px 12px; margin-top: auto; }
-.karte footer button { background: none; border-color: #bdb7a9; font-size: 15px; }
+.karte footer button { background: none; color: var(--leise); font-size: 16px; }
 .karte.gross { grid-column: 1 / -1; order: -1; }
-.karte.gross h2 { font-size: 34px; }
-.karte.gross p { font-size: 30px; line-height: 1.5; max-width: 46ch; }
+.karte.gross h2 { font-size: 36px; }
+.karte.gross h2, .karte.gross p { width: 100%; max-width: 800px; margin-inline: auto; }
+.karte.gross p { font-size: 32px; }

@@ -16,5 +16,6 @@ Karteikasten für Spielleiter: Welten bauen im Kasten, Karten ausspielen auf dem
 | `js/speicher.js` | Kopie auf dem Gerät, meldet Änderungen an alle Fenster |
 | `js/abgleich.js` | Abgleich mit GitHub, zwei Fassungen bei gleichzeitiger Änderung |
 | `js/eintrag.js` | Markdown-Dateien lesen und schreiben, Kartenarten |
+| `DESIGN.md` | Gestaltung „Nachtpapier“ |
 | `sw.js` | Hält das Programm offline verfügbar |
 | `pruefung/los.sh` | Automatische Prüfung mit zwei simulierten Geräten |

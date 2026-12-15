@@ -18,7 +18,7 @@ async function zeigeListe() {
     .sort((a, b) => (a.felder.name ?? '').localeCompare(b.felder.name ?? '', 'de'));
   $('#liste').replaceChildren(...treffer.map((e) => {
     const art = artVon(e.felder);
-    return el('li', {}, el('button', { className: 'treffer', onclick: () => oeffne(e.pfad), 'aria-current': String(e.pfad === offen) },
+    return el('li', {}, el('button', { className: 'treffer', 'data-art': art, onclick: () => oeffne(e.pfad), 'aria-current': String(e.pfad === offen) },
       symbol(art),
       el('span', {}, el('b', {}, e.felder.name || 'Ohne Namen'),
         el('small', {}, [ARTEN[art].name, tisch.includes(e.pfad) && 'auf dem Tisch', e.konflikt && 'zwei Fassungen'].filter(Boolean).join(' · ')))));
@@ -39,6 +39,7 @@ async function zeigeAkte() {
     if ($('#text').value !== text) $('#text').value = text;
   }
   const art = artVon(lies(e.text).felder);
+  $('#akte').dataset.art = $('#art').dataset.art = art;
   $('#art').replaceChildren(symbol(art), ARTEN[art].name);
   const liegt = ((await angabe('tisch')) ?? []).includes(offen);
   $('#tisch').textContent = liegt ? 'Zurücklegen' : 'Auf den Tisch';

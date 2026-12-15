@@ -79,6 +79,8 @@ async def main():
     put('/_set',{'p':'beispielwelt/notiz/x.md','t':'---\nname: <img src=x onerror=alert(1)>\nart: constructor\n---\n<script>1</script>'}); await k.click('#stand'); await k.wait_for_selector('.treffer:has-text("<img")'); ok(await k.evaluate("document.querySelectorAll('img').length")==0,'HTML bleibt Text')
     await t.click('button:has-text("Zurücklegen") >> nth=0'); await t.wait_for_timeout(200); ok(len(await t.query_selector_all('.karte'))==1,'Zurücklegen')
     await k.click('.treffer:has-text("Jorun")'); await k.wait_for_timeout(200); await k.screenshot(path='/tmp/brewbox-pruefung/a_kasten.png')
+    await t.click('#licht'); await k.wait_for_timeout(200); ok(await k.evaluate("document.documentElement.dataset.licht")=='tag','Tagmodus gilt sofort im anderen Fenster'); await k.screenshot(path='/tmp/brewbox-pruefung/a_tag.png'); await t.screenshot(path='/tmp/brewbox-pruefung/a_tisch_tag.png')
+    ok(await t.evaluate("document.fonts.check('20px Literata') && [...document.fonts].some(f=>f.family.includes('Source')&&f.status==='loaded')"),'Schriften geladen')
     for pg in (s,k,t,i): 
       if await pg.evaluate("document.documentElement.scrollWidth>innerWidth"): ok(False,'Querscroll '+pg.url)
     h=await geraet(390,800); m=await h.new_page(); await m.goto(U+'spieltisch.html'); await m.wait_for_url(U); ok(True,'ohne Anmeldung zurück zur Startseite')

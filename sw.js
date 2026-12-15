@@ -1,6 +1,6 @@
 // Hält das Programm offline verfügbar. Mit Netz gilt immer die neueste Fassung.
 const LAGER = 'brewbox-programm';
-const DATEIEN = ['./', 'spieltisch.html', 'kasten.html', 'css/brewbox.css', 'manifest.webmanifest', 'bild/symbol-180.png', 'bild/symbol-512.png',
+const DATEIEN = ['./', 'spieltisch.html', 'kasten.html', 'css/brewbox.css', 'manifest.webmanifest', 'bild/symbol-180.png', 'bild/symbol-512.png', 'schrift/literata.woff2', 'schrift/source-sans.woff2',
   ...['config', 'speicher', 'eintrag', 'abgleich', 'rahmen', 'start', 'kasten', 'spieltisch'].map((n) => `js/${n}.js`)];
 self.addEventListener('install', (e) => {
   self.skipWaiting();
