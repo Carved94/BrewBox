@@ -1,6 +1,9 @@
 import { WELT } from './config.js';
 import { alle, hole, beiAenderung } from './speicher.js';
-import { LOSE, tisch, ortVon, legeDazu, nimmLose, schalteHand, alleHaende, spaltenAus } from './haende.js';
+import { LOSE, tisch, ortVon, legeDazu, nimmLose, schalteHand, alleHaende, spaltenAus, karteInHand } from './haende.js';
+import { leiste } from './leiste.js';
+import { tue, rueckKnopf } from './zurueck.js';
+import { zug, ziehbar, stapelBei, markiere } from './ziehen.js';
 import { speichere, entscheide } from './abgleich.js';
 import { ARTEN, artVon, lies, schreibe, symbol, el } from './eintrag.js';
 import { starte } from './rahmen.js';
@@ -11,20 +14,19 @@ let geladen = '';      // Dateitext, aus dem die Felder zuletzt gefüllt wurden
 let tippUhr = null;
 
 async function zeigeListe() {
+  if (zug.aktiv) return;
   const suche = $('#suche').value.trim().toLocaleLowerCase('de');
   const t = await tisch(), haende = await alleHaende();
   const liegen = new Set([...t.reihe, ...t.lose.flat(), ...haende.filter((h) => t.reihe.includes(h.pfad)).flatMap((h) => spaltenAus(h.text).flat())]);
-  $('#haende').replaceChildren(...haende.map((h) => el('button', { onclick: () => schalteHand(h.pfad), 'aria-pressed': String(t.reihe.includes(h.pfad)), title: t.reihe.includes(h.pfad) ? 'Einpacken' : 'Auf den Tisch' }, symbol('hand'), h.felder.name || 'Hand')));
-  $('#haende').hidden = !haende.length;
   // Treffer im Namen zuerst, bloße Erwähnungen danach.
   const rang = (e) => { const i = (e.felder.name ?? '').toLocaleLowerCase('de').indexOf(suche); return i === 0 ? 0 : i > 0 ? 1 : 2; };
   const treffer = (await alle())
     .map((e) => ({ ...e, ...lies(e.text), roh: e.text }))
-    .filter((e) => !suche || e.roh.toLocaleLowerCase('de').includes(suche))
+    .filter((e) => e.felder.art !== 'playmat' && (!suche || e.roh.toLocaleLowerCase('de').includes(suche)))
     .sort((a, b) => rang(a) - rang(b) || (a.felder.name ?? '').localeCompare(b.felder.name ?? '', 'de'));
   $('#liste').replaceChildren(...treffer.map((e) => {
     const art = artVon(e.felder);
-    return el('li', {}, el('button', { className: 'treffer', 'data-art': art, onclick: () => oeffne(e.pfad), 'aria-current': String(e.pfad === offen) },
+    return el('li', {}, el('button', { className: 'treffer', 'data-art': art, 'data-pfad': e.pfad, onclick: () => oeffne(e.pfad), 'aria-current': String(e.pfad === offen) },
       symbol(art),
       el('span', {}, el('b', {}, e.felder.name || 'Ohne Namen'),
         el('small', {}, [ARTEN[art].name, liegen.has(e.pfad) && 'auf dem Tisch', e.konflikt && 'zwei Fassungen'].filter(Boolean).join(' · ')))));
@@ -50,6 +52,13 @@ async function zeigeAkte() {
   const ort = await ortVon(offen), hand = art === 'hand', inHand = ort && ort !== LOSE && ort !== offen;
   $('#tisch').textContent = inHand ? `Liegt in „${lies((await hole(ort)).text).felder.name ?? 'Hand'}“` : !ort ? 'Auf den Tisch' : hand ? 'Einpacken' : 'Zurücklegen';
   $('#tisch').disabled = !!inHand;
+  $('#inhand').hidden = hand;
+  if (!hand && document.activeElement !== $('#inhand')) {
+    $('#inhand').replaceChildren(el('option', { value: '' }, 'In Hand legen …'), ...(await alleHaende()).map((h) => {
+      const drin = spaltenAus(h.text).flat().includes(offen);
+      return el('option', { value: h.pfad, disabled: drin }, `${h.felder.name || 'Hand'}${drin ? ' ✓' : ''}`);
+    }));
+  }
   $('#text').hidden = $('[for=text]').hidden = hand;
   $('#inhalt').hidden = !hand;
   if (hand) {
@@ -106,12 +115,32 @@ $('#tisch').addEventListener('click', async () => {
   await sichere();
   const pfad = offen;
   const ort = await ortVon(pfad);
-  if (artVon(lies((await hole(pfad)).text).felder) === 'hand') await schalteHand(pfad);
-  else if (ort === LOSE) await nimmLose(pfad);
-  else if (!ort) await legeDazu(pfad);
+  const hand = artVon(lies((await hole(pfad)).text).felder) === 'hand';
+  if (hand || ort === LOSE || !ort) await tue([], () => (hand ? schalteHand : ort === LOSE ? nimmLose : legeDazu)(pfad));
+});
+$('#inhand').addEventListener('change', async (e) => {
+  const hand = e.target.value;
+  e.target.value = '';
+  e.target.blur();
+  if (hand) await tue([hand], () => karteInHand(hand, offen));
+});
+// Treffer auf einen geschlossenen Stapel ziehen
+ziehbar($('#liste'), '.treffer:not([data-art=hand])', {
+  bewege: (x, y) => markiere(stapelBei(x, y)),
+  ende: async (gilt, x, y, ding) => {
+    const hand = stapelBei(x, y)?.dataset.pfad;
+    markiere(null);
+    if (gilt && hand) await tue([hand], () => karteInHand(hand, ding.dataset.pfad));
+  },
+  fertig: () => { zeigeListe(); oben.zeige(); },
 });
 $('#nimm-hier').addEventListener('click', () => entscheide(offen, 'hier'));
 $('#nimm-dort').addEventListener('click', () => entscheide(offen, 'dort'));
 
 beiAenderung((w) => { if (w.art !== 'stand') { zeigeListe(); zeigeAkte(); } });
-if (await starte()) zeigeListe();
+let oben;
+if (await starte()) {
+  rueckKnopf($('#rueck'));
+  oben = leiste($('#leiste'), 'kasten');
+  zeigeListe();
+}

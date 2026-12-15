@@ -1,0 +1,34 @@
+// „Rückgängig“ für alle Fenster dieses Geräts. Gemerkt wird je Handgriff: der Tisch und die betroffenen Dateien, vorher und nachher.
+import { angabe, aendereAngabe, hole, beiAenderung, melden } from './speicher.js';
+import { speichere } from './abgleich.js';
+
+const texte = async (pfade) => Object.fromEntries(await Promise.all(pfade.map(async (p) => [p, (await hole(p))?.text])));
+
+/** Führt f aus und macht es umkehrbar. `pfade` sind die Dateien, die f ändern darf. */
+export async function tue(pfade, f) {
+  pfade = [...new Set(pfade)];
+  const tisch = await angabe('tisch'), playmat = await angabe('playmat'), vor = await texte(pfade);
+  const ergebnis = await f();
+  const nach = await texte(pfade);
+  await aendereAngabe('zurueck', (z = []) => [...z, { tisch, playmat, vor, nach }].slice(-30));
+  melden({ art: 'tisch' });
+  return ergebnis;
+}
+
+export async function nimmZurueck() {
+  let s;
+  await aendereAngabe('zurueck', (z = []) => { s = z.at(-1); return z.slice(0, -1); });
+  if (!s) return;
+  // Wurde eine Datei inzwischen anders geändert, etwa am iPad, bleibt sie wie sie ist.
+  for (const [p, text] of Object.entries(s.vor)) if (text && (await hole(p))?.text === s.nach[p]) await speichere(p, text);
+  await aendereAngabe('tisch', () => s.tisch);
+  await aendereAngabe('playmat', () => s.playmat);
+  melden({ art: 'tisch' });
+}
+
+export function rueckKnopf(knopf) {
+  const zeige = async () => { knopf.disabled = !((await angabe('zurueck')) ?? []).length; };
+  knopf.addEventListener('click', nimmZurueck);
+  beiAenderung((w) => w.art === 'tisch' && zeige());
+  zeige();
+}

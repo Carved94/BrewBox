@@ -17,13 +17,15 @@
   <h1>Spieltisch</h1>
   <button id="stand" class="stand" title="Jetzt abgleichen"></button>
   <button id="rueck" class="leise" disabled>Rückgängig</button>
+  <button id="raeumen" class="leise" title="Alles zurück in die Hände. Nichts geht verloren." disabled>Tisch abräumen</button>
   <button id="dichte" class="leise"></button>
   <button id="licht" class="leise"></button>
   <a class="knopf" href="kasten.html" target="brewbox-kasten">Kasten öffnen</a>
 </header>
-<p id="leer" hidden>Der Tisch ist leer. Öffne im Kasten eine Hand oder leg einzelne Karten dazu.</p>
+<p id="leer" hidden>Der Tisch ist leer. Tipp unten auf eine Hand, dann liegt sie hier. Ein Tipp auf eine Zeile legt nur diese Karte aus.</p>
 <div id="gross"></div>
 <main id="matte"></main>
+<section id="leiste" class="leiste-haende" aria-label="Hände"></section>
 <script type="module" src="js/spieltisch.js"></script>
 </body>
 </html>

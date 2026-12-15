@@ -1,6 +1,7 @@
 // Eine Hand ist eine Datei (art: hand): je Spalte eine Überschrift, darunter die Pfade der Karten.
-// So öffnet sie überall im selben Raster. Der Tisch selbst gilt nur auf diesem Gerät.
-import { angabe, aendereAngabe, alle, hole, melden } from './speicher.js';
+// So öffnet sie überall im selben Raster. Eine Playmat ist eine Datei (art: playmat): je Zwischenüberschrift die Pfade der Hände.
+// Dieselbe Hand darf in mehreren Playmats liegen. Der Tisch selbst und die gewählte Playmat gelten nur auf diesem Gerät.
+import { angabe, setzeAngabe, aendereAngabe, alle, hole, melden } from './speicher.js';
 import { speichere } from './abgleich.js';
 import { WELT } from './config.js';
 import { lies, schreibe } from './eintrag.js';
@@ -14,6 +15,12 @@ export function spaltenAus(text) {
     else if (z.startsWith('- ')) { if (!s.length) s.push([]); s.at(-1).push(z.slice(2).trim()); }
   }
   return s.filter((x) => x.length);
+}
+/** Alle Karten in Leserichtung: Zeile für Zeile über die Spalten. */
+export function reihum(spalten) {
+  const aus = [];
+  for (let i = 0; i < Math.max(0, ...spalten.map((s) => s.length)); i++) for (const s of spalten) if (s[i]) aus.push(s[i]);
+  return aus;
 }
 const alsText = (spalten) => spalten.filter((x) => x.length).map((s, i) => `## Spalte ${i + 1}\n${s.map((p) => `- ${p}`).join('\n')}`).join('\n\n');
 
@@ -48,14 +55,88 @@ export const legeDazu = (pfad) => aendereTisch((t) => {
   return t;
 });
 export const nimmLose = (pfad) => aendereTisch((t) => ({ ...t, lose: t.lose.map((s) => s.filter((p) => p !== pfad)) }));
-export const schalteHand = (pfad) => aendereTisch((t) => ({ ...t, reihe: t.reihe.includes(pfad) ? t.reihe.filter((x) => x !== pfad) : [...t.reihe, pfad] }));
+/** Öffnet eine Hand oder packt sie ein. Lose Karten, die zu ihr gehören, gehen beim Öffnen mit hinein. */
+export async function schalteHand(pfad) {
+  const eigene = new Set(spaltenAus((await hole(pfad))?.text ?? '').flat());
+  await aendereTisch((t) => (t.reihe.includes(pfad) ? { ...t, reihe: t.reihe.filter((x) => x !== pfad) }
+    : { reihe: [...t.reihe, pfad], lose: t.lose.map((s) => s.filter((p) => !eigene.has(p))) }));
+}
 
+/** Legt eine Karte in eine Hand, auch in eine geschlossene: unter die Spalte mit den wenigsten Karten. */
+export async function karteInHand(hand, karte) {
+  const spalten = spaltenAus((await hole(hand))?.text ?? '');
+  if (spalten.flat().includes(karte)) return;
+  if (spalten.length < 3) spalten.push([karte]);
+  else spalten.reduce((a, b) => (b.length < a.length ? b : a)).push(karte);
+  await setzeSpalten(hand, spalten);
+}
+
+const neuerPfad = (welt, art, name) => {
+  const kurz = name.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+  return `${welt}/${art}/${kurz || art}-${crypto.randomUUID().slice(0, 6)}.md`;
+};
+
+/** Legt eine neue Hand an und hängt sie an die gewählte Playmat. */
+export async function neueHand(name, spalten = []) {
+  const p = await playmat(), pfad = neuerPfad(p ? p.pfad.split('/')[0] : WELT, 'hand', name);
+  await speichere(pfad, schreibe({ felder: { art: 'hand', name }, text: alsText(spalten) }));
+  if (p) await inPlaymat(p.pfad, pfad);
+  return pfad;
+}
 export async function merkeAlsHand(name) {
   const { lose } = await tisch();
-  const kurz = name.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
-  const pfad = `${WELT}/hand/${kurz || 'hand'}-${crypto.randomUUID().slice(0, 6)}.md`;
-  await speichere(pfad, schreibe({ felder: { art: 'hand', name }, text: alsText(lose) }));
+  const pfad = await neueHand(name, lose);
   await aendereTisch((t) => ({ reihe: t.reihe.map((x) => (x === LOSE ? pfad : x)), lose: [] }));
+}
+
+// ---- Playmat: der vorbereitete Abend ----
+export const ALLE = '*'; // statt einer Playmat: alle Hände
+
+export function abschnitteAus(text) {
+  const a = [{ name: '', haende: [] }];
+  for (const z of lies(text).text.split('\n')) {
+    if (z.startsWith('## ')) a.push({ name: z.slice(3).trim(), haende: [] });
+    else if (z.startsWith('- ')) a.at(-1).haende.push(z.slice(2).trim());
+  }
+  return a.filter((x, i) => i > 0 || x.haende.length);
+}
+/** Ohne Überschrift darf nur der erste Abschnitt sein. Verliert ein späterer seine, rutschen seine Hände in den davor. */
+const alsPlaymat = (abschnitte) => {
+  const zeilen = [];
+  for (const a of abschnitte) zeilen.push(...(a.name ? ['', `## ${a.name}`] : []), ...a.haende.map((h) => `- ${h}`));
+  return zeilen.join('\n').trim();
+};
+export async function setzeAbschnitte(pfad, abschnitte, name) {
+  const e = await hole(pfad);
+  if (!e) return;
+  const { felder } = lies(e.text);
+  await speichere(pfad, schreibe({ felder: name ? { ...felder, name } : felder, text: alsPlaymat(abschnitte) }));
+}
+/** Hängt eine Hand ans Ende der Playmat. */
+export async function inPlaymat(pfad, hand) {
+  const a = abschnitteAus((await hole(pfad)).text);
+  if (a.some((x) => x.haende.includes(hand))) return;
+  if (!a.length) a.push({ name: '', haende: [] });
+  a.at(-1).haende.push(hand);
+  await setzeAbschnitte(pfad, a);
+}
+const nachArt = async (art) => (await alle()).map((e) => ({ pfad: e.pfad, ...lies(e.text) })).filter((e) => e.felder.art === art)
+  .sort((a, b) => (a.felder.name ?? '').localeCompare(b.felder.name ?? '', 'de', { numeric: true }));
+export const alleHaende = () => nachArt('hand');
+export const allePlaymats = () => nachArt('playmat');
+
+/** Die gewählte Playmat oder null für „Alle Hände“. Ohne Wahl gilt die erste. */
+export async function playmat() {
+  const wahl = await angabe('playmat');
+  if (wahl === ALLE) return null;
+  const da = await allePlaymats();
+  return da.find((p) => p.pfad === wahl) ?? da[0] ?? null;
+}
+export async function waehlePlaymat(pfad) { await setzeAngabe('playmat', pfad); melden({ art: 'tisch' }); }
+export async function neuePlaymat(name) {
+  const p = await playmat(), pfad = neuerPfad(p ? p.pfad.split('/')[0] : WELT, 'playmat', name);
+  await speichere(pfad, schreibe({ felder: { art: 'playmat', name }, text: '' }));
+  await waehlePlaymat(pfad);
 }
 
 /** Wo liegt die Karte? LOSE, Pfad einer offenen Hand oder null. */
@@ -66,5 +147,3 @@ export async function ortVon(pfad) {
   for (const h of t.reihe) if (h !== LOSE && spaltenAus((await hole(h))?.text ?? '').flat().includes(pfad)) return h;
   return null;
 }
-export const alleHaende = async () => (await alle()).map((e) => ({ pfad: e.pfad, ...lies(e.text) })).filter((e) => e.felder.art === 'hand')
-  .sort((a, b) => (a.felder.name ?? '').localeCompare(b.felder.name ?? '', 'de'));

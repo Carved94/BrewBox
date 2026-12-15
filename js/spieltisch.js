@@ -1,14 +1,16 @@
 import { alle, hole, angabe, aendereAngabe, beiAenderung, melden } from './speicher.js';
-import { speichere } from './abgleich.js';
 import { lies, el } from './eintrag.js';
 import { karte } from './karte.js';
-import { LOSE, tisch, aendereTisch, spaltenAus, setzeSpalten, benenne, nimmLose, legeDazu, schalteHand, merkeAlsHand } from './haende.js';
+import { LOSE, tisch, aendereTisch, spaltenAus, reihum, setzeSpalten, benenne, nimmLose, legeDazu, schalteHand, merkeAlsHand, karteInHand, playmat } from './haende.js';
 import { starte } from './rahmen.js';
+import { tue, rueckKnopf } from './zurueck.js';
+import { zug, stapelBei, markiere } from './ziehen.js';
+import { leiste } from './leiste.js';
 
 const $ = (s) => document.querySelector(s);
 const matte = $('#matte');
 let gross = null, zieht = false, fokus = null;
-const zurueck = []; // frühere Stände für „Rückgängig“
+let lag = null; // was beim letzten Zeichnen offen war, um Neues ins Bild zu holen
 
 // ---- Größe: gilt je Gerät ----
 const DICHTEN = { kompakt: 'Kompakt', normal: 'Normal', gross: 'Groß' };
@@ -21,20 +23,8 @@ $('#dichte').addEventListener('click', () => {
 });
 zeigeDichte();
 
-// ---- Rückgängig ----
-async function merke(...gruppen) {
-  const t = await tisch(), texte = {};
-  for (const g of gruppen) if (g !== LOSE) texte[g] = (await hole(g))?.text;
-  zurueck.push({ t, texte });
-  if (zurueck.length > 30) zurueck.shift();
-}
-async function nimmZurueck() {
-  const s = zurueck.pop();
-  if (!s) return;
-  for (const [p, text] of Object.entries(s.texte)) if (text) await speichere(p, text);
-  await aendereTisch(() => s.t);
-}
-$('#rueck').addEventListener('click', nimmZurueck);
+rueckKnopf($('#rueck'));
+$('#raeumen').addEventListener('click', () => tue([], () => aendereTisch(() => ({ reihe: [], lose: [] }))));
 
 // ---- Aufbau ----
 function lege(pfad, eintrag, gruppe, abend) {
@@ -54,12 +44,11 @@ function lege(pfad, eintrag, gruppe, abend) {
         if (gross) scrollTo(0, 0);
       } }, istGross ? 'Klein' : 'Groß'),
       istGross ? null : gruppe === LOSE
-        ? el('button', { 'data-k': 'weg', onclick: async () => { await merke(); await nimmLose(pfad); } }, 'Zurücklegen')
-        : el('button', { 'data-k': 'raus', onclick: async () => {
-          await merke(gruppe);
+        ? el('button', { 'data-k': 'weg', onclick: () => tue([], () => nimmLose(pfad)) }, 'Zurücklegen')
+        : el('button', { 'data-k': 'raus', onclick: () => tue([gruppe], async () => {
           await setzeSpalten(gruppe, spaltenAus((await hole(gruppe)).text).map((s) => s.filter((p) => p !== pfad)));
           await legeDazu(pfad);
-        } }, 'Aus der Hand'),
+        }) }, 'Aus der Hand'),
     ].filter(Boolean),
   });
   k.dataset.pfad = pfad;
@@ -68,6 +57,7 @@ function lege(pfad, eintrag, gruppe, abend) {
     const kopf = k.querySelector('header');
     kopf.classList.add('griff');
     kopf.tabIndex = 0;
+    kopf.dataset.k = 'griff';
     kopf.setAttribute('aria-label', `${lies(eintrag.text).felder.name ?? 'Karte'} verschieben, auch mit den Pfeiltasten`);
   }
   return k;
@@ -76,9 +66,9 @@ function lege(pfad, eintrag, gruppe, abend) {
 function gruppe(id, name, spalten, da, nr, abend) {
   const lose = id === LOSE;
   const feld = el('input', { className: 'name', value: name, placeholder: lose ? 'Lose Karten: Name für neue Hand' : '', 'aria-label': 'Name der Hand', autocomplete: 'off' });
-  const speichern = async () => { const n = feld.value.trim(); if (!n) return; feld.blur(); await merke(); await merkeAlsHand(n); };
+  const speichern = async () => { const n = feld.value.trim(); if (!n) return; feld.blur(); const p = await playmat(); await tue(p ? [p.pfad] : [], () => merkeAlsHand(n)); };
   feld.addEventListener('keydown', (e) => e.key === 'Enter' && (lose ? speichern() : feld.blur()));
-  if (!lose) feld.addEventListener('change', () => benenne(id, feld.value.trim()));
+  if (!lose) feld.addEventListener('change', () => tue([id], () => benenne(id, feld.value.trim())));
   return el('section', { className: 'gruppe', 'data-id': id, 'data-ton': lose ? 'lose' : String(nr % 4) },
     el('div', { className: 'kopf' },
       el('button', { className: 'ganz', 'aria-label': `${name || 'Lose Karten'} als Ganzes verschieben, auch mit den Pfeiltasten`, title: 'Ganze Hand verschieben' }, '⠿'),
@@ -87,7 +77,7 @@ function gruppe(id, name, spalten, da, nr, abend) {
       el('button', { onclick: () => ordneNeu(id, 0), title: 'Karten so verteilen, dass wenig Lücken bleiben' }, 'Ordnen'),
       el('button', { onclick: () => ordneNeu(id, 1), 'aria-label': 'Breiter', title: 'Eine Spalte mehr' }, '+'),
       lose ? el('button', { className: 'haupt', onclick: () => (feld.value.trim() ? speichern() : feld.focus()) }, 'Als Hand merken')
-        : el('button', { onclick: async () => { await merke(); await schalteHand(id); } }, 'Einpacken')),
+        : el('button', { onclick: () => tue([], () => schalteHand(id)) }, 'Einpacken')),
     el('div', { className: 'spalten' },
       ...spalten.map((s) => el('div', { className: 'spalte' }, ...s.map((p) => lege(p, da.get(p), id, abend)))),
       el('div', { className: 'spalte neu' })));
@@ -110,18 +100,19 @@ function weiter(k, inhalt) {
 }
 
 async function zeige() {
-  if (zieht) return;
+  if (zieht || zug.aktiv) return;
   const [liste, t, abend = {}] = await Promise.all([alle(), tisch(), angabe('abend')]);
   const aktiv = document.activeElement;
   if (zieht || (aktiv?.classList.contains('name') && aktiv.value !== aktiv.defaultValue)) return;
   const da = new Map(liste.map((e) => [e.pfad, e]));
   const reihe = t.reihe.filter((id) => id === LOSE || da.has(id));
   $('#leer').hidden = reihe.length > 0;
-  $('#rueck').disabled = !zurueck.length;
+  $('#raeumen').disabled = !reihe.length;
   // Beim Neuzeichnen bleiben Leseposition und Tastaturfokus, wo sie waren.
   const schluessel = (k) => `${k.closest('.gruppe')?.dataset.id ?? 'gross'}|${k.dataset.pfad}`;
   const stand = new Map([...document.querySelectorAll('.karte:not([hidden])')].map((k) => [schluessel(k), { seite: k.dataset.seite, oben: k.querySelector('.inhalt').scrollTop }]));
   const wo = aktiv?.dataset?.k && aktiv.closest('.karte') ? { karte: schluessel(aktiv.closest('.karte')), knopf: aktiv.dataset.k } : null;
+  if (!fokus && aktiv?.matches('.ganz')) fokus = { was: '.ganz', in: '.gruppe', feld: 'id', wert: gruppeVon(aktiv).dataset.id };
   const seiteOben = scrollY;
   let nr = 0;
   matte.replaceChildren(...reihe.map((id) => (id === LOSE ? gruppe(id, '', t.lose, da, 0, abend)
@@ -136,6 +127,9 @@ async function zeige() {
     if (wo && schluessel(k) === wo.karte) [...k.querySelectorAll('[data-k]')].find((x) => x.dataset.k === wo.knopf)?.focus({ preventScroll: true });
   }
   scrollTo(0, seiteOben);
+  const neu = lag && reihe.find((id) => !lag.includes(id));
+  if (neu) [...matte.children].find((g) => g.dataset.id === neu)?.scrollIntoView({ block: 'nearest' });
+  lag = reihe;
   if (fokus) { [...matte.querySelectorAll(fokus.was)].find((x) => x.closest(fokus.in)?.dataset[fokus.feld] === fokus.wert)?.focus(); fokus = null; }
 }
 
@@ -146,14 +140,13 @@ const spaltenIn = (g) => [...g.querySelectorAll('.spalte')].map((s) => [...s.que
 /** Verteilt die Karten der Reihe nach auf die jeweils kürzeste Spalte. */
 async function ordneNeu(id, dazu) {
   const g = [...matte.children].find((x) => x.dataset.id === id);
+  if (!g.querySelector('.karte')) return;
   const jetzt = spaltenIn(g), hoch = new Map([...g.querySelectorAll('.karte')].map((k) => [k.dataset.pfad, k.offsetHeight]));
-  const reihenfolge = [];
-  for (let i = 0; i < Math.max(...jetzt.map((s) => s.length)); i++) for (const s of jetzt) if (s[i]) reihenfolge.push(s[i]);
+  const reihenfolge = reihum(jetzt);
   const zahl = Math.min(reihenfolge.length, Math.max(1, jetzt.length + dazu));
   const neu = Array.from({ length: zahl }, () => ({ h: 0, p: [] }));
   for (const p of reihenfolge) { const s = neu.reduce((a, b) => (b.h < a.h ? b : a)); s.p.push(p); s.h += (hoch.get(p) ?? 0) + 10; }
-  await merke(id);
-  await setzeSpalten(id, neu.map((s) => s.p));
+  await tue([id], () => setzeSpalten(id, neu.map((s) => s.p)));
 }
 
 async function sichereGruppen(...gs) {
@@ -168,9 +161,10 @@ matte.addEventListener('pointerdown', (e) => {
   if (!griff && !ganz) return;
   const ding = griff ? griff.closest('.karte') : gruppeVon(ganz), von = gruppeVon(ding);
   const x0 = e.clientX, y0 = e.clientY, r = ding.getBoundingClientRect(), zeiger = e.pointerId;
-  let geist = null, luecke = null, rolle = 0, letzt = e;
+  let geist = null, luecke = null, rolle = 0, letzt = e, stapel = null;
 
   function beginne() {
+    if (!ding.isConnected) return ende(null, false); // inzwischen neu gezeichnet
     zieht = true;
     document.body.classList.add('zieht');
     if (ganz) { ding.classList.add('wandert'); return; }
@@ -185,13 +179,17 @@ matte.addEventListener('pointerdown', (e) => {
   function bewege(ev) {
     if (ev.pointerId !== zeiger) return;
     letzt = ev;
-    if (!zieht) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return; beginne(); }
+    if (!zieht) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return; beginne(); if (!zieht) return; }
     ev.preventDefault();
     ziele();
   }
   function ziele() {
     const { clientX: x, clientY: y } = letzt;
     if (geist) geist.style.transform = `translate(${r.left + x - x0}px, ${r.top + y - y0}px)`;
+    // Über einem geschlossenen Stapel: Die Karte geht hinein, ohne ihn zu öffnen.
+    stapel = geist ? stapelBei(x, y) : null;
+    markiere(stapel);
+    if (stapel) return;
     // Knapp daneben zählt auch: sonst muss man auf den Millimeter in die Hand treffen.
     const weit = (n) => { const q = n.getBoundingClientRect(); return Math.hypot(Math.max(q.left - x, x - q.right, 0), Math.max(q.top - y, y - q.bottom, 0)); };
     const g = [...matte.children].reduce((a, b) => (weit(b) < weit(a) ? b : a));
@@ -213,7 +211,7 @@ matte.addEventListener('pointerdown', (e) => {
   }
   const uhr = setInterval(() => {
     if (!zieht) return;
-    rolle = letzt.clientY < 70 ? -14 : letzt.clientY > innerHeight - 50 ? 14 : 0;
+    rolle = letzt.clientY < 70 ? -14 : !stapel && letzt.clientY > (unten.getBoundingClientRect().top || innerHeight) - 50 ? 14 : 0;
     if (rolle) { scrollBy(0, rolle); ziele(); }
   }, 16);
   async function ende(ev, gilt) {
@@ -222,17 +220,26 @@ matte.addEventListener('pointerdown', (e) => {
     removeEventListener('pointermove', bewege); removeEventListener('pointerup', hoch); removeEventListener('pointercancel', weg); removeEventListener('keydown', esc, true);
     if (!zieht) return;
     try {
-      if (gilt && ganz) { await merke(); await sichereReihe(); }
-      else if (gilt) {
+      if (gilt && ganz) await tue([], sichereReihe);
+      else if (gilt && stapel) {
+        const ziel = stapel.dataset.pfad, karte = ding.dataset.pfad, her = von.dataset.id;
+        if (ziel !== her) {
+          await tue([her, ziel].filter((x) => x !== LOSE), async () => {
+            await karteInHand(ziel, karte);
+            if (her === LOSE) await nimmLose(karte);
+            else await setzeSpalten(her, spaltenAus((await hole(her)).text).map((s) => s.filter((p) => p !== karte)));
+          });
+        }
+      } else if (gilt) {
         const nach = gruppeVon(luecke);
         // liegt die Karte dort schon, bleibt sie nur einmal
         if (nach !== von) nach.querySelectorAll('.karte').forEach((k) => k.dataset.pfad === ding.dataset.pfad && k.remove());
         luecke.replaceWith(ding);
-        await merke(von.dataset.id, nach.dataset.id);
-        await sichereGruppen(von, nach);
+        await tue([von.dataset.id, nach.dataset.id].filter((x) => x !== LOSE), () => sichereGruppen(von, nach));
       }
     } finally {
       geist?.remove();
+      markiere(null);
       document.body.classList.remove('zieht');
       zieht = false;
       await zeige();
@@ -256,7 +263,7 @@ matte.addEventListener('keydown', async (e) => {
     if (!n) return;
     n[zurueckHin ? 'before' : 'after'](g);
     fokus = { was: '.ganz', in: '.gruppe', feld: 'id', wert: g.dataset.id };
-    await merke(); await sichereReihe();
+    await tue([], sichereReihe);
     return;
   }
   const k = griff.closest('.karte'), g = gruppeVon(k), s = k.parentNode;
@@ -270,11 +277,16 @@ matte.addEventListener('keydown', async (e) => {
     ziel.insertBefore(k, ziel.children[[...s.children].indexOf(k)] ?? null);
   }
   fokus = { was: '.griff', in: '.karte', feld: 'pfad', wert: k.dataset.pfad };
-  await merke(g.dataset.id); await sichereGruppen(g);
+  await tue([g.dataset.id].filter((x) => x !== LOSE), () => sichereGruppen(g));
 });
+
+// ---- Hände unten: geschlossen bereit, einklappbar ----
+const unten = $('#leiste');
+new ResizeObserver(() => document.documentElement.style.setProperty('--unten', `${unten.offsetHeight}px`)).observe(unten);
 
 beiAenderung((w) => w.art !== 'stand' && zeige());
 if (await starte()) {
+  leiste(unten, 'spieltisch');
   await zeige();
   document.fonts.ready.then(zeige); // mit der echten Schrift passt anders viel auf eine Karte
 }

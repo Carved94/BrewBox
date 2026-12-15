@@ -44,10 +44,13 @@ function zeichne(liste, pegel) {
     if (b.t === 'titel') return el('h4', {}, b.text);
     if (b.t === 'liste') return el('ul', {}, ...b.punkte.map((p) => el('li', {}, ...zeile(p))));
     if (b.t === 'absatz') return el('p', {}, ...zeile(b.text));
-    if (b.name === 'Tabubruch' && pegel < 3) return el('dl', {}, feldZeile({ name: 'Tabubruch', wert: 'verdeckt bis Pegel 3' }));
-    return el('dl', {}, feldZeile(b));
+    if (b.name === 'Tabubruch' && pegel < 3) return el('dl', { className: 'achtung' }, feldZeile({ name: 'Tabubruch', wert: 'verdeckt bis Pegel 3' }));
+    return el('dl', { className: b.name === 'Tabubruch' ? 'achtung' : '' }, feldZeile(b));
   });
 }
+
+/** Der Pegel des Abends, sonst der aus der Datei. */
+export const pegelVon = (text, abend = {}) => Math.min(3, Math.max(0, abend.pegel ?? (Number.parseInt(text.match(/^Pegel: (\d)/m)?.[1], 10) || 0)));
 
 /** Skript: Sprecher, Atemzug, Pause, Regie, Formel, Variante. Nach einer Zeile --- folgt, was nie vorgelesen wird. */
 function skript(text, variante, regie) {
@@ -84,8 +87,7 @@ export function karte(text, { gross = false, abend = {}, merke, knoepfe = [] }) 
   const { felder, text: inhalt } = lies(text), art = artVon(felder), { familie, name } = ARTEN[art];
   const { vorn, seiten: alleSeiten } = seiten(inhalt);
   const liste = bausteine(vorn), kopf = liste.filter((b) => b.t === 'feld' && b.name !== 'Pegel');
-  const pegelFeld = liste.find((b) => b.name === 'Pegel');
-  const pegel = Math.min(3, Math.max(0, abend.pegel ?? (Number.parseInt(pegelFeld?.wert, 10) || 0)));
+  const pegelFeld = liste.find((b) => b.name === 'Pegel'), pegel = pegelVon(inhalt, abend);
   const reiter = (namen, aktiv, feld) => el('nav', { className: 'reiter' }, ...namen.map((n) => el('button', {
     'aria-pressed': String(n === aktiv), 'data-k': `${feld}:${n}`, onclick: () => merke({ [feld]: n }),
   }, n)));

@@ -16,4 +16,6 @@ Leitsatz: Form folgt Funktion. Schmuck ist erlaubt, wenn er nichts verlangsamt.
 
 Alle Farben stehen als Variablen oben in `css/brewbox.css`.
 
-11. **Eine Hand ist eine Fläche.** Sie hat eine leichte eigene Tönung und immer einen Namen, denn der Ton allein reicht nicht. Karten sind so hoch wie ihr Inhalt, höchstens ein festes Maß. So füllen kurze Karten die Lücken neben langen.
+12. **Eine Hand ist eine Fläche.** Sie hat eine leichte eigene Tönung und immer einen Namen, denn der Ton allein reicht nicht. Karten sind so hoch wie ihr Inhalt, höchstens ein festes Maß. So füllen kurze Karten die Lücken neben langen.
+
+13. **Geschlossen heißt Stapel, offen heißt Umriss.** Geschlossene Hände haben eine zweite Kante wie ein Kartenstapel. Liegt eine Hand im Jetzt, bleibt ihr Platz als blasser, gestrichelter Umriss. Die Reihenfolge ändert nur Daniel.

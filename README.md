@@ -16,6 +16,9 @@ Karteikasten für Spielleiter: Welten bauen im Kasten, Karten ausspielen auf dem
 | `js/speicher.js` | Kopie auf dem Gerät, meldet Änderungen an alle Fenster |
 | `js/abgleich.js` | Abgleich mit GitHub, zwei Fassungen bei gleichzeitiger Änderung |
 | `js/haende.js` | Hände: Dateien mit dem Raster der Karten, und was gerade auf dem Tisch liegt |
+| `js/leiste.js` | Die Playmat als Leiste geschlossener Hände, im Kasten oben, auf dem Spieltisch unten |
+| `js/ziehen.js` | Ziehen mit Maus (sofort) und Finger (nach kurzem Halten) |
+| `js/zurueck.js` | „Rückgängig“ für alle Fenster des Geräts |
 | `js/eintrag.js` | Markdown-Dateien lesen und schreiben, Kartenarten |
 | `js/karte.js` | Macht aus dem Text eines Eintrags die Karte auf dem Spieltisch |
 | `DESIGN.md` | Gestaltung „Nachtpapier“ |
@@ -28,12 +31,14 @@ Das ist die Ablage in der Datei. Formulare dafür kommen mit der Werkstatt.
 
 | Im Text | Auf der Karte |
 |---|---|
-| `art:` und `unterart:` im Kopf der Datei | Form, Symbol und Beschriftung. Arten: person, ort, szene, skript, notiz, statblock |
+| `art:` und `unterart:` im Kopf der Datei | Form, Symbol und Beschriftung. Arten: person, ort, szene, skript, notiz, statblock, encounter |
 | `Stimme: …`, `Geste: …`, `Will: …`, `Anker: …`, `Wer: …`, `Angriff: …` am Anfang | Immer sichtbar |
 | `SG: …`, `Schwellen: …`, `Treffer: …`, `Stress: …` | Kacheln |
 | `Pegel: 1` | Drei Punkte im Kopf, antippbar. `Tabubruch: …` erscheint erst bei Pegel 3 |
 | `## Spielen` | Eine Seite der Karte |
 | `### Bild`, `- Punkt`, `**fett**` | Zwischenüberschrift, Aufzählung, Hervorhebung |
+
+Hände und Playmats sind Listen von Pfaden (`- welt/art/name.md`). In einer Hand ist jedes `##` eine Spalte, in einer Playmat (`welt/playmat/name.md`) eine Zwischenüberschrift. Dieselbe Hand darf in mehreren Playmats stehen.
 
 Nur in Skripten:
 
