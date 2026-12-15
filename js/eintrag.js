@@ -3,6 +3,8 @@
 export const ARTEN = {
   person: { name: 'Person', familie: 'akte', bild: 'M12 4a4 4 0 1 1-.1 0M4 21q0-8 8-8t8 8' },
   ort: { name: 'Ort', familie: 'akte', bild: 'M12 22q-7-7-7-12a7 7 0 0 1 14 0q0 5-7 12M12 10v.1' },
+  fraktion: { name: 'Fraktion', familie: 'akte', bild: 'M6 21V4M6 4h12l-3 4 3 4H6' },
+  plot: { name: 'Plot', familie: 'akte', bild: 'M6 18a2 2 0 1 0 .1 0M18 6a2 2 0 1 0 .1 0M8 18h4q4 0 4-4v-4' },
   szene: { name: 'Szene', familie: 'spiel', bild: 'M6 4l13 8-13 8z' },
   skript: { name: 'Skript', familie: 'spiel', bild: 'M4 6h16M4 12h16M4 18h9' },
   hand: { name: 'Hand', familie: 'spiel', bild: 'M4 7h9v13H4zM8 7V4h12v13h-7' },

@@ -38,7 +38,7 @@ async def main():
     async def geraet(w,h,**k):
       c=await b.new_context(viewport={'width':w,'height':h},**k); c.on('weberror',lambda e:err.append(str(e.error)))
       t=await c.new_page(); await t.goto(U); await t.fill('#schluessel','gut'); await t.click('#anmeldung button'); await t.wait_for_selector('#drin:visible'); return c,t
-    c,t=await geraet(2259,1171); k=await c.new_page(); await k.set_viewport_size({'width':1422,'height':800}); await k.goto(U+'kasten.html'); ok(await k.locator('.stapel:visible').count()==0,'Kasten zeigt beim Weltenbau keine Hände'); await k.click('#haendeknopf'); await k.click('#leiste button:has-text("Fertig")'); await t.goto(U+'spieltisch.html')
+    c,t=await geraet(2259,1171); k=await c.new_page(); await k.set_viewport_size({'width':1422,'height':800}); await k.goto(U+'kasten.html#sammlung/alle'); ok(await k.locator('.stapel:visible').count()==0,'Kasten zeigt beim Weltenbau keine Hände'); await k.click('#haendeknopf'); await k.click('#leiste button:has-text("Fertig")'); await t.goto(U+'spieltisch.html')
     A=[['Tag 1',['Licht im Keller','Die neue Tür']],['Später',['Markt']]]
     ok(await gleich(t,L,A) and await gleich(k,L,A),'Playmat liegt in beiden Fenstern geschlossen bereit, gelöschte Hand stört nicht')
     x=await t.inner_text(S('Licht im Keller')); ok('5' in x and 'Mila, die Magd' in x and 'Person' in x,'Name, Anzahl, Kartenliste')
@@ -65,7 +65,7 @@ async def main():
     await t.click('#leiste button:has-text("+ Hand")'); await t.keyboard.type('Überfall am Brunnen'); await t.keyboard.press('Enter'); ok(await bis(t,"document.querySelector('#leiste').textContent.includes('Überfall am Brunnen')"),'neue Hand in der Leiste')
     # Kasten: Suche auf Stapel
     await k.fill('#suche','Hauptmann'); await k.wait_for_timeout(200); await ziehe(k,'.treffer:has-text("Reuß")',S('Überfall am Brunnen'),los=False); await k.screenshot(path=B+'kasten_zieht.png'); await k.mouse.up(); await k.wait_for_timeout(300)
-    ok('Hauptmann' in await t.inner_text(S('Überfall am Brunnen')) and await t.evaluate(T)==[],'Treffer auf geschlossenen Stapel gezogen'); ok(await k.evaluate("document.querySelector('#akte').hidden"),'Ziehen öffnet die Akte nicht')
+    ok('Hauptmann' in await t.inner_text(S('Überfall am Brunnen')) and await t.evaluate(T)==[],'Treffer auf geschlossenen Stapel gezogen'); ok(not await k.is_visible('#name'),'Ziehen öffnet die Akte nicht')
     await k.fill('#suche','Gerüchte'); await k.click('.treffer:has-text("Gerüchte")'); await k.select_option('#inhand',label='Überfall am Brunnen'); await k.wait_for_timeout(300); ok('Gerüchte' in await t.inner_text(S('Überfall am Brunnen')),'In Hand legen ohne Ziehen')
     await t.click(S('Überfall am Brunnen')+' .oeffne'); await t.wait_for_timeout(300); ok([x[0] for x in await t.evaluate(T)]==['Überfall am Brunnen'],'neue Hand öffnet'); await t.click('#raeumen')
     # lose Karten als Hand: landet in der Playmat
@@ -76,7 +76,7 @@ async def main():
     ok('Morgen' in await t.inner_text('#leiste select') and 'noch leer' in await t.inner_text('#leiste'),'neue leere Playmat'); await k.select_option('#leiste select',label='Abend')
     ok(await bis(k,"document.querySelector('#stand').dataset.art==='gut'",25),'abgeglichen'); d=repo(); ok('## Optional' in d[P] and any('/hand/ueberfall' in x for x in d),'Playmat und Hände liegen im Repo')
     # Rückgängig überschreibt keine fremde Änderung
-    await k.fill('#suche','Der Keller'); await k.click('.treffer:has-text("Ort")'); await k.select_option('#inhand',label='Markt'); await k.wait_for_timeout(3500); await bis(k,"document.querySelector('#stand').dataset.art==='gut'",25); await k.wait_for_timeout(300)
+    await k.fill('#suche','Der Keller'); await k.click('.treffer:has-text("Der Keller")'); await k.select_option('#inhand',label='Markt'); await k.wait_for_timeout(3500); await bis(k,"document.querySelector('#stand').dataset.art==='gut'",25); await k.wait_for_timeout(300)
     put('/_set',{'p':H+'markt.md','t':'---\nart: hand\nname: Markt vom iPad\n---\n\n## Spalte 1\n- beispielwelt/person/mila.md\n'}); await k.click('#stand'); ok(await bis(k,"document.querySelector('#leiste').textContent.includes('Markt vom iPad')",8) ,'Änderung vom anderen Gerät'); await k.click('#rueck'); await k.wait_for_timeout(400); ok('Markt vom iPad' in await k.inner_text('#leiste'),'Rückgängig überschreibt sie nicht')
     await t.screenshot(path=B+'tisch.png'); await k.screenshot(path=B+'kasten.png')
     # iPad: wischen rollt, halten zieht

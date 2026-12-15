@@ -14,57 +14,47 @@
 </head>
 <body class="kasten">
 <header class="leiste">
-  <h1>Kasten</h1>
+  <button id="linksknopf" class="schublade" aria-controls="welt">Welt</button>
+  <select id="weltwahl" class="nurwelt" aria-label="Welt wählen"></select>
+  <div id="suchplatz" class="nurwelt"><input id="suche" type="search" placeholder="Suchen …" aria-label="Suchen" autocomplete="off"></div>
+  <div class="neuwahl nurwelt">
+    <button id="neu" aria-expanded="false" aria-controls="neuliste">+ Neu</button>
+    <div id="neuliste" hidden></div>
+  </div>
+  <button id="eingang" class="nurwelt">Eingang</button>
   <nav class="modus" aria-label="Arbeitsweise">
     <button data-modus="welt">Welt bauen</button>
     <button data-modus="session">Session vorbereiten</button>
   </nav>
-  <button id="stand" class="stand" title="Jetzt abgleichen"></button>
-  <button id="rueck" class="leise" disabled>Rückgängig</button>
-  <button id="licht" class="leise"></button>
-  <button id="haendeknopf" aria-controls="fenster">Hände bearbeiten</button>
-  <a class="knopf" href="spieltisch.html" target="brewbox-spieltisch">Spieltisch öffnen</a>
+  <a class="knopf" href="spieltisch.html" target="brewbox-spieltisch">Zum Spieltisch ›</a>
+  <button id="rechtsknopf" class="schublade" aria-controls="zusammen">Zusammenhänge</button>
 </header>
 <section id="fenster" role="dialog" aria-label="Hände bearbeiten" hidden>
   <div class="fensterkopf"><h2>Hände bearbeiten</h2><button id="fensterzu">Schließen</button></div>
   <div id="leiste" class="leiste-haende"></div>
 </section>
 <main>
-  <section class="finden" aria-label="Einträge">
-    <div class="zeile">
-      <input id="suche" type="search" placeholder="Suchen …" aria-label="Suchen">
-      <button id="neu" class="haupt">Neue Notiz</button>
-    </div>
-    <div id="arten" class="arten" role="group" aria-label="Liste filtern"></div>
-    <p id="korbhinweis" class="nichts" hidden>Papierkorb. Öffne einen Eintrag, um ihn wiederherzustellen.</p>
-    <ul id="liste"></ul>
-    <p id="leer" hidden></p>
-    <button id="korb" class="leise"></button>
-    <div id="vorschau" hidden></div>
+  <section id="werkstatt" aria-label="Werkstatt">
+    <nav id="welt" aria-label="Orte und Sammlungen"></nav>
+    <article id="mitte"></article>
+    <aside id="zusammen" aria-label="Zusammenhänge"></aside>
   </section>
-  <section id="akte" aria-label="Geöffneter Eintrag" hidden>
-    <div class="zeile">
-      <button id="zurueck">‹ Liste</button>
-      <span id="art"></span>
-      <select id="inhand" aria-label="In eine Hand legen, ohne sie zu öffnen"></select>
-      <button id="tisch" class="haupt"></button>
-    </div>
-    <div id="konflikt" hidden>
-      <p><b>Dieser Eintrag wurde auf zwei Geräten geändert.</b> Welche Fassung gilt?</p>
-      <div class="fassungen">
-        <div><h3>Auf diesem Gerät</h3><pre id="hier"></pre><button id="nimm-hier">Diese nehmen</button></div>
-        <div><h3>Auf GitHub</h3><pre id="dort"></pre><button id="nimm-dort">Diese nehmen</button></div>
-      </div>
-    </div>
-    <label for="name">Name</label>
-    <input id="name" autocomplete="off">
-    <label for="text">Text</label>
-    <textarea id="text"></textarea>
-    <ul id="inhalt" hidden></ul>
-    <div class="aktenfuss"><button id="loeschen" class="leise">In den Papierkorb</button></div>
+  <section class="finden" aria-label="Einträge" hidden>
+    <div id="arten" class="arten" role="group" aria-label="Liste filtern"></div>
+    <ul id="kartenliste"></ul>
+    <p id="leer" hidden></p>
+    <div id="vorschau" hidden></div>
   </section>
   <section id="vorbereitung" aria-label="Session vorbereiten" hidden></section>
 </main>
+<footer class="fussleiste">
+  <div class="neben">
+    <button id="stand" class="stand" title="Jetzt abgleichen"></button>
+    <button id="rueck" class="leise" disabled>Rückgängig</button>
+    <button id="licht" class="leise"></button>
+    <button id="haendeknopf" class="leise" aria-controls="fenster">Hände bearbeiten</button>
+  </div>
+</footer>
 <script type="module" src="js/kasten.js"></script>
 </body>
 </html>

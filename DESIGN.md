@@ -23,3 +23,4 @@ Alle Farben stehen als Variablen oben in `css/brewbox.css`.
 14. **Aufschlagen statt vergrößern.** Mehr Platz heißt mehr Ordnung, nicht größere Schrift. Aufgeschlagen hat jede Information einen festen Platz, der bei jeder Karte derselben Art gleich ist. Szene: Anker oben, dann Bild, Tempo, Ausgang, unten wer dabei ist. Person: links verkörpern, rechts wissen. Regelkarte: Werte links, Fähigkeiten rechts.
 15. **Das Skript ist ein Regiebuch.** In der Mitte steht nur, was gesprochen wird. Sprecher stehen links am Rand, Regie rechts auf Höhe der Zeile. Auf schmalen Geräten rückt beides zwischen den Text.
 16. **Jede Arbeit hat ihre Ansicht.** Beim Weltenbau stehen keine Hände im Weg, beim Vorbereiten keine Textfelder. Was man selten braucht, öffnet sich als Fenster.
+17. **Die Akte ist zum Lesen da, schreiben geht überall.** Ein Tipp auf den Text öffnet genau dieses Feld. Leere Felder stehen nicht als Kästen herum, sondern rechts unter „Fehlt noch“.

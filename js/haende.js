@@ -71,14 +71,16 @@ export async function karteInHand(hand, karte) {
   await setzeSpalten(hand, spalten);
 }
 
-const neuerPfad = (welt, art, name) => {
+export const neuerPfad = (welt, art, name) => {
   const kurz = name.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
   return `${welt}/${art}/${kurz || art}-${crypto.randomUUID().slice(0, 6)}.md`;
 };
 
 /** Legt eine neue Hand an und hängt sie an die gewählte Playmat. */
-export async function neueHand(name, spalten = []) {
-  const p = await playmat(), pfad = neuerPfad(p ? p.pfad.split('/')[0] : WELT, 'hand', name);
+export async function neueHand(name, spalten = [], welt = null) {
+  let p = await playmat();
+  if (p && welt && p.pfad.split('/')[0] !== welt) p = null; // Welten bleiben getrennt
+  const pfad = neuerPfad(welt ?? (p ? p.pfad.split('/')[0] : WELT), 'hand', name);
   await speichere(pfad, schreibe({ felder: { art: 'hand', name }, text: alsText(spalten) }));
   if (p) await inPlaymat(p.pfad, pfad);
   return pfad;

@@ -25,7 +25,7 @@ async def main():
     async def geraet(w,h,**k):
       c=await b.new_context(viewport={'width':w,'height':h},**k); c.on('weberror',lambda e:err.append(str(e.error)))
       t=await c.new_page(); await t.goto(U); await t.fill('#schluessel','gut'); await t.click('#anmeldung button'); await t.wait_for_selector('#drin:visible'); return c,t
-    c,t=await geraet(2259,1225); k=await c.new_page(); await k.set_viewport_size({'width':1422,'height':800}); await k.goto(U+'kasten.html'); await t.goto(U+'spieltisch.html')
+    c,t=await geraet(2259,1225); k=await c.new_page(); await k.set_viewport_size({'width':1422,'height':800}); await k.goto(U+'kasten.html#sammlung/alle'); await t.goto(U+'spieltisch.html')
     await k.click('#haendeknopf'); await k.click('#leiste button:has-text("Fertig")'); await k.wait_for_selector('.oeffne')
     for h in ('Die neue','Licht'): await k.click(f'.oeffne:has-text("{h}")'); await k.wait_for_timeout(150)
     ok(await bis(t,"document.querySelectorAll('.gruppe').length===2"),'zwei Hände geöffnet')
@@ -48,7 +48,7 @@ async def main():
     await k.click('#fensterzu'); await k.fill('#suche','Jorun Brandt'); await k.click('.treffer:has-text("Person")'); await k.wait_for_timeout(200); ok('Liegt in' in await k.inner_text('#tisch'),'Kasten kennt den Ort: '+await k.inner_text('#tisch'))
     ok(await bis(k,"document.querySelector('#stand').dataset.art==='gut'",20),'abgeglichen'); d=repo(); ok(any('/hand/am-brunnen' in x for x in d) and d['beispielwelt/hand/die-neue-tuer.md'].index('schiefen-krug')<d['beispielwelt/hand/die-neue-tuer.md'].index('jorun'),'Raster liegt im Repo')
     for s in ('normal','gross'): await t.click('#dichte'); await t.wait_for_timeout(100); await t.screenshot(path=B+s+'.png'); ok(await t.evaluate("document.documentElement.scrollWidth<=innerWidth"),'kein Querscroll '+s)
-    c2,i=await geraet(744,1133,has_touch=True); ki=await c2.new_page(); await ki.goto(U+'kasten.html'); await ki.click('#haendeknopf'); await ki.click('#leiste button:has-text("Fertig")'); await i.goto(U+'spieltisch.html'); await ki.click('.oeffne:has-text("Licht")'); await bis(i,"document.querySelectorAll('.gruppe').length===1")
+    c2,i=await geraet(744,1133,has_touch=True); ki=await c2.new_page(); await ki.goto(U+'kasten.html#sammlung/alle'); await ki.click('#haendeknopf'); await ki.click('#leiste button:has-text("Fertig")'); await i.goto(U+'spieltisch.html'); await ki.click('.oeffne:has-text("Licht")'); await bis(i,"document.querySelectorAll('.gruppe').length===1")
     cd=await c2.new_cdp_session(i); await i.bring_to_front(); q=await i.locator('.karte:has(h2:text-is("Der Keller")) .griff').bounding_box(); m=await i.locator('.karte:has(h2:text-is("Mila, die Magd"))').bounding_box()
     T=lambda a,x,y: cd.send('Input.dispatchTouchEvent',{'type':a,'touchPoints':[] if a=='touchEnd' else [{'x':x,'y':y}]})
     await T('touchStart',q['x']+40,q['y']+15)

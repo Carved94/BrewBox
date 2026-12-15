@@ -52,16 +52,22 @@ async function herunter() {
   const frisch = (e) => Date.now() - (e.hochgeladen ?? 0) < SCHONFRIST;
   let geaendert = false;
 
-  for (const [pfad, sha] of dort) {
+  const holen = [...dort].filter(([pfad, sha]) => {
     const e = hier.get(pfad);
-    if (e && (e.sha === sha || e.konflikt?.sha === sha || (e.vorher === sha && frisch(e)))) continue;
-    const text = ausB64((await api(`/repos/${REPO}/git/blobs/${sha}`)).content);
-    await aendere(pfad, (jetzt) => {
-      if (!jetzt || !jetzt.wartet || jetzt.text === text) return { pfad, text, sha, wartet: false };
-      return { ...jetzt, konflikt: { text, sha } };
-    });
-    geaendert = true;
-  }
+    return !(e && (e.sha === sha || e.konflikt?.sha === sha || (e.vorher === sha && frisch(e))));
+  });
+  // Acht zugleich, sonst dauert der erste Abgleich mit jedem Eintrag länger.
+  await Promise.all(Array.from({ length: 8 }, async () => {
+    for (let naechster; (naechster = holen.shift());) {
+      const [pfad, sha] = naechster;
+      const text = ausB64((await api(`/repos/${REPO}/git/blobs/${sha}`)).content);
+      await aendere(pfad, (jetzt) => {
+        if (!jetzt || !jetzt.wartet || jetzt.text === text) return { pfad, text, sha, wartet: false };
+        return { ...jetzt, konflikt: { text, sha } };
+      });
+      geaendert = true;
+    }
+  }));
   for (const e of hier.values()) {
     if (dort.has(e.pfad) || !e.sha || frisch(e)) continue;
     // Dort gelöscht: hier auch entfernen, außer es warten noch eigene Änderungen. Dann wird neu angelegt.
@@ -126,12 +132,31 @@ export async function speichere(pfad, text) {
   bald();
 }
 
+/**
+ * Ändert einen Eintrag mit f(alter Text). Liefert f null, hat sich dieselbe Stelle inzwischen anderswo geändert:
+ * Dann bleiben beide Fassungen liegen (`meine` ist die eigene), bis Daniel wählt.
+ */
+export async function schreibeStelle(pfad, f, meine) {
+  let anders = false;
+  await aendere(pfad, (e) => {
+    if (!e) return undefined;
+    const neu = f(e.text);
+    if (neu === e.text) return undefined;
+    anders = true;
+    if (neu !== null) return { ...e, text: neu, wartet: true };
+    return { ...e, text: meine(e.text), wartet: true, konflikt: e.konflikt ?? { text: e.text, sha: e.sha, wartet: e.wartet } };
+  });
+  if (!anders) return;
+  melden({ art: 'eintraege' });
+  bald();
+}
+
 export async function entscheide(pfad, welche) {
   await aendere(pfad, (e) => {
     if (!e?.konflikt) return undefined;
     const { konflikt, ...rest } = e;
     return welche === 'dort'
-      ? { pfad, text: konflikt.text, sha: konflikt.sha, wartet: false }
+      ? { pfad, text: konflikt.text, sha: konflikt.sha, wartet: !!konflikt.wartet }
       : { ...rest, sha: konflikt.sha, wartet: true };
   });
   melden({ art: 'eintraege' });
