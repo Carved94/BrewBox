@@ -87,7 +87,7 @@ export function schreibfeld(wert, { name, einzeilig, platz = '', geaendert, fert
   feld.addEventListener('focus', () => { if (!einzeilig) document.execCommand('defaultParagraphSeparator', false, 'p'); });
   feld.addEventListener('input', () => { leer(); geaendert(lese()); });
   // Nur Text übernehmen, nie fremde Formatierung.
-  feld.addEventListener('paste', (e) => { e.preventDefault(); const t = e.clipboardData.getData('text/plain'); document.execCommand('insertText', false, einzeilig ? t.replace(/\s*\n\s*/g, ' ') : t); });
+  feld.addEventListener('paste', (e) => { if (e.clipboardData.files.length && !e.clipboardData.getData('text/plain')) return; /* ein Bild: darum kümmert sich die Akte */ e.preventDefault(); const t = e.clipboardData.getData('text/plain'); document.execCommand('insertText', false, einzeilig ? t.replace(/\s*\n\s*/g, ' ') : t); });
   feld.addEventListener('drop', (e) => e.preventDefault());
   feld.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' || (einzeilig && e.key === 'Enter')) { e.preventDefault(); e.stopPropagation(); feld.blur(); }

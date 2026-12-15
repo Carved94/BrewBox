@@ -1,4 +1,5 @@
 import { angabe, alle, allesVergessen, beiAenderung, melden } from './speicher.js';
+import { wartendeBilder } from './bilder.js';
 import { anmelden, abgleichen } from './abgleich.js';
 import { starte } from './rahmen.js';
 
@@ -24,7 +25,7 @@ $('#anmeldung').addEventListener('submit', async (e) => {
 });
 let sicher = false;
 $('#abmelden').addEventListener('click', async (e) => {
-  const warten = (await alle()).filter((x) => x.wartet).length;
+  const warten = (await alle()).filter((x) => x.wartet).length + (await wartendeBilder()).length;
   if (!sicher) {
     sicher = true;
     e.target.textContent = warten ? `${warten} nicht abgeglichene Änderungen gehen verloren. Trotzdem abmelden?` : 'Wirklich abmelden?';

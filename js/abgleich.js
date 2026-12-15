@@ -3,6 +3,7 @@
 import { API, REPO, ZWEIG } from './config.js';
 import { alle, hole, aendere, angabe, setzeAngabe, melden } from './speicher.js';
 import { lies } from './eintrag.js';
+import { holeBild, bildPfade, legeBild, vergissBild, wartendeBilder, inB64 as bildInB64, ausB64 as bildAusB64 } from './bilder.js';
 
 const SCHONFRIST = 60_000; // so lange gilt nach eigenem Hochladen ein veralteter Stand von GitHub als veraltet
 const TAKT = 20_000;
@@ -48,6 +49,7 @@ async function herunter() {
   const baum = await api(`/repos/${REPO}/git/trees/${ZWEIG}?recursive=1`);
   if (baum.truncated) throw new Error('Das Repo ist zu groß für diesen Abgleich.');
   const dort = new Map(baum.tree.filter((d) => d.type === 'blob' && /\/.*\.md$/.test(d.path)).map((d) => [d.path, d.sha]));
+  const bilder = new Map(baum.tree.filter((d) => d.type === 'blob' && /^[^/]+\/bild\/[^/]+\.jpg$/.test(d.path)).map((d) => [d.path, d.sha]));
   const hier = new Map((await alle()).map((e) => [e.pfad, e]));
   const frisch = (e) => Date.now() - (e.hochgeladen ?? 0) < SCHONFRIST;
   let geaendert = false;
@@ -75,6 +77,38 @@ async function herunter() {
     geaendert = true;
   }
   if (geaendert) melden({ art: 'eintraege' });
+  return bilder;
+}
+
+/** Bilder kommen zuletzt: Text ist am Tisch wichtiger. Ein Bild ändert sich nie, ein neues bekommt einen neuen Namen. */
+async function bilderHerunter(dort) {
+  const hier = new Set(await bildPfade()), fehlen = [...dort].filter(([pfad]) => !hier.has(pfad));
+  await Promise.all(Array.from({ length: 4 }, async () => {
+    for (let naechstes; (naechstes = fehlen.shift());) {
+      const [pfad, sha] = naechstes;
+      await legeBild({ pfad, daten: bildAusB64((await api(`/repos/${REPO}/git/blobs/${sha}`)).content), wartet: false });
+      melden({ art: 'eintraege' });
+    }
+  }));
+  for (const pfad of hier) {
+    if (dort.has(pfad)) continue;
+    const b = await holeBild(pfad);
+    if (b && !b.wartet && Date.now() - (b.hochgeladen ?? 0) > SCHONFRIST) await vergissBild(pfad);
+  }
+}
+async function bilderHinauf() {
+  for (const pfad of await wartendeBilder()) {
+    const b = await holeBild(pfad);
+    try {
+      await api(`/repos/${REPO}/contents/${pfad.split('/').map(encodeURIComponent).join('/')}`, {
+        method: 'PUT', body: JSON.stringify({ message: 'Bild hinzugefügt', content: await bildInB64(b.daten), branch: ZWEIG }),
+      });
+    } catch (f) {
+      if (f.status === 409) { bald(1500); continue; } // gerade schreibt jemand anders, gleich noch einmal
+      if (f.status !== 422) throw f; // 422: liegt schon dort, nur die Antwort ging verloren
+    }
+    await legeBild({ ...b, wartet: false, hochgeladen: Date.now() });
+  }
 }
 
 async function hinauf() {
@@ -114,7 +148,7 @@ export async function abgleichen() {
   await navigator.locks.request('brewbox-abgleich', { ifAvailable: true }, async (frei) => {
     if (!frei) { bald(3000); return; }
     let fehler = '';
-    try { await herunter(); await hinauf(); } catch (f) { fehler = erklaere(f); console.warn('Abgleich', f); }
+    try { const bilder = await herunter(); await bilderHinauf(); await hinauf(); await bilderHerunter(bilder); } catch (f) { fehler = erklaere(f); console.warn('Abgleich', f); }
     await setzeAngabe('stand', { fehler, zeit: fehler ? (await angabe('stand'))?.zeit : Date.now() });
     melden({ art: 'stand' });
   });
@@ -166,7 +200,7 @@ export async function entscheide(pfad, welche) {
 export async function standText() {
   const stand = await angabe('stand');
   const liste = await alle();
-  const warten = liste.filter((e) => e.wartet).length;
+  const warten = liste.filter((e) => e.wartet).length + (await wartendeBilder()).length;
   const konflikte = liste.filter((e) => e.konflikt).length;
   const offen = warten ? `${warten} ${warten === 1 ? 'Änderung wartet' : 'Änderungen warten'}` : '';
   if (konflikte) return { text: `${konflikte} ${konflikte === 1 ? 'Eintrag hat' : 'Einträge haben'} zwei Fassungen`, art: 'achtung' };

@@ -5,6 +5,7 @@ import { ARTEN, artVon, lies, schreibe, symbol, el } from './eintrag.js';
 import { LOSE, ortVon, legeDazu, nimmLose, spaltenAus, abschnitteAus, karteInHand, neueHand, inKorb, neuerPfad } from './haende.js';
 import { felderVon, feldWert, setzeFeld, IMMER, GRUPPE, BEZIEHUNG, verbindungenAus, verbinde, loese } from './akte.js';
 import { alsElemente, schreibfeld } from './schreibfeld.js';
+import { bildAdresse, verkleinere, legeBild } from './bilder.js';
 import { tue } from './zurueck.js';
 import { zug } from './ziehen.js';
 import { ANREDEN } from './vorbereiten.js';
@@ -279,13 +280,70 @@ export function werkstatt(wurzel) {
     const plus = (y) => el('button', { className: 'plus', 'data-k': `plus:${y.k}`, title: y.frage ?? '', onclick: () => schreibe_(y.k) }, `+ ${y.name ?? (y.fehltName || 'Text')}`);
     const bauten = new Map([...gruppen].map(([t, fs]) => [t, zeigeGruppe(t, fs)]));
     const neben = [GRUPPE.GEHEIM, GRUPPE.HINTER, GRUPPE.CHRONIK, GRUPPE.SPIELER];
-    const bild = x.art in { person: 1, ort: 1, fraktion: 1 } && !x.tot ? el('div', { className: 'bildplatz' }, 'Bild', el('small', {}, 'Bilder folgen noch in Etappe 3a')) : null;
+    const bild = await zeigeBild(x);
     const haupt = [...bauten].filter(([t]) => !neben.includes(t)).map(([, b]) => b);
     return [zurueck, kopf, konflikt, el('div', { className: 'bogenfelder' },
       el('div', { className: 'aktenspalte' }, bild, ...haupt, x.art === 'ort' && !x.tot ? zeigeSzenen(x) : null, x.art === 'ort' ? zeigeDarin(x) : null),
       neben.some((t) => bauten.get(t)) ? el('div', { className: 'aktenspalte' }, ...neben.map((t) => bauten.get(t))) : null),
     fuss(x)].filter(Boolean).map((n) => { if (n === konflikt && x.konflikt) fuelleKonflikt(n, x); return n; });
   }
+
+  // ---- Bild ----
+  const bildwahl = el('input', { type: 'file', accept: 'image/*', hidden: true, 'aria-label': 'Bilddatei', onchange: () => { const [d] = bildwahl.files; bildwahl.value = ''; if (d) nimmBild(d); } });
+  document.body.append(bildwahl);
+  let bildZiel = null, bildMeldung = null; // für welchen Eintrag gerade gewählt wird; Meldung: { pfad, text }
+  const waehleBild = () => { bildZiel = e.pfad; bildwahl.click(); };
+  const setzeBild = (pfad, wert) => tue([pfad], () => schreibeStelle(pfad, (t) => setzeFeld(t, 'kopf:bild', wert), (t) => t));
+  async function nimmBild(datei, pfad = bildZiel ?? e?.pfad) {
+    const x = da.get(pfad);
+    if (!x || x.tot) return;
+    bildMeldung = { pfad, text: 'Bild wird verkleinert …' };
+    await zeige();
+    try {
+      const daten = await verkleinere(datei), ort = neuerPfad(pfad.split('/')[0], 'bild', x.name).replace(/\.md$/, '.jpg');
+      await legeBild({ pfad: ort, daten, wartet: true });
+      bildMeldung = null;
+      await setzeBild(pfad, ort);
+    } catch (f) { bildMeldung = { pfad, text: f.message }; }
+    await zeige();
+  }
+  async function zeigeBild(x) {
+    const meldung = bildMeldung?.pfad === x.pfad ? el('p', { className: 'bildmeldung', role: 'status' }, bildMeldung.text) : null;
+    if (x.felder.bild) {
+      const adresse = await bildAdresse(x.felder.bild);
+      return el('figure', { className: 'aktenbild' },
+        adresse ? el('button', { className: 'bildknopf', 'data-k': 'bild', 'aria-label': `Bild von ${x.name} groß zeigen`, onclick: () => zeigeGross(adresse, x.name) }, el('img', { src: adresse, alt: x.name, draggable: false })) : el('div', { className: 'bildplatz' }, 'Bild wird noch geladen'),
+        meldung, x.tot ? null : el('figcaption', { className: 'chips' }, el('button', { 'data-k': 'bildneu', onclick: waehleBild }, 'Tauschen'), el('button', { 'data-k': 'bildweg', onclick: () => setzeBild(x.pfad, '') }, 'Entfernen')));
+    }
+    if (x.tot) return null;
+    // Figuren, Orte und Fraktionen leben vom Bild, sonst genügt ein kleiner Knopf.
+    if (x.art in { person: 1, ort: 1, fraktion: 1 }) return el('div', {}, el('button', { className: 'bildplatz', 'data-k': 'bildneu', onclick: waehleBild }, el('b', {}, '+ Bild'), el('small', {}, 'Antippen, hierher ziehen oder einfügen')), meldung);
+    return el('div', {}, el('button', { className: 'plus bildchip', 'data-k': 'bildneu', onclick: waehleBild }, '+ Bild'), meldung);
+  }
+  function zeigeGross(adresse, name) {
+    const d = el('dialog', { className: 'grossbild', 'aria-label': name, onclick: () => d.close(), onclose: () => d.remove() }, el('img', { src: adresse, alt: name }), el('button', {}, 'Schließen'));
+    document.body.append(d);
+    d.showModal();
+  }
+  const bilddatei = (dt) => [...(dt?.files ?? [])].find((d) => d.type.startsWith('image/'));
+  const darfBild = () => e && !e.tot && e.art !== 'hand' && e.art !== 'playmat';
+  mitte.addEventListener('dragover', (ev) => { if (darfBild() && [...ev.dataTransfer.types].includes('Files')) { ev.preventDefault(); mitte.classList.add('bildziel'); } });
+  mitte.addEventListener('dragleave', (ev) => { if (!mitte.contains(ev.relatedTarget)) mitte.classList.remove('bildziel'); });
+  mitte.addEventListener('drop', async (ev) => {
+    mitte.classList.remove('bildziel');
+    if (![...ev.dataTransfer.types].includes('Files')) return;
+    ev.preventDefault(); // sonst öffnet der Browser die Datei statt der Akte
+    const d = bilddatei(ev.dataTransfer), pfad = e?.pfad;
+    if (d && darfBild()) { await verlassen(); nimmBild(d, pfad); }
+  });
+  document.addEventListener('paste', async (ev) => {
+    const d = bilddatei(ev.clipboardData);
+    if (!d || !darfBild() || document.body.classList.contains('session') || ev.target.closest?.('input, textarea')) return;
+    ev.preventDefault();
+    const { pfad } = e;
+    await verlassen();
+    nimmBild(d, pfad);
+  });
   const fuss = (x) => el('div', { className: 'aktenfuss' }, x.felder.quelle ? el('span', {}, `Quelle: ${x.felder.quelle}`) : el('span'),
     el('button', { id: 'loeschen', className: 'leise', onclick: async () => {
       await sichere();
@@ -452,6 +510,7 @@ export function werkstatt(wurzel) {
     const bereit = stapel.flatMap((h) => { const m = matten.filter((p) => abschnitteAus(p.roh).some((a) => a.haende.includes(h.pfad))); return m.length ? m.map((p) => `${p.name}, ${h.name}`) : [h.name]; });
     const fehlt = felderVon(x.roh).filter((f) => f.fehlt && !f.wert).map((f) => [f.fehltName ?? f.name ?? f.gruppe, () => schreibe_(f.k)]);
     if (x.art === 'ort' && !lebende().some((y) => y.art === 'skript' && (y.felder.ort === x.pfad || haengt(x, y)))) fehlt.unshift(['Vorlesetext', () => lege('skript', '', { ort: x.pfad })]);
+    if (!x.felder.bild && ['person', 'ort', 'fraktion'].includes(x.art)) fehlt.push(['Bild', () => { klappeZu(); waehleBild(); }]);
     const inHand = platz && platz !== LOSE;
     const stapelform = () => el('form', { className: 'stapelname', onsubmit: async (ev) => {
           ev.preventDefault();
@@ -485,8 +544,8 @@ export function werkstatt(wurzel) {
       el('hr'), el('h2', {}, 'Liegt bereit für'),
       bereit.length ? el('ul', { className: 'bereit' }, ...bereit.map((t) => el('li', {}, t))) : el('p', { className: 'frage' }, 'Liegt in keinem Stapel.'),
       el('hr'), el('h2', {}, 'Fehlt noch'),
-      el('ul', { className: 'fehltliste' }, ...fehlt.map(([n, tu]) => el('li', {}, el('button', { 'data-k': `fehlt:${n}`, onclick: tu }, n))), ['person', 'ort', 'fraktion'].includes(x.art) ? el('li', {}, el('span', {}, 'Bild')) : null),
-      fehlt.length || ['person', 'ort', 'fraktion'].includes(x.art) ? null : el('p', { className: 'frage' }, 'Nichts. Alles ausgefüllt.'),
+      el('ul', { className: 'fehltliste' }, ...fehlt.map(([n, tu]) => el('li', {}, el('button', { 'data-k': `fehlt:${n}`, onclick: tu }, n)))),
+      fehlt.length ? null : el('p', { className: 'frage' }, 'Nichts. Alles ausgefüllt.'),
       el('div', { className: 'tun' },
         stapelName ? stapelform() : wahl,
         el('button', { id: 'tisch', 'data-k': 'tisch', disabled: !!inHand, onclick: () => tue([], () => (platz === LOSE ? nimmLose : legeDazu)(x.pfad)) }, inHand ? `Liegt in „${da.get(platz)?.name ?? 'Hand'}“` : platz ? 'Zurücklegen' : 'Auf den Tisch'),

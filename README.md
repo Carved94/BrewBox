@@ -21,6 +21,7 @@ Karteikasten für Spielleiter: Welten bauen im Kasten, Karten ausspielen auf dem
 | `js/werkstatt.js` | „Welt bauen“: links Orte und Sammlungen, Mitte die Akte, rechts die Zusammenhänge |
 | `js/akte.js` | Zerlegt eine Datei verlustfrei in Felder, Vorlagen mit Fragen je Art, Verbindungen |
 | `js/schreibfeld.js` | Schreiben ohne sichtbare Zeichen: Text der Datei hin und zurück |
+| `js/bilder.js` | Bilder: verkleinern, auf dem Gerät aufheben, anzeigen |
 | `js/ziehen.js` | Ziehen mit Maus (sofort) und Finger (nach kurzem Halten) |
 | `js/zurueck.js` | „Rückgängig“ für alle Fenster des Geräts |
 | `js/eintrag.js` | Markdown-Dateien lesen und schreiben, Kartenarten |
@@ -54,6 +55,7 @@ Für die Werkstatt, im Kopf der Datei:
 |---|---|
 | `ort: welt/ort/name.md`, `fraktion: …` | Wo etwas liegt, wozu es gehört. Orte in Orten ergeben den Baum |
 | `verbindung1: dienst \| welt/person/name.md \| ein paar Worte` | Verbindung mit Art. Sie steht nur in einer Datei, gezeigt wird sie in beiden Akten |
+| `bild: welt/bild/name.jpg` | Bild des Eintrags. Ein neues Bild bekommt immer einen neuen Namen |
 | `alias: Kurzname, Rufname` | Daran werden Namen im Text erkannt. Bei Orten steht der erste im Baum |
 | `- **Enthüllt:** Satz` unter `## Geheimnisse` | Die Spieler wissen es |
 

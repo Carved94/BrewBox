@@ -18,7 +18,7 @@ class A(http.server.BaseHTTPRequestHandler):
     return True
   def do_GET(s):
     p=unquote(urlparse(s.path).path)
-    if p=='/_r': return s.out(200,{k:B[v].decode() for k,v in R.items()})
+    if p=='/_r': return s.out(200,{k:B[v].decode(errors='replace') for k,v in R.items()})
     if not s.ok(): return
     q=p.replace('/repos/Carved94/BrewBox-Daten','',1)
     if q=='': return s.out(200,{'private':OPT['privat']})

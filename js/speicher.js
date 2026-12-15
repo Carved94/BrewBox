@@ -1,4 +1,6 @@
 // Kopie auf dem Gerät (IndexedDB). Jede Änderung landet zuerst hier und wird allen offenen Fenstern gemeldet.
+import { alleBilderVergessen } from './bilder.js';
+
 const kanal = new BroadcastChannel('brewbox');
 const hoerer = new Set();
 kanal.onmessage = (e) => hoerer.forEach((f) => f(e.data));
@@ -64,6 +66,7 @@ export async function aendereAngabe(name, f) {
 }
 
 export async function allesVergessen() {
+  await alleBilderVergessen();
   const t = (await db()).transaction(['eintraege', 'angaben'], 'readwrite');
   t.objectStore('eintraege').clear();
   t.objectStore('angaben').clear();
