@@ -6,7 +6,7 @@ Leitsatz: Form folgt Funktion. Schmuck ist erlaubt, wenn er nichts verlangsamt.
 2. **Nacht ist Standard,** Tag ist ein Schalter. Gebrochenes Weiß auf Dunkelgrau, nie Weiß auf Schwarz. Ausdrucke und Handouts sind immer hell.
 3. **Schriftgröße passt zum Gerät.** Drei Stufen je Gerät: Kompakt (4K mit 27 Zoll bei 170 %, normaler Text rund 12 pt), Normal (iPad), Groß. Groß gezogener Vorlesetext 32 px.
 4. **Kartenart dreifach erkennbar:** Symbol, Wort und Kopffarbe. Die Kopffarben unterscheiden sich auch in der Helligkeit, nie nur im Farbton. Kein Rot gegen Grün.
-5. **Form zeigt die Familie:** Akte mit Reiter, Spielkarte mit vollem Kopf, Regelkarte mit Doppelrahmen, eckig und ohne farbige Kopffläche. Alle Karten im Jetzt sind gleich groß. Passt der Text nicht, erscheint „Weiter“, abgeschnitten wird nie ohne Hinweis.
+5. **Form zeigt die Familie:** Akte mit Reiter, Spielkarte mit vollem Kopf, Regelkarte mit Doppelrahmen, eckig und ohne farbige Kopffläche. Karten sind so hoch wie ihr Inhalt, höchstens ein festes Maß. Passt der Text nicht, erscheint „Weiter“, abgeschnitten wird nie ohne Hinweis.
 6. **Spieltisch luftig, Kasten kompakt.** Der Tisch wird aus Abstand gelesen, der Kasten steht nah.
 7. **Eine Hauptfarbe für Handlungen** (helles Blau). Gelb heißt Achtung oder Szene, sonst nichts.
 8. **Welten haben eigene Stimmung:** eine Akzentfarbe und ein Titelbild je Welt. Bedienung und Kartenfarben bleiben überall gleich.
@@ -19,3 +19,7 @@ Alle Farben stehen als Variablen oben in `css/brewbox.css`.
 12. **Eine Hand ist eine Fläche.** Sie hat eine leichte eigene Tönung und immer einen Namen, denn der Ton allein reicht nicht. Karten sind so hoch wie ihr Inhalt, höchstens ein festes Maß. So füllen kurze Karten die Lücken neben langen.
 
 13. **Geschlossen heißt Stapel, offen heißt Umriss.** Geschlossene Hände haben eine zweite Kante wie ein Kartenstapel. Liegt eine Hand im Jetzt, bleibt ihr Platz als blasser, gestrichelter Umriss. Die Reihenfolge ändert nur Daniel.
+
+14. **Aufschlagen statt vergrößern.** Mehr Platz heißt mehr Ordnung, nicht größere Schrift. Aufgeschlagen hat jede Information einen festen Platz, der bei jeder Karte derselben Art gleich ist. Szene: Anker oben, dann Bild, Tempo, Ausgang, unten wer dabei ist. Person: links verkörpern, rechts wissen. Regelkarte: Werte links, Fähigkeiten rechts.
+15. **Das Skript ist ein Regiebuch.** In der Mitte steht nur, was gesprochen wird. Sprecher stehen links am Rand, Regie rechts auf Höhe der Zeile. Auf schmalen Geräten rückt beides zwischen den Text.
+16. **Jede Arbeit hat ihre Ansicht.** Beim Weltenbau stehen keine Hände im Weg, beim Vorbereiten keine Textfelder. Was man selten braucht, öffnet sich als Fenster.

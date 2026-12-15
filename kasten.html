@@ -15,20 +15,32 @@
 <body class="kasten">
 <header class="leiste">
   <h1>Kasten</h1>
+  <nav class="modus" aria-label="Arbeitsweise">
+    <button data-modus="welt">Welt bauen</button>
+    <button data-modus="session">Session vorbereiten</button>
+  </nav>
   <button id="stand" class="stand" title="Jetzt abgleichen"></button>
   <button id="rueck" class="leise" disabled>Rückgängig</button>
   <button id="licht" class="leise"></button>
+  <button id="haendeknopf" aria-controls="fenster">Hände bearbeiten</button>
   <a class="knopf" href="spieltisch.html" target="brewbox-spieltisch">Spieltisch öffnen</a>
 </header>
-<section id="leiste" class="leiste-haende" aria-label="Hände"></section>
+<section id="fenster" role="dialog" aria-label="Hände bearbeiten" hidden>
+  <div class="fensterkopf"><h2>Hände bearbeiten</h2><button id="fensterzu">Schließen</button></div>
+  <div id="leiste" class="leiste-haende"></div>
+</section>
 <main>
   <section class="finden" aria-label="Einträge">
     <div class="zeile">
       <input id="suche" type="search" placeholder="Suchen …" aria-label="Suchen">
       <button id="neu" class="haupt">Neue Notiz</button>
     </div>
+    <div id="arten" class="arten" role="group" aria-label="Liste filtern"></div>
+    <p id="korbhinweis" class="nichts" hidden>Papierkorb. Öffne einen Eintrag, um ihn wiederherzustellen.</p>
     <ul id="liste"></ul>
     <p id="leer" hidden></p>
+    <button id="korb" class="leise"></button>
+    <div id="vorschau" hidden></div>
   </section>
   <section id="akte" aria-label="Geöffneter Eintrag" hidden>
     <div class="zeile">
@@ -49,7 +61,9 @@
     <label for="text">Text</label>
     <textarea id="text"></textarea>
     <ul id="inhalt" hidden></ul>
+    <div class="aktenfuss"><button id="loeschen" class="leise">In den Papierkorb</button></div>
   </section>
+  <section id="vorbereitung" aria-label="Session vorbereiten" hidden></section>
 </main>
 <script type="module" src="js/kasten.js"></script>
 </body>

@@ -79,50 +79,135 @@ function skript(text, variante, regie) {
   return ziel;
 }
 
+/** Was Karte und aufgeschlagene Karte gemeinsam brauchen. */
+function zerlege(text, abend, merke) {
+  const { felder, text: inhalt } = lies(text), art = artVon(felder), { familie, name } = ARTEN[art];
+  const { vorn, seiten: alleSeiten } = seiten(inhalt), liste = bausteine(vorn);
+  const varianten = art === 'skript' ? (felder.varianten ?? '').split('|').map((v) => v.trim()).filter(Boolean) : [];
+  const variante = varianten.includes(abend.variante) ? abend.variante : varianten[0], regie = abend.regie !== false;
+  const pegel = pegelVon(inhalt, abend), hatPegel = liste.some((b) => b.name === 'Pegel') || abend.pegel != null;
+  const kopf = liste.filter((b) => b.t === 'feld' && b.name !== 'Pegel');
+  return {
+    felder, inhalt, art, familie, artname: name, alleSeiten, varianten, variante, regie, pegel,
+    frei: liste.filter((b) => b.t !== 'feld'),
+    kacheln: kopf.filter((b) => KACHELN.includes(b.name)), reihen: kopf.filter((b) => !KACHELN.includes(b.name)),
+    reiter: (namen, aktiv, feld) => el('nav', { className: 'reiter' }, ...namen.map((n) => el('button', {
+      'aria-pressed': String(n === aktiv), 'data-k': `${feld}:${n}`, onclick: () => merke({ [feld]: n }),
+    }, n))),
+    pegelknopf: hatPegel ? el('button', {
+      className: 'pegel', 'data-k': 'pegel', 'aria-label': `Pegel ${pegel} von 3, weiterstellen`, onclick: () => merke({ pegel: (pegel + 1) % 4 }),
+    }, 'Pegel ', el('span', { 'aria-hidden': 'true' }, '●'.repeat(pegel) + '○'.repeat(3 - pegel))) : null,
+    regieknopf: art === 'skript' ? el('button', { 'data-k': 'regie', onclick: () => merke({ regie: !regie }) }, regie ? 'Regie aus' : 'Regie an') : null,
+  };
+}
+
 /**
- * Baut die Karte. `abend` hält, was nur für diesen Abend gilt: offene Seite, Variante, Regie, Pegel.
+ * Baut die Karte. `abend` hält, was nur für diesen Abend gilt: eingeklappt, offene Seite, Variante, Regie, Pegel.
  * `merke(aenderung)` speichert davon etwas, `knoepfe` kommen in die Fußzeile.
  */
-export function karte(text, { gross = false, abend = {}, merke, knoepfe = [] }) {
-  const { felder, text: inhalt } = lies(text), art = artVon(felder), { familie, name } = ARTEN[art];
-  const { vorn, seiten: alleSeiten } = seiten(inhalt);
-  const liste = bausteine(vorn), kopf = liste.filter((b) => b.t === 'feld' && b.name !== 'Pegel');
-  const pegelFeld = liste.find((b) => b.name === 'Pegel'), pegel = pegelVon(inhalt, abend);
-  const reiter = (namen, aktiv, feld) => el('nav', { className: 'reiter' }, ...namen.map((n) => el('button', {
-    'aria-pressed': String(n === aktiv), 'data-k': `${feld}:${n}`, onclick: () => merke({ [feld]: n }),
-  }, n)));
-
-  let leiste = null, mitte;
-  if (art === 'skript') {
-    const varianten = (felder.varianten ?? '').split('|').map((v) => v.trim()).filter(Boolean);
-    const variante = varianten.includes(abend.variante) ? abend.variante : varianten[0];
-    const regie = abend.regie !== false;
-    if (varianten.length > 1) leiste = reiter(varianten, variante, 'variante');
-    mitte = skript(inhalt, variante, regie);
-    knoepfe = [...knoepfe, el('button', { 'data-k': 'regie', onclick: () => merke({ regie: !regie }) }, regie ? 'Regie aus' : 'Regie an')];
-  } else {
-    const offen = alleSeiten.find((s) => s.name === abend.seite) ?? alleSeiten[0];
-    const sichtbar = gross ? alleSeiten : offen ? [offen] : [];
-    if (!gross && alleSeiten.length > 1) leiste = reiter(alleSeiten.map((s) => s.name), offen.name, 'seite');
-    const frei = zeichne(liste.filter((b) => b.t !== 'feld'), pegel);
-    mitte = [
-      ...(frei.length ? [el('div', { className: art === 'szene' ? 'vorlesen' : '' }, ...frei)] : []),
-      ...sichtbar.map((s) => el('section', { className: s.name === 'Vorlesen' ? 'vorlesen' : '' },
-        gross || alleSeiten.length === 1 ? el('h3', {}, s.name) : null, ...zeichne(bausteine(s.text), pegel))),
-    ];
+export function karte(text, { abend = {}, merke = () => {}, knoepfe = [] } = {}) {
+  const k = zerlege(text, abend, merke), titel = k.felder.name || 'Ohne Namen', zu = !!abend.zu;
+  const klappe = el('button', { className: 'einklappen', 'data-k': 'zu', 'aria-expanded': String(!zu), 'aria-label': `${titel} ${zu ? 'ausklappen' : 'einklappen'}`, title: zu ? 'Ausklappen' : 'Einklappen', onclick: () => merke({ zu: !zu }) }, zu ? '▸' : '▾');
+  const huelle = (...leib) => el('article', { className: `karte ${k.familie}${zu ? ' zu' : ''}`, 'data-art': k.art },
+    el('header', {}, symbol(k.art), el('span', { className: 'was' }, el('b', {}, k.artname), k.felder.unterart ? ` · ${k.felder.unterart}` : ''), k.pegelknopf),
+    el('div', { className: 'leib' }, el('div', { className: 'titelzeile' }, el('h2', {}, titel), klappe), ...leib));
+  if (zu) {
+    // Eine Zeile reicht zum Wiedererkennen: Anker der Szene, Stimme der Person, sonst das erste Feld.
+    const satz = k.reihen[0]?.wert ?? k.kacheln.map((b) => `${b.name} ${b.wert}`).join(', ') ?? '';
+    return huelle(satz ? el('p', { className: 'kurz' }, ...zeile(satz)) : null, el('div', { className: 'inhalt', hidden: true }));
   }
+  let leiste = null, mitte;
+  if (k.art === 'skript') {
+    if (k.varianten.length > 1) leiste = k.reiter(k.varianten, k.variante, 'variante');
+    mitte = skript(k.inhalt, k.variante, k.regie);
+    knoepfe = [...knoepfe, k.regieknopf];
+  } else {
+    const offen = k.alleSeiten.find((s) => s.name === abend.seite) ?? k.alleSeiten[0], eine = k.alleSeiten.length === 1;
+    if (k.alleSeiten.length > 1) leiste = k.reiter(k.alleSeiten.map((s) => s.name), offen.name, 'seite');
+    mitte = [
+      k.frei.length ? el('div', { className: k.art === 'szene' ? 'vorlesen' : '' }, ...zeichne(k.frei, k.pegel)) : null,
+      offen ? el('section', { className: offen.name === 'Vorlesen' ? 'vorlesen' : '' }, eine ? el('h3', {}, offen.name) : null, ...zeichne(bausteine(offen.text), k.pegel)) : null,
+    ].filter(Boolean);
+  }
+  return huelle(
+    k.kacheln.length ? el('dl', { className: 'kacheln' }, ...k.kacheln.map(feldZeile)) : null,
+    k.reihen.length ? el('dl', { className: 'fest' }, ...k.reihen.map(feldZeile)) : null,
+    leiste, el('div', { className: 'inhalt' }, ...mitte), el('footer', {}, ...knoepfe));
+}
 
-  const kacheln = kopf.filter((b) => KACHELN.includes(b.name)), reihen = kopf.filter((b) => !KACHELN.includes(b.name));
-  return el('article', { className: `karte ${familie}${gross ? ' gross' : ''}`, 'data-art': art },
-    el('header', {}, symbol(art), el('span', { className: 'was' }, el('b', {}, name), felder.unterart ? ` · ${felder.unterart}` : ''),
-      pegelFeld || abend.pegel != null ? el('button', {
-        className: 'pegel', 'data-k': 'pegel', 'aria-label': `Pegel ${pegel} von 3, weiterstellen`, onclick: () => merke({ pegel: (pegel + 1) % 4 }),
-      }, 'Pegel ', el('span', { 'aria-hidden': 'true' }, '●'.repeat(pegel) + '○'.repeat(3 - pegel))) : null),
-    el('div', { className: 'leib' },
-      el('h2', {}, felder.name || 'Ohne Namen'),
-      kacheln.length ? el('dl', { className: 'kacheln' }, ...kacheln.map(feldZeile)) : null,
-      reihen.length ? el('dl', { className: 'fest' }, ...reihen.map(feldZeile)) : null,
-      leiste,
-      el('div', { className: 'inhalt' }, ...mitte),
-      el('footer', {}, ...knoepfe)));
+// ---- Aufgeschlagen: jede Information hat ihren festen Platz ----
+
+/** „**Wenn:** dann“ wird zur Tabelle, sobald alle Punkte einer Liste so gebaut sind. */
+const FOLGE = /^\*\*(.+?):?\*\*\s*(\([^)]*\))?\s*:?\s*(.+)$/s;
+function breit(liste, pegel) {
+  const aus = [];
+  const folgen = (paare) => el('dl', { className: 'folgen' }, ...paare.flatMap(([, wenn, zusatz, dann]) => [el('dt', {}, wenn, zusatz ? el('small', {}, ` ${zusatz}`) : null), el('dd', {}, ...zeile(dann))]));
+  for (let i = 0; i < liste.length; i++) {
+    const b = liste[i];
+    if (b.t === 'liste' && b.punkte.length > 1 && b.punkte.every((p) => FOLGE.test(p))) { aus.push(folgen(b.punkte.map((p) => p.match(FOLGE)))); continue; }
+    let j = i;
+    while (liste[j]?.t === 'absatz' && FOLGE.test(liste[j].text)) j++;
+    if (j - i > 1) { aus.push(folgen(liste.slice(i, j).map((x) => x.text.match(FOLGE)))); i = j - 1; continue; }
+    aus.push(...zeichne([b], pegel));
+  }
+  return aus;
+}
+
+/** Zerlegt die Seiten in Felder: jede Zwischenüberschrift wird eines, Tabubruch und Zweck stehen für sich. */
+function felderAus(k) {
+  const aus = [];
+  const neu = (name, klasse = '') => { const f = { name, klasse, liste: [] }; aus.push(f); return f; };
+  if (k.frei.length) neu('', k.art === 'szene' ? 'vorlesen' : '').liste = k.frei;
+  for (const s of k.alleSeiten) {
+    let f = null;
+    for (const b of bausteine(s.text)) {
+      if (b.t === 'titel') f = neu(b.text);
+      else if (b.name === 'Tabubruch' || b.name === 'Zweck') { neu(b.name, b.name.toLowerCase()).liste.push({ t: 'absatz', text: b.name === 'Tabubruch' && k.pegel < 3 ? 'Verdeckt bis Pegel 3.' : b.wert }); f = null; }
+      else (f ??= neu(s.name, s.name === 'Vorlesen' ? 'vorlesen' : '')).liste.push(b);
+    }
+  }
+  return aus.sort((a, b) => (a.klasse === 'zweck') - (b.klasse === 'zweck') || (a.klasse === 'tabubruch') - (b.klasse === 'tabubruch'));
+}
+
+/** Regiebuch: in der Mitte nur Gesprochenes, links der Sprecher, rechts die Regie auf Höhe der Zeile, zu der sie gehört. */
+function regiebuch(k) {
+  const buch = el('div', { className: 'regiebuch' }), raender = [];
+  let reihe = 1, regie = null;
+  for (const e of skript(k.inhalt, k.variante, k.regie)) {
+    if (e.matches('.regie')) {
+      e.querySelector('.wort').remove();
+      if (!regie) { regie = el('aside', { className: 'rand' }); raender.push([regie, reihe]); buch.append(regie); }
+      regie.append(e);
+      continue;
+    }
+    if (e.matches('.sprecher')) { e.style.gridRow = String(reihe); buch.append(e); continue; }
+    regie = null;
+    e.style.gridRow = String(reihe++);
+    buch.append(e);
+  }
+  // Eine Randnotiz darf so weit reichen, bis die nächste kommt. So schiebt sie den Text nicht auseinander.
+  raender.forEach(([r, von], i) => { r.style.gridRow = `${von} / ${Math.max(von + 1, raender[i + 1]?.[1] ?? reihe)}`; });
+  return buch;
+}
+
+/** Die aufgeschlagene Karte. `knoepfe` stehen rechts oben, `dabei` sind Personen derselben Hand: { text, oeffne }. */
+export function aufgeschlagen(text, { abend = {}, merke = () => {}, knoepfe = [], dabei = [] } = {}) {
+  const k = zerlege(text, abend, merke), buch = k.art === 'skript' ? regiebuch(k) : null;
+  const teile = buch ? [...buch.querySelectorAll('h3')] : [];
+  const felder = buch ? [] : felderAus(k);
+  return el('article', { className: `bogen ${k.familie}`, 'data-art': k.art },
+    el('header', {}, el('span', { className: 'marke' }, symbol(k.art), k.artname), el('h2', {}, k.felder.name || 'Ohne Namen'), k.pegelknopf, el('div', { className: 'bogenknoepfe' }, ...knoepfe)),
+    buch && (teile.length > 1 || k.varianten.length > 1) ? el('div', { className: 'buchleiste' },
+      k.varianten.length > 1 ? k.reiter(k.varianten, k.variante, 'variante') : null,
+      el('div', { className: 'spruenge' }, ...teile.map((h) => el('button', { onclick: () => h.scrollIntoView({ block: 'start' }) }, h.textContent))), k.regieknopf) : null,
+    el('div', { className: 'rolle', tabIndex: 0, 'aria-label': 'Inhalt der Karte' }, buch ?? el('div', { className: 'plan', 'data-felder': String(Math.min(4, felder.filter((f) => !f.klasse).length)) },
+      k.kacheln.length || k.reihen.length ? el('div', { className: 'fuehrung' },
+        k.kacheln.length ? el('dl', { className: 'kacheln' }, ...k.kacheln.map(feldZeile)) : null,
+        k.reihen.length ? el('dl', {}, ...k.reihen.map(feldZeile)) : null) : null,
+      el('div', { className: 'felder' }, ...felder.map((f) => el('section', { className: f.klasse, 'data-feld': f.name }, f.name ? el('h3', {}, f.name) : null, ...breit(f.liste, k.pegel)))),
+      dabei.length ? el('div', { className: 'dabei' }, ...dabei.map((p) => {
+        const { felder: pf, text: pt } = lies(p.text), name = pf.name || 'Ohne Namen';
+        return el('section', {}, el('button', { 'data-art': artVon(pf), 'data-k': `dabei:${name}`, title: `${name} aufschlagen`, onclick: p.oeffne }, symbol(artVon(pf)), name),
+          el('dl', {}, ...bausteine(seiten(pt).vorn).filter((b) => ['Stimme', 'Geste', 'Will'].includes(b.name)).map(feldZeile)));
+      })) : null)));
 }

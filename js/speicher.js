@@ -30,6 +30,9 @@ function db() {
 const lager = async (name, art = 'readonly') => (await db()).transaction(name, art).objectStore(name);
 
 export const alle = async () => warte((await lager('eintraege')).getAll());
+/** Alles außer dem Papierkorb. Gelöschtes trägt oben in der Datei die Zeile „papierkorb: Datum“. */
+export const imKorb = (text) => /^---\n(?:(?!---\n)[^\n]*\n)*?papierkorb: /.test(text);
+export const sichtbare = async () => (await alle()).filter((e) => !imKorb(e.text));
 export const hole = async (pfad) => warte((await lager('eintraege')).get(pfad));
 export const angabe = async (name) => warte((await lager('angaben')).get(name));
 export const setzeAngabe = async (name, wert) => warte((await lager('angaben', 'readwrite')).put(wert, name));

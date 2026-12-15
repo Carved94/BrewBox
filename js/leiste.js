@@ -1,19 +1,20 @@
 // Die Playmat als vorbereiteter Abend: alle Hände geschlossen nebeneinander, mit Namen, Anzahl und Kartenliste.
-// Liegt oben im Kasten und unten auf dem Spieltisch, in jedem Fenster für sich einklappbar.
-import { alle, angabe, beiAenderung } from './speicher.js';
+// Liegt unten auf dem Spieltisch, einklappbar. Im Kasten steckt sie im Fenster „Hände bearbeiten“.
+import { sichtbare, angabe, beiAenderung } from './speicher.js';
 import { ARTEN, artVon, lies, symbol, el } from './eintrag.js';
 import { pegelVon } from './karte.js';
-import { ALLE, tisch, spaltenAus, reihum, schalteHand, legeDazu, nimmLose, benenne, neueHand, alleHaende, allePlaymats, playmat, waehlePlaymat, neuePlaymat, abschnitteAus, setzeAbschnitte, inPlaymat } from './haende.js';
+import { ALLE, tisch, spaltenAus, reihum, schalteHand, legeDazu, nimmLose, benenne, neueHand, alleHaende, allePlaymats, playmat, waehlePlaymat, neuePlaymat, abschnitteAus, setzeAbschnitte, inPlaymat, inKorb, dupliziere } from './haende.js';
 import { tue } from './zurueck.js';
 import { zug, ziehbar } from './ziehen.js';
 
-export function leiste(wurzel, fenster) {
+export function leiste(wurzel, fenster, { klappbar = true, bearbeiten = false } = {}) {
   const merkname = `brewbox-leiste-${fenster}`;
-  let zu = localStorage.getItem(merkname) === 'zu', ordnen = false, jetzt = null, fokus = null;
+  let zu = klappbar && localStorage.getItem(merkname) === 'zu', ordnen = bearbeiten, gewollt = bearbeiten, jetzt = null, fokus = null;
 
   const klappe = el('button', { className: 'klappe', onclick: () => { zu = !zu; localStorage.setItem(merkname, zu ? 'zu' : 'auf'); ordnen = false; zeige(); } });
+  klappe.disabled = !klappbar;
   const wahl = el('select', { 'aria-label': 'Playmat wählen' });
-  const ordner = el('button', { onclick: () => { ordnen = !ordnen; zeige(); } });
+  const ordner = el('button', { onclick: () => { ordnen = gewollt = !ordnen; zeige(); } });
   const plus = el('button', { onclick: () => { neu.hidden = !neu.hidden; if (!neu.hidden) { zeige(); feld.focus(); } } }, '+ Hand');
   const feld = el('input', { placeholder: 'Name der neuen Hand', 'aria-label': 'Name der neuen Hand', autocomplete: 'off' });
   const vorhandene = el('div', { className: 'vorhandene' });
@@ -32,7 +33,7 @@ export function leiste(wurzel, fenster) {
   wahl.addEventListener('change', async () => {
     const wert = wahl.value;
     wahl.blur();
-    ordnen = false;
+    ordnen = gewollt;
     if (wert !== 'neu') return waehlePlaymat(wert);
     await neuePlaymat('Neue Playmat');
     ordnen = true;
@@ -55,8 +56,9 @@ export function leiste(wurzel, fenster) {
       ordnen ? el('div', { className: 'stapelkopf' },
         el('button', { className: 'versetzen', 'data-k': `v|${pfad}`, 'aria-label': `${name} versetzen, mit den Pfeiltasten oder durch Ziehen` }, '⠿'),
         el('input', { value: name, 'data-k': `n|${pfad}`, 'aria-label': 'Name der Hand', autocomplete: 'off', onchange: (ev) => { const n = ev.target.value.trim(); if (n) tue([pfad], () => benenne(pfad, n)); } }),
-        el('button', { 'aria-label': `${name} aus der Playmat nehmen`, title: 'Aus der Playmat nehmen. Die Hand selbst bleibt erhalten.',
-          onclick: () => speichere(ausAnsicht().map((a) => ({ ...a, haende: a.haende.filter((h) => h !== pfad) }))) }, '✕'))
+        jetzt ? el('button', { 'aria-label': `${name} aus der Playmat nehmen`, title: 'Aus der Playmat nehmen. Die Hand selbst bleibt erhalten.',
+          onclick: () => speichere(ausAnsicht().map((a) => ({ ...a, haende: a.haende.filter((h) => h !== pfad) }))) }, '✕')
+          : el('button', { 'aria-label': `${name} löschen`, title: 'In den Papierkorb. Die Karten darin bleiben.', onclick: () => tue([pfad], () => inKorb(pfad)) }, 'Löschen'))
         : el('button', { className: 'stapelkopf oeffne', 'data-k': pfad, 'aria-pressed': String(offen), title: offen ? 'Zurück in die Leiste' : 'Ganze Hand auslegen', onclick: schalte },
           el('b', {}, name), el('span', { className: 'zahl' }, offen ? 'Einpacken' : String(karten.length))),
       el('ul', {}, ...karten.map((p) => {
@@ -73,7 +75,7 @@ export function leiste(wurzel, fenster) {
 
   async function zeige() {
     if (zug.aktiv) return;
-    const [liste, t, abend, haende, playmats, p] = await Promise.all([alle(), tisch(), angabe('abend'), alleHaende(), allePlaymats(), playmat()]);
+    const [liste, t, abend, haende, playmats, p] = await Promise.all([sichtbare(), tisch(), angabe('abend'), alleHaende(), allePlaymats(), playmat()]);
     if (zug.aktiv) return;
     const aktiv = document.activeElement;
     // Wer gerade einen Namen tippt, verliert nichts. Beim Verlassen des Felds wird neu gezeichnet.
@@ -81,21 +83,20 @@ export function leiste(wurzel, fenster) {
     const weiter = fokus ?? (inhalt.contains(aktiv) && aktiv.dataset.k ? `[data-k="${CSS.escape(aktiv.dataset.k)}"]` : null), oben = inhalt.scrollTop;
     const marke = !fokus && aktiv.matches('input') ? [aktiv.selectionStart, aktiv.selectionEnd] : null, ausdruecklich = !!fokus;
     jetzt = p;
-    if (!p) ordnen = false;
     const da = new Map(liste.map((e) => [e.pfad, e]));
     const abschnitte = p ? abschnitteAus(da.get(p.pfad).text) : [{ name: '', haende: haende.map((h) => h.pfad) }];
     const drin = abschnitte.flatMap((a) => a.haende).filter((h) => da.has(h));
     const auf = drin.filter((h) => t.reihe.includes(h)).length;
 
     wurzel.classList.toggle('zu', zu);
-    klappe.textContent = `${zu ? '▸' : '▾'} ${drin.length === 1 ? '1 Hand' : `${drin.length} Hände`}${auf ? `, ${auf} offen` : ''}`;
+    klappe.textContent = `${klappbar ? (zu ? '▸ ' : '▾ ') : ''}${drin.length === 1 ? '1 Hand' : `${drin.length} Hände`}${auf ? `, ${auf} offen` : ''}`;
     klappe.setAttribute('aria-expanded', String(!zu));
     if (document.activeElement !== wahl) {
       wahl.replaceChildren(...playmats.map((x) => el('option', { value: x.pfad }, x.felder.name || 'Playmat')), el('option', { value: ALLE }, 'Alle Hände'), el('option', { value: 'neu' }, 'Neue Playmat …'));
       wahl.value = p?.pfad ?? ALLE;
     }
     ordner.textContent = ordnen ? 'Fertig' : 'Bearbeiten';
-    ordner.hidden = zu || !p;
+    ordner.hidden = zu;
     plus.hidden = zu;
     if (zu) neu.hidden = true;
     const uebrig = p ? haende.filter((h) => !drin.includes(h.pfad)) : [];
@@ -106,9 +107,11 @@ export function leiste(wurzel, fenster) {
     inhalt.hidden = zu;
     inhalt.replaceChildren(
       ...(ordnen ? [el('div', { className: 'ordnen' },
-        el('label', {}, 'Playmat', el('input', { className: 'playmatname', 'data-k': 'playmat', value: p.felder.name ?? '', autocomplete: 'off', onchange: (ev) => { const n = ev.target.value.trim(); if (n) speichere(ausAnsicht(), n); } })),
+        ...(p ? [el('label', {}, 'Playmat', el('input', { className: 'playmatname', 'data-k': 'playmat', value: p.felder.name ?? '', autocomplete: 'off', onchange: (ev) => { const n = ev.target.value.trim(); if (n) speichere(ausAnsicht(), n); } })),
         el('button', { onclick: () => { speichere([...ausAnsicht(), { name: 'Neue Überschrift', haende: [] }]).then(() => { fokus = '.abschnitt:last-of-type .ueberschrift'; zeige(); }); } }, '+ Überschrift'),
-        el('span', {}, 'Stapel ziehen, um sie zu ordnen.'))] : []),
+        el('button', { title: 'Dieselben Hände in einer zweiten Playmat', onclick: () => tue([], () => dupliziere(p.pfad)) }, 'Duplizieren'),
+        el('button', { title: 'In den Papierkorb. Die Hände bleiben.', onclick: () => tue([p.pfad], () => inKorb(p.pfad)) }, 'Playmat löschen'),
+        el('span', {}, 'Stapel ziehen, um sie zu ordnen.')] : [el('span', {}, 'Hier löschst du Hände ganz. Ihre Karten bleiben erhalten.')]))] : []),
       ...abschnitte.filter((a) => ordnen || a.haende.some((h) => da.has(h))).map((a) => el('section', { className: 'abschnitt', 'data-name': a.name, 'data-zahl': String(Math.min(8, a.haende.filter((h) => da.has(h)).length)) },
         ordnen && a.name ? el('div', { className: 'kopfzeile' },
           el('input', { className: 'ueberschrift', 'data-k': `u|${a.name}`, value: a.name, 'aria-label': 'Überschrift', autocomplete: 'off', onchange: (ev) => { if (!ev.target.value.trim()) ev.target.value = a.name; speichere(ausAnsicht()); } }),

@@ -16,11 +16,12 @@ Karteikasten für Spielleiter: Welten bauen im Kasten, Karten ausspielen auf dem
 | `js/speicher.js` | Kopie auf dem Gerät, meldet Änderungen an alle Fenster |
 | `js/abgleich.js` | Abgleich mit GitHub, zwei Fassungen bei gleichzeitiger Änderung |
 | `js/haende.js` | Hände: Dateien mit dem Raster der Karten, und was gerade auf dem Tisch liegt |
-| `js/leiste.js` | Die Playmat als Leiste geschlossener Hände, im Kasten oben, auf dem Spieltisch unten |
+| `js/leiste.js` | Die Playmat als Leiste geschlossener Hände: unten auf dem Spieltisch, im Kasten als Fenster „Hände bearbeiten“ |
+| `js/vorbereiten.js` | „Session vorbereiten“: Karten auf die Hände der Playmat verteilen |
 | `js/ziehen.js` | Ziehen mit Maus (sofort) und Finger (nach kurzem Halten) |
 | `js/zurueck.js` | „Rückgängig“ für alle Fenster des Geräts |
 | `js/eintrag.js` | Markdown-Dateien lesen und schreiben, Kartenarten |
-| `js/karte.js` | Macht aus dem Text eines Eintrags die Karte auf dem Spieltisch |
+| `js/karte.js` | Macht aus dem Text eines Eintrags die Karte auf dem Spieltisch, klein und aufgeschlagen |
 | `DESIGN.md` | Gestaltung „Nachtpapier“ |
 | `sw.js` | Hält das Programm offline verfügbar |
 | `pruefung/los.sh` | Automatische Prüfung mit zwei simulierten Geräten |
@@ -39,6 +40,10 @@ Das ist die Ablage in der Datei. Formulare dafür kommen mit der Werkstatt.
 | `### Bild`, `- Punkt`, `**fett**` | Zwischenüberschrift, Aufzählung, Hervorhebung |
 
 Hände und Playmats sind Listen von Pfaden (`- welt/art/name.md`). In einer Hand ist jedes `##` eine Spalte, in einer Playmat (`welt/playmat/name.md`) eine Zwischenüberschrift. Dieselbe Hand darf in mehreren Playmats stehen.
+
+Aufgeschlagen wird jede Zwischenüberschrift ein eigenes Feld. Beginnen alle Punkte einer Liste mit `**Wenn:**`, wird daraus eine Tabelle „wenn, dann“.
+
+Gelöschtes trägt im Kopf der Datei `papierkorb: JJJJ-MM-TT` und bleibt erhalten.
 
 Nur in Skripten:
 

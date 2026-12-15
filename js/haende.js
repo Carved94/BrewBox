@@ -1,7 +1,7 @@
 // Eine Hand ist eine Datei (art: hand): je Spalte eine Überschrift, darunter die Pfade der Karten.
 // So öffnet sie überall im selben Raster. Eine Playmat ist eine Datei (art: playmat): je Zwischenüberschrift die Pfade der Hände.
 // Dieselbe Hand darf in mehreren Playmats liegen. Der Tisch selbst und die gewählte Playmat gelten nur auf diesem Gerät.
-import { angabe, setzeAngabe, aendereAngabe, alle, hole, melden } from './speicher.js';
+import { angabe, setzeAngabe, aendereAngabe, sichtbare, hole, imKorb, melden } from './speicher.js';
 import { speichere } from './abgleich.js';
 import { WELT } from './config.js';
 import { lies, schreibe } from './eintrag.js';
@@ -120,7 +120,7 @@ export async function inPlaymat(pfad, hand) {
   a.at(-1).haende.push(hand);
   await setzeAbschnitte(pfad, a);
 }
-const nachArt = async (art) => (await alle()).map((e) => ({ pfad: e.pfad, ...lies(e.text) })).filter((e) => e.felder.art === art)
+const nachArt = async (art) => (await sichtbare()).map((e) => ({ pfad: e.pfad, ...lies(e.text) })).filter((e) => e.felder.art === art)
   .sort((a, b) => (a.felder.name ?? '').localeCompare(b.felder.name ?? '', 'de', { numeric: true }));
 export const alleHaende = () => nachArt('hand');
 export const allePlaymats = () => nachArt('playmat');
@@ -131,6 +131,25 @@ export async function playmat() {
   if (wahl === ALLE) return null;
   const da = await allePlaymats();
   return da.find((p) => p.pfad === wahl) ?? da[0] ?? null;
+}
+/** Legt einen Eintrag in den Papierkorb oder holt ihn zurück. Hände merken sich seinen Platz. */
+export async function inKorb(pfad, hinein = true) {
+  const e = await hole(pfad);
+  if (!e || imKorb(e.text) === hinein) return;
+  const { felder, text } = lies(e.text);
+  if (hinein) felder.papierkorb = new Date().toLocaleDateString('sv'); else delete felder.papierkorb;
+  await speichere(pfad, schreibe({ felder, text }));
+  if (hinein) await aendereTisch((t) => ({ reihe: t.reihe.filter((x) => x !== pfad), lose: t.lose.map((s) => s.filter((x) => x !== pfad)) }));
+}
+/** Neue Playmat mit denselben Händen. Die Hände werden nicht kopiert, sie liegen dann in beiden. */
+export async function dupliziere(pfad) {
+  const { felder, text } = lies((await hole(pfad)).text), name = `${felder.name} (Kopie)`, neu = neuerPfad(pfad.split('/')[0], 'playmat', name);
+  await speichere(neu, schreibe({ felder: { ...felder, name }, text }));
+  await waehlePlaymat(neu);
+}
+export async function nimmAusHand(hand, karte) {
+  const e = await hole(hand);
+  if (e) await setzeSpalten(hand, spaltenAus(e.text).map((s) => s.filter((p) => p !== karte)));
 }
 export async function waehlePlaymat(pfad) { await setzeAngabe('playmat', pfad); melden({ art: 'tisch' }); }
 export async function neuePlaymat(name) {

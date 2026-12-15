@@ -38,12 +38,12 @@ async def main():
     async def geraet(w,h,**k):
       c=await b.new_context(viewport={'width':w,'height':h},**k); c.on('weberror',lambda e:err.append(str(e.error)))
       t=await c.new_page(); await t.goto(U); await t.fill('#schluessel','gut'); await t.click('#anmeldung button'); await t.wait_for_selector('#drin:visible'); return c,t
-    c,t=await geraet(2259,1171); k=await c.new_page(); await k.set_viewport_size({'width':1422,'height':800}); await k.goto(U+'kasten.html'); await t.goto(U+'spieltisch.html')
+    c,t=await geraet(2259,1171); k=await c.new_page(); await k.set_viewport_size({'width':1422,'height':800}); await k.goto(U+'kasten.html'); ok(await k.locator('.stapel:visible').count()==0,'Kasten zeigt beim Weltenbau keine Hände'); await k.click('#haendeknopf'); await k.click('#leiste button:has-text("Fertig")'); await t.goto(U+'spieltisch.html')
     A=[['Tag 1',['Licht im Keller','Die neue Tür']],['Später',['Markt']]]
     ok(await gleich(t,L,A) and await gleich(k,L,A),'Playmat liegt in beiden Fenstern geschlossen bereit, gelöschte Hand stört nicht')
     x=await t.inner_text(S('Licht im Keller')); ok('5' in x and 'Mila, die Magd' in x and 'Person' in x,'Name, Anzahl, Kartenliste')
     await t.click(S('Licht im Keller')+' .oeffne'); ok(await bis(t,"document.querySelectorAll('#matte .karte:not([hidden])').length===5"),'ein Tipp öffnet die ganze Hand')
-    ok(await gleich(k,L,A) and await k.locator(S('Licht im Keller')+'.offen').count()==1,'Platz bleibt als Umriss, Reihenfolge gleich, auch im anderen Fenster')
+    ok(await gleich(k,L,A) and await bis(k,"document.querySelectorAll('.stapel.offen').length===1"),'Platz bleibt als Umriss, Reihenfolge gleich, auch im anderen Fenster')
     await k.click(S('Licht im Keller')+' .oeffne'); ok(await gleich(t,T,[]),'Einpacken über den Umriss')
     await t.click(S('Die neue Tür')+' .zeilenkarte:has-text("Jorun")'); ok(await gleich(t,T,[['',['Jorun Brandt']]]),'ein Tipp auf die Zeile legt nur diese Karte')
     ok('im Jetzt' in await t.inner_text(S('Die neue Tür')),'Zeile zeigt: im Jetzt')
@@ -69,7 +69,7 @@ async def main():
     await k.fill('#suche','Gerüchte'); await k.click('.treffer:has-text("Gerüchte")'); await k.select_option('#inhand',label='Überfall am Brunnen'); await k.wait_for_timeout(300); ok('Gerüchte' in await t.inner_text(S('Überfall am Brunnen')),'In Hand legen ohne Ziehen')
     await t.click(S('Überfall am Brunnen')+' .oeffne'); await t.wait_for_timeout(300); ok([x[0] for x in await t.evaluate(T)]==['Überfall am Brunnen'],'neue Hand öffnet'); await t.click('#raeumen')
     # lose Karten als Hand: landet in der Playmat
-    await t.click(S('Markt')+' .zeilenkarte'); await t.fill('.gruppe[data-ton=lose] .name','Magd allein'); await t.keyboard.press('Enter'); ok(await bis(t,"document.querySelector('#leiste').textContent.includes('Magd allein')"),'gemerkte Hand bleibt in der Playmat'); await t.click('#raeumen')
+    await t.click(S('Markt')+' .zeilenkarte'); await t.click('.gruppe[data-ton=lose] .name'); await t.evaluate("import('./js/speicher.js').then(m=>m.melden({art:'tisch'}))"); await t.wait_for_timeout(400); await t.keyboard.type('Magd allein'); await t.keyboard.press('Enter'); ok(await bis(t,"document.querySelector('#leiste').textContent.includes('Magd allein')"),'gemerkte Hand bleibt in der Playmat'); await t.click('#raeumen')
     # einklappen, zweite Playmat
     await t.click('.klappe'); ok(await bis(t,"document.querySelector('#leiste').offsetHeight<60") and await k.locator('.stapel:visible').count()>3,'einklappen gilt nur für dieses Fenster'); await t.reload(); await t.wait_for_selector('.klappe'); ok(await t.locator('.stapel:visible').count()==0,'eingeklappt übersteht Neuladen'); await t.click('.klappe')
     await k.select_option('#leiste select',label='Alle Hände'); ok(await bis(t,"document.querySelectorAll('.stapel').length===5"),'Alle Hände'); await k.select_option('#leiste select',label='Neue Playmat …'); await k.wait_for_timeout(500); await k.keyboard.type('Morgen'); await k.keyboard.press('Enter'); await k.keyboard.press('Tab'); await k.wait_for_timeout(400)

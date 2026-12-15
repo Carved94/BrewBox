@@ -1,6 +1,6 @@
-import { alle, hole, angabe, aendereAngabe, beiAenderung, melden } from './speicher.js';
-import { lies, el } from './eintrag.js';
-import { karte } from './karte.js';
+import { sichtbare, hole, angabe, aendereAngabe, beiAenderung, melden } from './speicher.js';
+import { artVon, lies, symbol, el } from './eintrag.js';
+import { karte, aufgeschlagen } from './karte.js';
 import { LOSE, tisch, aendereTisch, spaltenAus, reihum, setzeSpalten, benenne, nimmLose, legeDazu, schalteHand, merkeAlsHand, karteInHand, playmat } from './haende.js';
 import { starte } from './rahmen.js';
 import { tue, rueckKnopf } from './zurueck.js';
@@ -9,7 +9,7 @@ import { leiste } from './leiste.js';
 
 const $ = (s) => document.querySelector(s);
 const matte = $('#matte');
-let gross = null, zieht = false, fokus = null;
+let bogen = null, zieht = false, fokus = null; // bogen: die aufgeschlagene Karte als { hand, pfad }
 let lag = null; // was beim letzten Zeichnen offen war, um Neues ins Bild zu holen
 
 // ---- Größe: gilt je Gerät ----
@@ -27,41 +27,89 @@ rueckKnopf($('#rueck'));
 $('#raeumen').addEventListener('click', () => tue([], () => aendereTisch(() => ({ reihe: [], lose: [] }))));
 
 // ---- Aufbau ----
+const merker = (pfad) => async (neu) => {
+  await aendereAngabe('abend', (a = {}) => ({ ...a, [pfad]: { ...a[pfad], ...neu } }));
+  melden({ art: 'tisch' });
+};
+
 function lege(pfad, eintrag, gruppe, abend) {
   if (!eintrag) return el('article', { className: 'karte', hidden: true, 'data-pfad': pfad }); // gelöscht: Platz in der Hand bleibt gemerkt
-  const istGross = gruppe === null;
+  const { felder } = lies(eintrag.text);
   const k = karte(eintrag.text, {
-    gross: istGross,
     abend: abend[pfad],
-    merke: async (neu) => {
-      await aendereAngabe('abend', (a = {}) => ({ ...a, [pfad]: { ...a[pfad], ...neu } }));
-      melden({ art: 'tisch' });
-    },
+    merke: merker(pfad),
     knoepfe: [
-      el('button', { 'data-k': 'gross', onclick: async () => {
-        gross = istGross ? null : pfad;
-        await zeige();
-        if (gross) scrollTo(0, 0);
-      } }, istGross ? 'Klein' : 'Groß'),
-      istGross ? null : gruppe === LOSE
+      el('button', { className: 'auf', 'data-k': 'auf', onclick: () => schlageAuf({ hand: gruppe, pfad }) }, artVon(felder) === 'skript' ? 'Vorlesen' : 'Aufschlagen'),
+      gruppe === LOSE
         ? el('button', { 'data-k': 'weg', onclick: () => tue([], () => nimmLose(pfad)) }, 'Zurücklegen')
         : el('button', { 'data-k': 'raus', onclick: () => tue([gruppe], async () => {
           await setzeSpalten(gruppe, spaltenAus((await hole(gruppe)).text).map((s) => s.filter((p) => p !== pfad)));
           await legeDazu(pfad);
         }) }, 'Aus der Hand'),
-    ].filter(Boolean),
+    ],
   });
   k.dataset.pfad = pfad;
-  k.dataset.seite = [istGross, abend[pfad]?.seite, abend[pfad]?.variante].join();
-  if (!istGross) {
-    const kopf = k.querySelector('header');
-    kopf.classList.add('griff');
-    kopf.tabIndex = 0;
-    kopf.dataset.k = 'griff';
-    kopf.setAttribute('aria-label', `${lies(eintrag.text).felder.name ?? 'Karte'} verschieben, auch mit den Pfeiltasten`);
-  }
+  k.dataset.seite = [abend[pfad]?.zu, abend[pfad]?.seite, abend[pfad]?.variante].join();
+  const kopf = k.querySelector('header');
+  kopf.classList.add('griff');
+  kopf.tabIndex = 0;
+  kopf.dataset.k = 'griff';
+  kopf.setAttribute('aria-label', `${felder.name ?? 'Karte'} verschieben, auch mit den Pfeiltasten`);
   return k;
 }
+
+// ---- Aufschlagen: eine Karte über die ganze Fläche, die übrigen bleiben links zum Weiterblättern ----
+let tischRolle = 0;
+const gleich = (a, b) => a.pfad === b.pfad && a.hand === b.hand; // dieselbe Karte kann in zwei Händen liegen
+async function schlageAuf(ziel) {
+  if (!bogen) tischRolle = scrollY;
+  const war = bogen;
+  bogen = ziel;
+  await zeige();
+  if (bogen) { $('#bogen .rolle').scrollTop = 0; $('#bogen .rolle').focus({ preventScroll: true }); }
+  else {
+    scrollTo(0, tischRolle);
+    [...matte.querySelectorAll('.auf')].find((b) => war && gleich(war, { hand: gruppeVon(b).dataset.id, pfad: b.closest('.karte').dataset.pfad }))?.focus({ preventScroll: true });
+  }
+}
+function zeigeBogen(da, gruppen, abend) {
+  const feld = $('#bogen'), reihe = gruppen.flatMap((g) => g.karten.map((pfad) => ({ hand: g.id, pfad })));
+  const i = bogen ? reihe.findIndex((x) => gleich(x, bogen)) : -1;
+  if (i < 0) bogen = null;
+  document.body.classList.toggle('aufgeschlagen', !!bogen);
+  if (!bogen) { feld.replaceChildren(); return; }
+  const alt = feld.querySelector('.bogen'), oben = alt?.dataset.pfad === bogen.pfad ? feld.querySelector('.rolle').scrollTop : 0;
+  const randOben = feld.querySelector('.tischrand')?.scrollTop ?? 0, k = feld.contains(document.activeElement) ? document.activeElement.dataset.k ?? 'rolle' : null;
+  const name = (p) => lies(da.get(p).text).felder.name || 'Ohne Namen';
+  const text = da.get(bogen.pfad).text, buehne = ['szene', 'encounter'].includes(artVon(lies(text).felder));
+  const b = aufgeschlagen(text, {
+    abend: abend[bogen.pfad],
+    merke: merker(bogen.pfad),
+    // Zur Szene gehören die Personen, die mit ihr in derselben Hand liegen.
+    dabei: buehne ? reihe.filter((x) => x.hand === bogen.hand && artVon(lies(da.get(x.pfad).text).felder) === 'person').map((x) => ({ text: da.get(x.pfad).text, oeffne: () => schlageAuf(x) })) : [],
+    knoepfe: [
+      el('button', { 'data-k': 'vor', disabled: i === 0, 'aria-label': 'Vorige Karte', title: i ? name(reihe[i - 1].pfad) : '', onclick: () => schlageAuf(reihe[i - 1]) }, '‹'),
+      el('button', { 'data-k': 'nach', disabled: i === reihe.length - 1, 'aria-label': 'Nächste Karte', title: i < reihe.length - 1 ? name(reihe[i + 1].pfad) : '', onclick: () => schlageAuf(reihe[i + 1]) }, '›'),
+      el('button', { 'data-k': 'zurueck', className: 'schliesse', onclick: () => schlageAuf(null) }, 'Zurück zum Tisch'),
+    ],
+  });
+  b.dataset.pfad = bogen.pfad;
+  feld.replaceChildren(
+    el('nav', { className: 'tischrand', 'aria-label': 'Karten auf dem Tisch' }, ...gruppen.filter((g) => g.karten.length).flatMap((g) => [
+      el('h3', {}, g.name || 'Lose Karten'),
+      ...g.karten.map((p) => { const art = artVon(lies(da.get(p).text).felder); return el('button', { 'data-art': art, 'data-k': `rand:${g.id}|${p}`, 'aria-current': String(gleich(bogen, { hand: g.id, pfad: p })), onclick: () => schlageAuf({ hand: g.id, pfad: p }) }, symbol(art), el('span', {}, name(p))); }),
+    ])), b);
+  feld.querySelector('.rolle').scrollTop = oben;
+  feld.querySelector('.tischrand').scrollTop = randOben;
+  if (k) (k === 'rolle' ? feld.querySelector('.rolle') : [...feld.querySelectorAll('[data-k]')].find((x) => x.dataset.k === k))?.focus({ preventScroll: true });
+}
+addEventListener('keydown', (e) => {
+  if (!bogen || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, select, .leiste-haende')) return;
+  const knopf = { Escape: 'zurueck', ArrowLeft: 'vor', ArrowRight: 'nach' }[e.key];
+  if (!knopf) return;
+  e.preventDefault();
+  $(`#bogen [data-k=${knopf}]`)?.click();
+});
 
 function gruppe(id, name, spalten, da, nr, abend) {
   const lose = id === LOSE;
@@ -101,7 +149,7 @@ function weiter(k, inhalt) {
 
 async function zeige() {
   if (zieht || zug.aktiv) return;
-  const [liste, t, abend = {}] = await Promise.all([alle(), tisch(), angabe('abend')]);
+  const [liste, t, abend = {}] = await Promise.all([sichtbare(), tisch(), angabe('abend')]);
   const aktiv = document.activeElement;
   if (zieht || (aktiv?.classList.contains('name') && aktiv.value !== aktiv.defaultValue)) return;
   const da = new Map(liste.map((e) => [e.pfad, e]));
@@ -109,26 +157,29 @@ async function zeige() {
   $('#leer').hidden = reihe.length > 0;
   $('#raeumen').disabled = !reihe.length;
   // Beim Neuzeichnen bleiben Leseposition und Tastaturfokus, wo sie waren.
-  const schluessel = (k) => `${k.closest('.gruppe')?.dataset.id ?? 'gross'}|${k.dataset.pfad}`;
-  const stand = new Map([...document.querySelectorAll('.karte:not([hidden])')].map((k) => [schluessel(k), { seite: k.dataset.seite, oben: k.querySelector('.inhalt').scrollTop }]));
+  const schluessel = (k) => `${k.closest('.gruppe').dataset.id}|${k.dataset.pfad}`;
+  const stand = new Map([...matte.querySelectorAll('.karte:not([hidden])')].map((k) => [schluessel(k), { seite: k.dataset.seite, oben: k.querySelector('.inhalt').scrollTop }]));
   const wo = aktiv?.dataset?.k && aktiv.closest('.karte') ? { karte: schluessel(aktiv.closest('.karte')), knopf: aktiv.dataset.k } : null;
   if (!fokus && aktiv?.matches('.ganz')) fokus = { was: '.ganz', in: '.gruppe', feld: 'id', wert: gruppeVon(aktiv).dataset.id };
+  const imNamen = aktiv?.matches('.gruppe .name') ? { id: gruppeVon(aktiv).dataset.id, marke: [aktiv.selectionStart, aktiv.selectionEnd] } : null;
   const seiteOben = scrollY;
   let nr = 0;
   matte.replaceChildren(...reihe.map((id) => (id === LOSE ? gruppe(id, '', t.lose, da, 0, abend)
     : gruppe(id, lies(da.get(id).text).felder.name ?? '', spaltenAus(da.get(id).text), da, nr++, abend))));
-  matte.querySelectorAll('.name').forEach((f) => { f.defaultValue = f.value; });
-  if (!da.has(gross)) gross = null;
-  $('#gross').replaceChildren(...(gross ? [lege(gross, da.get(gross), null, abend)] : []));
-  for (const k of document.querySelectorAll('.karte:not([hidden])')) {
+  matte.querySelectorAll('.name').forEach((f) => {
+    f.defaultValue = f.value;
+    if (imNamen?.id === gruppeVon(f).dataset.id) { f.focus({ preventScroll: true }); f.setSelectionRange(...imNamen.marke); }
+  });
+  zeigeBogen(da, reihe.map((id) => ({ id, name: id === LOSE ? '' : lies(da.get(id).text).felder.name, karten: reihum(id === LOSE ? t.lose : spaltenAus(da.get(id).text)).filter((p) => da.has(p)) })), abend);
+  for (const k of matte.querySelectorAll('.karte:not([hidden], .zu)')) {
     const alt = stand.get(schluessel(k)), inhalt = k.querySelector('.inhalt');
     if (alt?.seite === k.dataset.seite) inhalt.scrollTop = alt.oben;
     weiter(k, inhalt);
-    if (wo && schluessel(k) === wo.karte) [...k.querySelectorAll('[data-k]')].find((x) => x.dataset.k === wo.knopf)?.focus({ preventScroll: true });
   }
+  if (wo) { const k = [...matte.querySelectorAll('.karte:not([hidden])')].find((x) => schluessel(x) === wo.karte); [...k?.querySelectorAll('[data-k]') ?? []].find((x) => x.dataset.k === wo.knopf)?.focus({ preventScroll: true }); }
   scrollTo(0, seiteOben);
   const neu = lag && reihe.find((id) => !lag.includes(id));
-  if (neu) [...matte.children].find((g) => g.dataset.id === neu)?.scrollIntoView({ block: 'nearest' });
+  if (neu && !bogen) [...matte.children].find((g) => g.dataset.id === neu)?.scrollIntoView({ block: 'nearest' });
   lag = reihe;
   if (fokus) { [...matte.querySelectorAll(fokus.was)].find((x) => x.closest(fokus.in)?.dataset[fokus.feld] === fokus.wert)?.focus(); fokus = null; }
 }
