@@ -1,0 +1,9 @@
+{
+  "name": "BrewBox", "short_name": "BrewBox", "lang": "de",
+  "start_url": "./", "scope": "./", "display": "standalone",
+  "background_color": "#f4f1ea", "theme_color": "#1f3b4d",
+  "icons": [
+    { "src": "bild/symbol-180.png", "sizes": "180x180", "type": "image/png" },
+    { "src": "bild/symbol-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

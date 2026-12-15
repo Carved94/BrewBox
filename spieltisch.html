@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>BrewBox Spieltisch</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="css/brewbox.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="bild/symbol-180.png">
+<link rel="apple-touch-icon" href="bild/symbol-180.png">
+</head>
+<body class="spieltisch">
+<header class="leiste">
+  <h1>Spieltisch</h1>
+  <button id="stand" class="stand" title="Jetzt abgleichen"></button>
+  <a class="knopf" href="kasten.html" target="brewbox-kasten">Kasten öffnen</a>
+</header>
+<p id="leer" hidden>Der Tisch ist leer. Öffne im Kasten einen Eintrag und tippe auf „Auf den Tisch“.</p>
+<main id="matte"></main>
+<script type="module" src="js/spieltisch.js"></script>
+</body>
+</html>

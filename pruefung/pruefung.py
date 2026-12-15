@@ -1,0 +1,86 @@
+import asyncio,json,urllib.request,glob,subprocess,time
+from playwright.async_api import async_playwright
+def put(w,d): urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8902'+w,json.dumps(d).encode(),method='PUT'))
+def repo(): return json.load(urllib.request.urlopen('http://127.0.0.1:8902/_r'))
+U='http://127.0.0.1:8901/'
+root=__import__('os').path.dirname(__import__('os').path.abspath(__file__))+'/daten/'
+n=0
+async def warte(pg,js,timeout=8000):
+  e=time.time()+timeout/1000
+  while time.time()<e:
+    if await pg.evaluate(js): return
+    await asyncio.sleep(.03)
+  await pg.screenshot(path='/tmp/brewbox-pruefung/a_fehler.png'); raise Exception('Zeit um: '+js)
+def ok(b,t):
+  global n; print('OK ' if b else 'FEHLER',t); n+= not b
+async def main():
+  for f in glob.glob(root+'beispielwelt/**/*.md',recursive=True): put('/_set',{'p':f[len(root):],'t':open(f).read()})
+  async with async_playwright() as p:
+    b=await p.chromium.launch(executable_path=None)
+    err=[]
+    async def geraet(w,h):
+      c=await b.new_context(viewport={'width':w,'height':h}); c.on('weberror',lambda e:err.append(str(e.error)))
+      c.on('console',lambda m:err.append(m.text) if m.type=='error' else None)
+      return c
+    pc=await geraet(1422,800); s=await pc.new_page(); await s.goto(U)
+    await s.wait_for_selector('#anmeldung:visible'); await s.screenshot(path='/tmp/brewbox-pruefung/a_start.png')
+    await s.fill('#schluessel','falsch'); await s.click('#anmeldung button'); await s.wait_for_timeout(500)
+    ok('lehnt den Schlüssel ab' in await s.inner_text('#meldung'),'falscher Schlüssel: '+await s.inner_text('#meldung'))
+    put('/_opt',{'privat':False}); await s.fill('#schluessel','gut'); await s.click('#anmeldung button'); await s.wait_for_timeout(500)
+    ok('öffentlich' in await s.inner_text('#meldung'),'öffentliches Datenrepo wird verweigert')
+    put('/_opt',{'privat':True}); await s.click('#anmeldung button'); await s.wait_for_selector('#drin:visible')
+    k=await pc.new_page(); await k.goto(U+'kasten.html'); t=await pc.new_page(); await t.set_viewport_size({'width':2259,'height':1225}); await t.goto(U+'spieltisch.html')
+    ok(await k.title()=='BrewBox Kasten' and await t.title()=='BrewBox Spieltisch','Fenstertitel')
+    await warte(k,"document.querySelectorAll('.treffer').length===4")
+    ok(await t.is_visible('#leer'),'leerer Tisch')
+    for name in ('Die neue','Jorun','Schiefen'):
+      await k.fill('#suche',name); await k.click('.treffer >> nth=0')
+      await k.wait_for_selector('#akte:visible'); await k.wait_for_timeout(100); t0=time.time(); await k.click('#tisch')
+    await warte(t,"document.querySelectorAll('.karte').length===3"); ok(True,f'3 Karten auf dem Tisch, {int((time.time()-t0)*1000)} ms')
+    print([await x.inner_text() for x in await t.query_selector_all('.karte h2')])
+    await t.screenshot(path='/tmp/brewbox-pruefung/a_tisch.png')
+    await t.click('.karte:has-text("Die neue Tür") button:has-text("Groß")'); await t.wait_for_timeout(100); await t.screenshot(path='/tmp/brewbox-pruefung/a_gross.png')
+    await t.click('.karte:has-text("Krug ab") button:has-text("Klein")')
+    await k.fill('#suche','Testnotiz'); await k.click('.treffer'); await k.wait_for_timeout(100)
+    await k.fill('#text','PC sagt Grüße 🎲'); await k.wait_for_timeout(700); await warte(k,"document.querySelector('#stand').dataset.art==='gut'",timeout=15000)
+    ok('PC sagt Grüße 🎲' in repo()['beispielwelt/notiz/testnotiz.md'],'PC -> GitHub, Umlaute und Emoji')
+    ok(repo()['beispielwelt/notiz/testnotiz.md'].startswith('---\nart: notiz\nname: Testnotiz\n---\n\n'),'Dateiformat bleibt')
+    # iPad
+    ip=await geraet(744,1133); i=await ip.new_page(); await i.goto(U); await i.fill('#schluessel','gut'); await i.click('#anmeldung button'); await i.wait_for_selector('#drin:visible')
+    await i.goto(U+'kasten.html'); await warte(i,"document.querySelectorAll('.treffer').length===4"); await i.screenshot(path='/tmp/brewbox-pruefung/a_ipad1.png')
+    await i.fill('#suche','Idee unterwegs'); await i.click('#neu'); await i.wait_for_selector('#akte:visible'); await i.keyboard.type('Ein Turm ohne Tür.'); await i.wait_for_timeout(600)
+    ok(await i.input_value('#name')=='Idee unterwegs','Suchwort wird zum Namen'); await i.screenshot(path='/tmp/brewbox-pruefung/a_ipad2.png')
+    await warte(i,"document.querySelector('#stand').dataset.art==='gut'",timeout=15000)
+    await k.fill('#suche',''); await k.click('#stand'); await k.wait_for_selector('.treffer:has-text("Idee unterwegs")',timeout=5000); ok(True,'iPad -> PC')
+    # Claude ändert im Repo, Karte liegt auf dem Tisch
+    put('/_set',{'p':'beispielwelt/person/jorun-brandt.md','t':'---\nart: person\nname: Jorun Brandt der Alte\n---\n\nNeu von Claude.\n'})
+    await t.click('#stand'); await t.wait_for_selector('.karte:has-text("Neu von Claude")',timeout=5000); ok(True,'Änderung im Repo erscheint auf der offenen Karte')
+    # offline
+    await ip.set_offline(True); await i.wait_for_timeout(300)
+    await i.reload(); await i.wait_for_selector('.treffer',timeout=8000); ok(True,'Neu laden ohne Netz')
+    await i.click('.treffer:has-text("Testnotiz")'); await i.wait_for_timeout(100); await i.fill('#text','iPad offline'); await i.wait_for_timeout(700)
+    print('   Stand:',await i.inner_text('#stand')); ok('Offline' in await i.inner_text('#stand') and '1 Änderung' in await i.inner_text('#stand'),'Offline-Anzeige')
+    await k.click('.treffer:has-text("Testnotiz")'); await k.wait_for_timeout(100); await k.fill('#text','PC andere Fassung'); await k.wait_for_timeout(700); await warte(k,"document.querySelector('#stand').dataset.art==='gut'",timeout=15000)
+    await ip.set_offline(False); await i.wait_for_selector('#konflikt:visible',timeout=25000)
+    ok(await i.inner_text('#hier')=='iPad offline' and await i.inner_text('#dort')=='PC andere Fassung','Konflikt zeigt beide Fassungen'); await i.screenshot(path='/tmp/brewbox-pruefung/a_konflikt.png')
+    ok('PC andere' in repo()['beispielwelt/notiz/testnotiz.md'],'nichts still überschrieben')
+    await i.click('#nimm-hier'); await warte(i,"document.querySelector('#stand').dataset.art==='gut'",timeout=15000); ok('iPad offline' in repo()['beispielwelt/notiz/testnotiz.md'],'Entscheidung hochgeladen')
+    await k.click('#stand'); await warte(k,"document.querySelector('#text').value==='iPad offline'",timeout=5000); ok(True,'offener Editor am PC übernimmt')
+    # andere Wahl + Tippen während Abgleich
+    await ip.set_offline(True); await i.fill('#text','weg damit'); await i.wait_for_timeout(600); put('/_set',{'p':'beispielwelt/notiz/testnotiz.md','t':'---\nart: notiz\nname: Testnotiz\n---\n\nvon dort\n'}); await ip.set_offline(False)
+    await i.wait_for_selector('#konflikt:visible',timeout=25000); await i.click('#nimm-dort'); await warte(i,"document.querySelector('#text').value==='von dort'"); ok(True,'andere Fassung gewählt')
+    await k.click('#stand'); await warte(k,"document.querySelector('#text').value==='von dort'",timeout=5000)
+    await k.focus('#text'); await k.keyboard.press('End'); txt=' langsam getippter Satz, während der Abgleich läuft, ohne verlorene Buchstaben.'
+    await k.keyboard.type(txt,delay=110); ok(await k.input_value('#text')=='von dort'+txt,'nichts beim Tippen verloren')
+    await k.wait_for_timeout(700); await warte(k,"document.querySelector('#stand').dataset.art==='gut'",timeout=15000); ok(txt in repo()['beispielwelt/notiz/testnotiz.md'],'kompletter Satz im Repo')
+    # löschen im Repo
+    put('/_set',{'p':'beispielwelt/ort/zum-schiefen-krug.md','t':None}); await t.click('#stand'); await warte(t,"document.querySelectorAll('.karte').length===2",timeout=5000); ok(True,'im Repo gelöscht -> Karte weg')
+    # HTML im Text
+    put('/_set',{'p':'beispielwelt/notiz/x.md','t':'---\nname: <img src=x onerror=alert(1)>\nart: constructor\n---\n<script>1</script>'}); await k.click('#stand'); await k.wait_for_selector('.treffer:has-text("<img")'); ok(await k.evaluate("document.querySelectorAll('img').length")==0,'HTML bleibt Text')
+    await t.click('button:has-text("Zurücklegen") >> nth=0'); await t.wait_for_timeout(200); ok(len(await t.query_selector_all('.karte'))==1,'Zurücklegen')
+    await k.click('.treffer:has-text("Jorun")'); await k.wait_for_timeout(200); await k.screenshot(path='/tmp/brewbox-pruefung/a_kasten.png')
+    for pg in (s,k,t,i): 
+      if await pg.evaluate("document.documentElement.scrollWidth>innerWidth"): ok(False,'Querscroll '+pg.url)
+    h=await geraet(390,800); m=await h.new_page(); await m.goto(U+'spieltisch.html'); await m.wait_for_url(U); ok(True,'ohne Anmeldung zurück zur Startseite')
+    print('Konsole:',set(err)); await b.close()
+asyncio.run(main()); print('Fehler:',n); raise SystemExit(n>0)

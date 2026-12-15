@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>BrewBox</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="css/brewbox.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="bild/symbol-180.png">
+<link rel="apple-touch-icon" href="bild/symbol-180.png">
+</head>
+<body class="start">
+<main>
+  <h1>BrewBox</h1>
+  <form id="anmeldung" hidden>
+    <p>Einmal je Gerät anmelden. Der Schlüssel bleibt nur in diesem Browser.</p>
+    <label for="schluessel">GitHub-Schlüssel für BrewBox-Daten</label>
+    <input id="schluessel" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+    <button class="haupt">Anmelden</button>
+    <p id="meldung" role="status"></p>
+  </form>
+  <div id="drin" hidden>
+    <nav>
+      <a href="spieltisch.html" target="brewbox-spieltisch"><b>Spieltisch</b><span>Karten, die gerade offen liegen</span></a>
+      <a href="kasten.html" target="brewbox-kasten"><b>Kasten</b><span>Suchen, schreiben, auf den Tisch legen</span></a>
+    </nav>
+    <button id="stand" class="stand" title="Jetzt abgleichen"></button>
+    <button id="abmelden" class="leise">Dieses Gerät abmelden</button>
+  </div>
+</main>
+<script type="module" src="js/start.js"></script>
+</body>
+</html>

@@ -1,0 +1,161 @@
+// Abgleich zwischen der Kopie auf dem Gerät und dem privaten Repo. Überschreibt nie still:
+// Wurde ein Eintrag hier und dort geändert, bleiben beide Fassungen, bis Daniel wählt.
+import { API, REPO, ZWEIG } from './config.js';
+import { alle, hole, aendere, angabe, setzeAngabe, melden } from './speicher.js';
+import { lies } from './eintrag.js';
+
+const SCHONFRIST = 60_000; // so lange gilt nach eigenem Hochladen ein veralteter Stand von GitHub als veraltet
+const TAKT = 20_000;
+
+class ApiFehler extends Error {
+  constructor(status, text) { super(text); this.status = status; }
+}
+
+async function api(weg, { schluessel, ...rest } = {}) {
+  const antwort = await fetch(API + weg, {
+    ...rest,
+    cache: 'no-store', // GitHub erlaubt sonst 60 s alte Antworten
+    headers: {
+      Accept: 'application/vnd.github+json',
+      Authorization: `Bearer ${schluessel ?? await angabe('schluessel')}`,
+    },
+  });
+  if (!antwort.ok) throw new ApiFehler(antwort.status, `GitHub antwortet mit ${antwort.status}`);
+  return antwort.json();
+}
+
+const ausB64 = (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), (c) => c.charCodeAt(0)));
+const inB64 = (s) => btoa(Array.from(new TextEncoder().encode(s), (b) => String.fromCharCode(b)).join(''));
+
+export async function anmelden(schluessel) {
+  let repo;
+  try { repo = await api(`/repos/${REPO}`, { schluessel }); } catch (f) { throw new Error(erklaere(f)); }
+  if (!repo.private) throw new Error(`Das Repo ${REPO} ist öffentlich. Stell es erst auf privat, sonst kann jeder mitlesen.`);
+  await setzeAngabe('schluessel', schluessel);
+  await navigator.storage?.persist?.();
+  melden({ art: 'anmeldung' });
+}
+
+function erklaere(f) {
+  if (!(f instanceof ApiFehler)) return 'Keine Verbindung zu GitHub.';
+  if (f.status === 401) return 'GitHub lehnt den Schlüssel ab. Er ist falsch kopiert oder abgelaufen.';
+  if (f.status === 404) return `Der Schlüssel darf das Repo ${REPO} nicht lesen.`;
+  if (f.status === 403) return 'Der Schlüssel darf nicht schreiben, oder GitHub bremst gerade. „Contents“ muss auf „Read and write“ stehen.';
+  return `${f.message}. Nächster Versuch folgt von selbst.`;
+}
+
+async function herunter() {
+  const baum = await api(`/repos/${REPO}/git/trees/${ZWEIG}?recursive=1`);
+  if (baum.truncated) throw new Error('Das Repo ist zu groß für diesen Abgleich.');
+  const dort = new Map(baum.tree.filter((d) => d.type === 'blob' && /\/.*\.md$/.test(d.path)).map((d) => [d.path, d.sha]));
+  const hier = new Map((await alle()).map((e) => [e.pfad, e]));
+  const frisch = (e) => Date.now() - (e.hochgeladen ?? 0) < SCHONFRIST;
+  let geaendert = false;
+
+  for (const [pfad, sha] of dort) {
+    const e = hier.get(pfad);
+    if (e && (e.sha === sha || e.konflikt?.sha === sha || (e.vorher === sha && frisch(e)))) continue;
+    const text = ausB64((await api(`/repos/${REPO}/git/blobs/${sha}`)).content);
+    await aendere(pfad, (jetzt) => {
+      if (!jetzt || !jetzt.wartet || jetzt.text === text) return { pfad, text, sha, wartet: false };
+      return { ...jetzt, konflikt: { text, sha } };
+    });
+    geaendert = true;
+  }
+  for (const e of hier.values()) {
+    if (dort.has(e.pfad) || !e.sha || frisch(e)) continue;
+    // Dort gelöscht: hier auch entfernen, außer es warten noch eigene Änderungen. Dann wird neu angelegt.
+    await aendere(e.pfad, (jetzt) => (!jetzt ? undefined : jetzt.wartet ? { ...jetzt, sha: undefined, konflikt: undefined } : null));
+    geaendert = true;
+  }
+  if (geaendert) melden({ art: 'eintraege' });
+}
+
+async function hinauf() {
+  for (const { pfad } of (await alle()).filter((e) => e.wartet && !e.konflikt)) {
+    const e = await hole(pfad);
+    if (!e?.wartet || e.konflikt) continue;
+    let antwort;
+    try {
+      antwort = await api(`/repos/${REPO}/contents/${pfad.split('/').map(encodeURIComponent).join('/')}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          message: `${lies(e.text).felder.name || pfad} ${e.sha ? 'geändert' : 'angelegt'}`,
+          content: inB64(e.text), branch: ZWEIG, sha: e.sha,
+        }),
+      });
+    } catch (f) {
+      // Dort liegt inzwischen eine andere Fassung. Der nächste Durchlauf holt sie und meldet den Konflikt.
+      if (f.status === 409 || f.status === 422) { bald(1500); continue; }
+      throw f;
+    }
+    await aendere(pfad, (jetzt) => ({
+      ...jetzt, sha: antwort.content.sha, vorher: e.sha, hochgeladen: Date.now(), wartet: jetzt.text !== e.text,
+    }));
+    melden({ art: 'eintraege' });
+  }
+}
+
+let uhr;
+export function bald(ms = 2500) {
+  clearTimeout(uhr);
+  uhr = setTimeout(abgleichen, ms);
+}
+
+/** Läuft immer nur in einem Fenster gleichzeitig. */
+export async function abgleichen() {
+  if (!await angabe('schluessel')) return;
+  await navigator.locks.request('brewbox-abgleich', { ifAvailable: true }, async (frei) => {
+    if (!frei) { bald(3000); return; }
+    let fehler = '';
+    try { await herunter(); await hinauf(); } catch (f) { fehler = erklaere(f); console.warn('Abgleich', f); }
+    await setzeAngabe('stand', { fehler, zeit: fehler ? (await angabe('stand'))?.zeit : Date.now() });
+    melden({ art: 'stand' });
+  });
+}
+
+export async function speichere(pfad, text) {
+  let anders = false;
+  await aendere(pfad, (e) => {
+    if (e?.text === text) return undefined;
+    anders = true;
+    return { ...(e ?? { pfad }), text, wartet: true };
+  });
+  if (!anders) return;
+  melden({ art: 'eintraege' });
+  bald();
+}
+
+export async function entscheide(pfad, welche) {
+  await aendere(pfad, (e) => {
+    if (!e?.konflikt) return undefined;
+    const { konflikt, ...rest } = e;
+    return welche === 'dort'
+      ? { pfad, text: konflikt.text, sha: konflikt.sha, wartet: false }
+      : { ...rest, sha: konflikt.sha, wartet: true };
+  });
+  melden({ art: 'eintraege' });
+  bald(200);
+}
+
+export async function standText() {
+  const stand = await angabe('stand');
+  const liste = await alle();
+  const warten = liste.filter((e) => e.wartet).length;
+  const konflikte = liste.filter((e) => e.konflikt).length;
+  const offen = warten ? `${warten} ${warten === 1 ? 'Änderung wartet' : 'Änderungen warten'}` : '';
+  if (konflikte) return { text: `${konflikte} ${konflikte === 1 ? 'Eintrag hat' : 'Einträge haben'} zwei Fassungen`, art: 'achtung' };
+  if (!navigator.onLine) return { text: ['Offline', offen].filter(Boolean).join(', '), art: 'achtung' };
+  if (stand?.fehler) return { text: [stand.fehler, offen].filter(Boolean).join(' '), art: 'achtung' };
+  if (offen) return { text: offen, art: 'wartet' };
+  if (!stand?.zeit) return { text: 'Noch nicht abgeglichen', art: 'wartet' };
+  return { text: `Abgeglichen um ${new Date(stand.zeit).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`, art: 'gut' };
+}
+
+export function starteAbgleich() {
+  abgleichen();
+  setInterval(() => document.visibilityState === 'visible' && abgleichen(), TAKT);
+  addEventListener('online', abgleichen);
+  addEventListener('offline', () => melden({ art: 'stand' }));
+  document.addEventListener('visibilitychange', () => document.visibilityState === 'visible' && abgleichen());
+}

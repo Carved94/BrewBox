@@ -1,0 +1,15 @@
+# BrewBox: Regeln für Claude
+
+Plan mit Etappen und Layout: https://claude.ai/artifact/3kqCCwN1Mgy1sjqaEewZCK
+
+- Maßstab ist die Nutzung am Spieltisch. Keine neue Etappe ohne Daniels Freigabe.
+- **Dieses Repo ist öffentlich.** Nie Schlüssel, Kampagnentexte oder Daggerheart-Inhalte hier ablegen. Die gehören nach `BrewBox-Daten` (privat).
+- Das bestehende Spielleiter-Tool und seine Daten nicht anfassen.
+- Der Abgleich überschreibt nie still. Bei zwei Fassungen entscheidet Daniel.
+- Ohne Bauschritt: reines HTML, CSS und JavaScript. Was auf `main` liegt, ist kurz danach live. Neue Dateien auch in `sw.js` eintragen.
+- Fremde Texte immer als Text einsetzen (`el()` in `js/eintrag.js`), nie als HTML.
+- Fenstertitel „BrewBox Spieltisch“ und „BrewBox Kasten“ nicht ändern, BrewBot erkennt die Fenster daran.
+- Browser: Firefox unter Linux (Bazzite, KDE) und Safari auf dem iPad mini. Alles muss mit Maus, Tastatur und Finger gehen.
+- Kartenarten an Form, Symbol und Helligkeit erkennbar machen, nie allein am Farbton.
+- Vor jedem Hochladen `pruefung/los.sh` ausführen und sagen, was ungetestet ist.
+- Oberfläche, Commits und Antworten auf Deutsch.

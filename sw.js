@@ -1,0 +1,26 @@
+// Hält das Programm offline verfügbar. Mit Netz gilt immer die neueste Fassung.
+const LAGER = 'brewbox-programm';
+const DATEIEN = ['./', 'spieltisch.html', 'kasten.html', 'css/brewbox.css', 'manifest.webmanifest', 'bild/symbol-180.png', 'bild/symbol-512.png',
+  ...['config', 'speicher', 'eintrag', 'abgleich', 'rahmen', 'start', 'kasten', 'spieltisch'].map((n) => `js/${n}.js`)];
+self.addEventListener('install', (e) => {
+  self.skipWaiting();
+  e.waitUntil(caches.open(LAGER).then((l) => l.addAll(DATEIEN.map((d) => new Request(d, { cache: 'reload' })))));
+});
+self.addEventListener('activate', (e) => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', (e) => {
+  const ziel = new URL(e.request.url);
+  if (e.request.method !== 'GET' || ziel.origin !== location.origin) return;
+  ziel.search = '';
+  e.respondWith((async () => {
+    const lager = await caches.open(LAGER);
+    const netz = fetch(ziel.href, { cache: 'no-cache' }).then(async (a) => {
+      if (a.ok) await lager.put(ziel.href, a.clone());
+      return a;
+    });
+    netz.catch(() => {});
+    const alt = await lager.match(ziel.href);
+    if (!alt) return netz;
+    const spaet = new Promise((ok) => setTimeout(() => ok(alt), 3000)); // schlechtes WLAN: nicht ewig warten
+    return Promise.race([netz.then((a) => (a.ok ? a : alt)), spaet]).catch(() => alt);
+  })());
+});

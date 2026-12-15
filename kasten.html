@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>BrewBox Kasten</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; worker-src 'self'; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="css/brewbox.css">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="bild/symbol-180.png">
+<link rel="apple-touch-icon" href="bild/symbol-180.png">
+</head>
+<body class="kasten">
+<header class="leiste">
+  <h1>Kasten</h1>
+  <button id="stand" class="stand" title="Jetzt abgleichen"></button>
+  <a class="knopf" href="spieltisch.html" target="brewbox-spieltisch">Spieltisch öffnen</a>
+</header>
+<main>
+  <section class="finden" aria-label="Einträge">
+    <div class="zeile">
+      <input id="suche" type="search" placeholder="Suchen …" aria-label="Suchen">
+      <button id="neu" class="haupt">Neue Notiz</button>
+    </div>
+    <ul id="liste"></ul>
+    <p id="leer" hidden></p>
+  </section>
+  <section id="akte" aria-label="Geöffneter Eintrag" hidden>
+    <div class="zeile">
+      <button id="zurueck">‹ Liste</button>
+      <span id="art"></span>
+      <button id="tisch" class="haupt"></button>
+    </div>
+    <div id="konflikt" hidden>
+      <p><b>Dieser Eintrag wurde auf zwei Geräten geändert.</b> Welche Fassung gilt?</p>
+      <div class="fassungen">
+        <div><h3>Auf diesem Gerät</h3><pre id="hier"></pre><button id="nimm-hier">Diese nehmen</button></div>
+        <div><h3>Auf GitHub</h3><pre id="dort"></pre><button id="nimm-dort">Diese nehmen</button></div>
+      </div>
+    </div>
+    <label for="name">Name</label>
+    <input id="name" autocomplete="off">
+    <label for="text">Text</label>
+    <textarea id="text"></textarea>
+  </section>
+</main>
+<script type="module" src="js/kasten.js"></script>
+</body>
+</html>
