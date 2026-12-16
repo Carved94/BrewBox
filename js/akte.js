@@ -1,9 +1,10 @@
 // Die Akte als Felder. Eine Datei zerfällt verlustfrei in Teile (Seite ##, Abschnitt ###, Zeile „Name: Wert“, freier Text).
 // Geändert wird immer nur das eine Feld, alles andere in der Datei bleibt Zeichen für Zeichen stehen.
 import { artVon, lies, schreibe } from './eintrag.js';
+import { LANG, SORTEN, THEMEN } from './leitfragen.js';
 
 const ZEILE = /^(Stimme|Geste|Will|Wer|Anker|Zweck|Pegel|Tabubruch|SG|Schwellen|Treffer|Stress|Angriff|Erfahrungen): (.*)$/;
-const BLICK = 'Auf einen Blick', GEHEIM = 'Geheimnisse', HINTER = 'Hintergrund', CHRONIK = 'Chronik', SPIELER = 'Für Spieler';
+const BLICK = 'Auf einen Blick', GEHEIM = 'Geheimnisse', HINTER = 'Hintergrund', CHRONIK = 'Chronik', SPIELER = 'Für Spieler', HAPPEN = 'Häppchen für den Tisch';
 
 // Schlüssel: kopf:feld, zeile:Name, seite:Name, teil:Seite/Name. `fehlt` heißt: leer steht es rechts unter „Fehlt noch“.
 const chronik = { k: 'seite:Chronik', gruppe: CHRONIK, frage: 'Was ist an Spielabenden passiert?' };
@@ -12,6 +13,11 @@ const geheim = { k: 'seite:Geheimnisse', gruppe: GEHEIM, frage: 'Was weiß niema
 const hinter = { k: 'seite:Akte', gruppe: HINTER, frage: 'Was sollte man außerdem wissen?' };
 const runde = { k: 'teil:Akte/Deine Runde', name: 'Deine Runde', gruppe: HINTER, frage: 'Was ist in deiner Runde anders?' };
 const teil = (name, frage, mehr) => ({ k: `teil:${BLICK}/${name}`, name, gruppe: BLICK, frage, ...mehr });
+/** Felder für lange Texte. Was darin steht, bleibt in der Akte. */
+const lang = (art, fehlt = '') => THEMEN[art].map(([name, frage]) => ({ k: `teil:${LANG}/${name}`, name, gruppe: LANG, frage, ...(name === fehlt ? { fehlt: true } : {}) }));
+// Häppchen liegen in der Datei bei den Geheimnissen. So fragt auch der Nachtrag danach, was die Spieler jetzt wissen.
+const happen = { ...geheim, gruppe: HAPPEN, frage: 'Was kann die Gruppe davon entdecken? Je Zeile ein Satz.' };
+const erzaehlt = { k: 'seite:Was man erzählt', gruppe: 'Was man erzählt', frage: 'Die Fassung, die jeder kennt.' }, stimmt = { k: 'seite:Was stimmt', gruppe: 'Was stimmt', frage: 'Die Wahrheit, für dich.' };
 export const ZWECKE = ['Dread', 'Verlust', 'Ohnmacht', 'Falsche Normalität', 'Verrat'];
 export const VORLAGEN = {
   person: [
@@ -22,7 +28,7 @@ export const VORLAGEN = {
     { k: 'zeile:Will', name: 'Will', gruppe: BLICK, frage: 'Was will sie gerade?', fehlt: true },
     teil('Aufenthalt', 'Wo trifft man sie?'),
     { k: 'kopf:zustand', name: 'Zustand', gruppe: BLICK, auswahl: ['verwundet', 'geflohen', 'gefangen', 'verstorben'], frage: 'Was gilt gerade?' },
-    { ...geheim, fehlt: true }, hinter,
+    ...lang('person', 'Aussehen'), { ...geheim, fehlt: true }, hinter,
     { k: 'teil:Akte/Glaubt', name: 'Glaubt', gruppe: HINTER, frage: 'Wovon ist sie überzeugt?' },
     { k: 'teil:Akte/Im Plan', name: 'Im Plan', gruppe: HINTER, frage: 'Welche Rolle spielt sie für den Plot?' }, runde, chronik, spieler,
   ],
@@ -30,13 +36,13 @@ export const VORLAGEN = {
     { k: `seite:${BLICK}`, gruppe: BLICK, frage: 'Was sieht, hört und riecht man hier?', fehlt: true, fehltName: 'Eindrücke' },
     { k: 'zeile:Wer', name: 'Wer ist da', gruppe: BLICK, frage: 'Wen trifft man hier an?', fehlt: true },
     teil('Was ist los', 'Was passiert hier gerade?', { fehlt: true }),
-    geheim, hinter, runde, chronik, spieler,
+    ...lang('ort', 'Beschreibung'), geheim, hinter, runde, chronik, spieler,
   ],
   fraktion: [
     { k: `seite:${BLICK}`, gruppe: BLICK, frage: 'Wer ist das, in zwei Sätzen?' },
     teil('Ziel', 'Was will die Fraktion erreichen?', { fehlt: true }), teil('Angebot', 'Was bietet sie der Gruppe?', { fehlt: true }),
     teil('Preis', 'Was verlangt sie dafür?', { fehlt: true }), teil('Haken', 'Was verschweigt sie?'),
-    geheim, hinter, runde, chronik, spieler,
+    ...lang('fraktion'), geheim, hinter, runde, chronik, spieler,
   ],
   plot: [
     { k: `seite:${BLICK}`, gruppe: BLICK, frage: 'Worum geht es, in zwei Sätzen?' },
@@ -45,7 +51,7 @@ export const VORLAGEN = {
     { k: 'seite:Wenn nicht', gruppe: 'Wenn nicht', frage: 'Was passiert von allein?', fehlt: true },
     { k: 'seite:Phasen', name: 'Phasen', gruppe: 'Countdown', frage: 'Je Zeile: wie viel noch übrig ist und was dann geschieht, etwa „3: Der Umzug beginnt“.' },
     { k: 'seite:Ausgänge', name: 'Ausgänge', gruppe: 'Countdown', frage: 'Je Zeile ein Ausgang. Mit „2: …“ zählt er beim Würfeln doppelt.' },
-    geheim, hinter, runde, chronik, spieler,
+    ...lang('plot'), geheim, hinter, runde, chronik, spieler,
   ],
   ereignis: [
     { k: `seite:${BLICK}`, gruppe: BLICK, frage: 'Was passiert, und wer ist dabei?' },
@@ -65,17 +71,26 @@ export const VORLAGEN = {
     { k: 'zeile:Tabubruch', name: 'Tabubruch', gruppe: 'Spielen', frage: 'Was bricht bei Pegel 3?', seite: 'Spielen' },
     { k: 'seite:Ausgang', gruppe: 'Ausgang', frage: 'Was folgt daraus?', fehlt: true },
   ],
+  lore: [
+    { k: 'kopf:unterart', name: 'Sorte', gruppe: BLICK, auswahl: Object.keys(SORTEN), frage: 'Worum geht es?', fehlt: true },
+    { k: `seite:${BLICK}`, gruppe: BLICK, frage: 'Das Wichtigste in zwei Sätzen.' },
+    erzaehlt, stimmt, ...lang('lore'), happen, spieler,
+  ],
+  geschichte: [
+    { k: `seite:${BLICK}`, gruppe: BLICK, frage: 'Was ist geschehen, in zwei Sätzen?' },
+    erzaehlt, stimmt, ...lang('geschichte'), happen, spieler,
+  ],
 };
 /** Diese Gruppen stehen auch leer da, mit ihrer Frage. Alles andere Leere wartet als Knopf. */
-export const IMMER = new Set([BLICK, GEHEIM, CHRONIK, SPIELER, 'Auslöser', 'Wenn die Gruppe eingreift', 'Wenn nicht', 'Ausgang']);
-export const GRUPPE = { BLICK, GEHEIM, HINTER, CHRONIK, SPIELER };
+export const IMMER = new Set([BLICK, GEHEIM, HAPPEN, CHRONIK, SPIELER, 'Auslöser', 'Wenn die Gruppe eingreift', 'Wenn nicht', 'Ausgang']);
+export const GRUPPE = { BLICK, GEHEIM, HINTER, CHRONIK, SPIELER, HAPPEN, LANG };
 
 function teileAus(text) {
   const teile = [], neu = (t) => teile.push({ zeilen: [], ...t });
   let seite = '';
   neu({ basis: 'frei', name: '', seite });
   for (const z of text.split('\n')) {
-    const s = z.match(/^## (.+)$/), a = z.match(/^### (.+)$/), f = z.match(ZEILE);
+    const s = z.match(/^## (.+)$/), a = z.match(/^### (.+)$/), f = seite === LANG ? null : z.match(ZEILE); // ein langer Text darf „Wer: …“ enthalten
     if (s) { seite = s[1].trim(); neu({ basis: `seite:${seite}`, name: seite, seite, oben: z }); }
     else if (a) neu({ basis: `teil:${seite}/${a[1].trim()}`, name: a[1].trim(), seite, oben: z });
     else if (f) neu({ basis: `zeile:${f[1]}`, name: f[1], seite, oben: z, wert: f[2] });
@@ -145,7 +160,7 @@ function entferne(teile, i) {
 }
 
 function fuegeEin(teile, k, wert, vorlage) {
-  const [, sorte, rest] = k.match(/^(\w+):(.*)$/), rang = (x) => vorlage.findIndex((v) => v.k === x), mein = rang(k);
+  const [, sorte, rest] = k.match(/^(\w+):(.*)$/), rang = (x) => { const i = vorlage.findIndex((v) => v.k === x); return i < 0 && x === `seite:${LANG}` ? vorlage.findIndex((v) => v.gruppe === LANG) : i; }, mein = rang(k);
   const vorgaenger = (passt) => teile.findLastIndex((t) => passt(t) && rang(t.k) >= 0 && rang(t.k) < mein);
   const endeVon = (i) => { let j = i + 1; while (j < teile.length && !teile[j].basis.startsWith('seite:')) j++; return j; };
   const seiteDa = (name) => { if (!teile.some((t) => t.k === `seite:${name}`)) fuegeEin(teile, `seite:${name}`, '', vorlage); return teile.findIndex((t) => t.k === `seite:${name}`); };
@@ -158,7 +173,7 @@ function fuegeEin(teile, k, wert, vorlage) {
   } else if (sorte === 'teil') {
     const [seite, name] = [rest.slice(0, rest.indexOf('/')), rest.slice(rest.indexOf('/') + 1)], s = seiteDa(seite);
     const v = vorgaenger((t) => t.seite === seite && t.basis.startsWith('teil:'));
-    platz = (v >= 0 ? v : s) + 1;
+    platz = seite === LANG && mein < 0 ? endeVon(s) : (v >= 0 ? v : s) + 1; // eigene Abschnitte stehen hinten
     neu = { basis: k, name, seite, oben: `### ${name}`, zeilen: ['', ...wert.split('\n'), ''] };
   } else {
     const seite = vorlage.find((v) => v.k === k)?.seite ?? '';
@@ -172,8 +187,27 @@ function fuegeEin(teile, k, wert, vorlage) {
   teile.splice(platz, 0, { ...neu, k });
 }
 
+// ---- Eigene Abschnitte: frei benannt, beliebig lang, auf der Seite „Ausführlich“ ----
+const titelAus = (t) => t.replace(/[#\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+/** Legt einen Abschnitt an. Gibt es ihn schon, bleibt alles, wie es ist. */
+export function neuerAbschnitt(text, titel) {
+  const { felder, text: inhalt } = lies(text), teile = teileAus(inhalt), name = titelAus(titel), k = `teil:${LANG}/${name}`;
+  if (!name) return { text, k: null };
+  if (!teile.some((t) => t.k === k)) fuegeEin(teile, k, '', VORLAGEN[artVon(felder)] ?? []);
+  return { text: schreibe({ felder, text: alsText(teile).replace(/^\n+|\n+$/g, '') }), k };
+}
+export function benenneAbschnitt(text, k, titel) {
+  const { felder, text: inhalt } = lies(text), teile = teileAus(inhalt), name = titelAus(titel), t = teile.find((x) => x.k === k), neu = `teil:${LANG}/${name}`;
+  if (!t || !name || teile.some((x) => x.k === neu) || VORLAGEN[artVon(felder)]?.some((v) => v.k === neu)) return text;
+  t.oben = `### ${name}`;
+  return schreibe({ felder, text: alsText(teile) });
+}
+
 // ---- Verbindungen: im Kopf der Datei als „verbindung1: art | pfad | ein paar Worte“ ----
 export const BEZIEHUNG = { familie: 'Familie', dienst: 'Dienst', feind: 'Feindschaft', geheim: 'Geheim', handel: 'Handel', plot: 'Plot' };
+/** Lore und Vergangenes „betrifft“ andere Einträge. Die Zeile steht immer bei der Lore, nie in der Akte der Person. */
+export const THEMA = 'betrifft';
+export const istThema = (art) => art === 'lore' || art === 'geschichte';
 export const verbindungenAus = (felder) => Object.entries(felder).filter(([k]) => /^verbindung\d+$/.test(k)).map(([k, v]) => {
   const [art = '', ziel = '', ...worte] = v.split('|').map((x) => x.trim());
   return { k, art, ziel, worte: worte.join(' | ') };

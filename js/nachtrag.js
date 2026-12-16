@@ -14,7 +14,7 @@ const geheimnisse = (text) => text.split('\n').map((z) => z.replace(/^- /, '').t
 export async function nachtrag(wurzel, { zu }) {
   const tag = (await angabe('beginn')) || new Date().toLocaleDateString('sv'), entwurf = (await angabe('nachtrag')) ?? {};
   const da = new Map((await sichtbare()).map((e) => [e.pfad, { pfad: e.pfad, felder: lies(e.text).felder, text: e.text }]));
-  const reihe = ['szene', 'person', 'ort', 'fraktion', 'plot', 'notiz', 'landkarte'];
+  const reihe = ['szene', 'person', 'ort', 'fraktion', 'plot', 'lore', 'geschichte', 'notiz', 'landkarte'];
   const karten = (await dabeigewesen()).map((p) => da.get(p)).filter((x) => x && reihe.includes(artVon(x.felder))).map((x) => ({ ...x, art: artVon(x.felder) })).sort((a, b) => reihe.indexOf(a.art) - reihe.indexOf(b.art) || a.felder.name.localeCompare(b.felder.name, 'de'));
   let uhr = null;
   const merke = () => { clearTimeout(uhr); uhr = setTimeout(() => setzeAngabe('nachtrag', entwurf), 300); };

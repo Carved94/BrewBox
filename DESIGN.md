@@ -34,3 +34,10 @@ Alle Farben stehen als Variablen oben in `css/brewbox.css`.
 - Was passiert ist, ist ein gefüllter Punkt, was ansteht ein eckiger Ring. Ereignisse tragen ein Zeichen: ▸ läuft von allein, ◇ wartet auf die Gruppe, ✓ passiert, ✕ ausgefallen, ! prüfen.
 - Countdowns zeigen, was noch übrig ist. Im letzten Drittel wird der Balken gestreift.
 - Das Blatt für Spieler ist hell und in Vorleseschrift: Es sieht aus wie Papier, nicht wie das Programm.
+
+## Lange Texte und Geschichte
+
+- **Kurz für den Tisch, lang für die Akte.** „Auf einen Blick“ kommt auf die Karte, „Ausführlich“ bleibt in der Akte. Die Grenze zieht das Programm, nicht Daniel.
+- **Leitfragen helfen, sie fordern nicht.** Sie stehen neben dem offenen Feld und lassen sich zuklappen. Ein leeres Feld ist ein Knopf, nie ein Vorwurf.
+- **Zeitleiste:** Zeitalter sind Flächen, Dauer ist ein Balken, ein Zeitpunkt ein Kreis. Gestrichelt heißt ungefähr, hohl heißt steht noch aus. Gruppen haben eine Farbe und immer ihren Namen.
+- Namen auf der Leiste überdecken sich nie. Was zu eng liegt, wird eine Zahl und öffnet sich beim Antippen.

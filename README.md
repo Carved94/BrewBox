@@ -27,6 +27,8 @@ Karteikasten für Spielleiter: Welten bauen im Kasten, Karten ausspielen auf dem
 | `js/nachtrag.js` | Nach dem Abend: Chronik, Zustand, enthüllte Geheimnisse, Protokoll |
 | `js/zeit.js` | Kalender, Ereignisse, Countdowns, Fenster „Zeit vergeht“ und „Eingriff der Spieler“ |
 | `js/uhr.js` | Weltenuhr (Startseite), Kalender, Ablaufplan |
+| `js/geschichte.js` | Die Vergangenheit: Zeitleiste, Liste, Zeitalter, Zeitangaben lesen |
+| `js/leitfragen.js` | Felder für lange Texte, Leitfragen, Sorten der Lore |
 | `js/fuerspieler.js` | Freigegebene Texte für Discord, als Bild oder auf Papier |
 | `js/notablage.js` | Getipptes überlebt auch das Schließen mitten im Wort |
 | `js/skriptfeld.js` | Skripte als Bausteine bearbeiten |
@@ -46,7 +48,7 @@ Das ist die Ablage in der Datei. In der Werkstatt sind es Felder.
 
 | Im Text | Auf der Karte |
 |---|---|
-| `art:` und `unterart:` im Kopf der Datei | Form, Symbol und Beschriftung. Arten: person, ort, fraktion, plot, szene, skript, notiz, statblock, encounter |
+| `art:` und `unterart:` im Kopf der Datei | Form, Symbol und Beschriftung. Arten: person, ort, fraktion, plot, lore, geschichte, szene, skript, notiz, statblock, encounter |
 | `Stimme: …`, `Geste: …`, `Will: …`, `Anker: …`, `Wer: …`, `Angriff: …` am Anfang | Immer sichtbar |
 | `SG: …`, `Schwellen: …`, `Treffer: …`, `Stress: …` | Kacheln |
 | `Pegel: 1` | Drei Punkte im Kopf, antippbar. `Tabubruch: …` erscheint erst bei Pegel 3 |
@@ -67,6 +69,10 @@ Für die Werkstatt, im Kopf der Datei:
 | `verbindung1: dienst \| welt/person/name.md \| ein paar Worte` | Verbindung mit Art. Sie steht nur in einer Datei, gezeigt wird sie in beiden Akten |
 | `bild: welt/bild/name.jpg` | Bild des Eintrags. Ein neues Bild bekommt immer einen neuen Namen |
 | `zweck: Dread`, `zustand: geflohen` | Zweck einer Szene, Zustand einer Person |
+| `## Ausführlich`, darunter `### Titel` | Lange Texte und eigene Abschnitte. Sie stehen nur in der Akte, nie auf der Karte |
+| `unterart: Legende` | Sorte einer Lore. Häppchen für den Tisch liegen unter `## Geheimnisse` |
+| `verbindung1: betrifft \| …` | Lore oder Vergangenes gehört zu diesem Eintrag. Die Zeile steht immer bei der Lore |
+| `von: -400`, `bis: -380/2/14` | Vergangenes: Jahre seit Beginn eurer Geschichte, wahlweise `/Monat/Tag`. Dazu `ungefaehr: ja`, `gruppe: Kriege`, `zeichen: Krieg`, `zeitalter: ja` |
 | `pin1: welt/ort/name.md \| 0.25 \| 0.5` | Pin auf einer Landkarte, als Anteil von Breite und Höhe |
 | `alias: Kurzname, Rufname` | Daran werden Namen im Text erkannt. Bei Orten steht der erste im Baum |
 | `tag: 3`, `stufe: 2`, `laeuft: allein` oder `gruppe`, `nach: welt/ereignis/name.md` | Ereignis: wann, ob es auf die Gruppe wartet, woran es hängt. `stufe` zählt die Tageszeiten ab 0 |

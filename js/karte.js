@@ -1,4 +1,5 @@
 // Macht aus dem Text eines Eintrags eine Karte für den Spieltisch. Schreibweise: siehe README, „So liest die Karte den Text“.
+import { LANG } from './leitfragen.js';
 import { ARTEN, artVon, lies, symbol, el, LINK, link, istLink, zellen, istTrenner } from './eintrag.js';
 
 const FELD = /^(Stimme|Geste|Will|Anker|Zweck|Pegel|Tabubruch|Wer|SG|Schwellen|Treffer|Stress|Angriff|Erfahrungen): (.+)$/;
@@ -89,7 +90,9 @@ function skript(text, variante, regie) {
 /** Was Karte und aufgeschlagene Karte gemeinsam brauchen. */
 function zerlege(text, abend, merke) {
   const { felder, text: inhalt } = lies(text), art = artVon(felder), { familie, name } = ARTEN[art];
-  const { vorn, seiten: alleSeiten } = seiten(inhalt), liste = bausteine(vorn);
+  const { vorn, seiten: roheSeiten } = seiten(inhalt), liste = bausteine(vorn);
+  // Lange Texte bleiben in der Akte. Auf den Tisch kommt nur, was man in fünf Sekunden liest.
+  const alleSeiten = art === 'skript' ? roheSeiten : roheSeiten.filter((s) => s.name !== LANG).map((s) => ((art === 'lore' || art === 'geschichte') && s.name === 'Geheimnisse' ? { ...s, name: 'Häppchen' } : s));
   const varianten = art === 'skript' ? (felder.varianten ?? '').split('|').map((v) => v.trim()).filter(Boolean) : [];
   const variante = varianten.includes(abend.variante) ? abend.variante : varianten[0], regie = abend.regie !== false;
   const pegel = pegelVon(inhalt, abend), hatPegel = liste.some((b) => b.name === 'Pegel') || abend.pegel != null;

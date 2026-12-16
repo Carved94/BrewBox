@@ -20,3 +20,10 @@ export async function jetztVerbunden(liste) {
   try { zuletzt = JSON.parse(localStorage.getItem('brewbox-zuletzt') ?? '[]'); } catch { /* leer */ }
   return { nah: [...zahl].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([p]) => da.get(p)), zuletzt: zuletzt.filter((p) => da.has(p) && !liegt.has(p)).slice(0, 6).map((p) => da.get(p)) };
 }
+/** Alles, was mit den Karten, ihrem Ort, den Orten darüber oder ihrer Fraktion verbunden ist. */
+export async function umDasJetzt(liste) {
+  const liegt = await karten(), da = new Map(liste.map((x) => [x.pfad, x])), um = new Set();
+  const dazu = (p) => { while (p && !um.has(p)) { um.add(p); p = da.get(p)?.felder.ort; } };
+  for (const p of liegt) { dazu(p); dazu(da.get(p)?.felder.fraktion); }
+  return liste.filter((x) => um.has(x.pfad) || verbindungenAus(x.felder).some((v) => um.has(v.ziel)));
+}

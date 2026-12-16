@@ -5,6 +5,8 @@ export const ARTEN = {
   ort: { name: 'Ort', familie: 'akte', bild: 'M12 22q-7-7-7-12a7 7 0 0 1 14 0q0 5-7 12M12 10v.1' },
   fraktion: { name: 'Fraktion', familie: 'akte', bild: 'M6 21V4M6 4h12l-3 4 3 4H6' },
   plot: { name: 'Plot', familie: 'akte', bild: 'M6 18a2 2 0 1 0 .1 0M18 6a2 2 0 1 0 .1 0M8 18h4q4 0 4-4v-4' },
+  lore: { name: 'Lore', familie: 'akte', bild: 'M12 6q-4-3-9-2v14q5-1 9 2 4-3 9-2V4q-5-1-9 2M12 6v14' },
+  geschichte: { name: 'Vergangenes', familie: 'akte', bild: 'M6 3h12M6 21h12M7 3q0 5 5 9 5-4 5-9M7 21q0-5 5-9 5 4 5 9' },
   szene: { name: 'Szene', familie: 'spiel', bild: 'M6 4l13 8-13 8z' },
   skript: { name: 'Skript', familie: 'spiel', bild: 'M4 6h16M4 12h16M4 18h9' },
   landkarte: { name: 'Landkarte', familie: 'akte', bild: 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15' },

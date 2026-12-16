@@ -871,3 +871,54 @@ li:is([data-haken="1"], .haken-voll)::before { content: "☑"; }
 .zeitinhalt { display: grid; gap: 10px; padding: 14px 16px 18px; } .zeitinhalt .gross { min-height: 52px; font-size: 19px; } .zeitinhalt ul { margin: 0; padding-left: 1.2em; } .zeitinhalt .stehtliste { padding: 0; } .rast button { flex: 1; min-height: 52px; font-weight: 600; } .vonbis input { width: 92px; display: inline-block; } .vonbis { font-size: 19px; }
 .namensfelder { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; align-items: start; } .ersterTag { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; } .ersterTag input { width: 92px; }
 #zeitknopf { gap: 8px; white-space: nowrap; min-width: 172px; }
+
+/* Ausführlich: lange Texte, Leitfragen, eigene Abschnitte */
+.lang > h3, .leitfenster h3, .leitteile h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.lang .feldblock { grid-template-columns: minmax(0, 1fr) 44px; margin-top: 10px; }
+.lang .feldblock > h4 { grid-column: 1 / -1; color: var(--tinte); font-size: 17px; }
+.lang .feldblock.offen > .schreibkasten { grid-column: 1 / -1; }
+.lang .wert { max-width: 68ch; line-height: 1.6; } .lang .wert p + p { margin-top: 12px !important; }
+.lang .schreiben { min-height: 140px; line-height: 1.6; }
+.abschnittname { border: 0; background: none; padding: 0; min-height: var(--knopf, 44px); font-weight: 600; text-align: left; } .abschnittname:hover { text-decoration: underline; }
+.abschnittweg { grid-column: 1; justify-self: start; }
+.plus.eigen { border-style: solid; }
+.titelfeld { display: flex; gap: 6px; flex: 1 1 260px; max-width: 420px; } .titelfeld input { flex: 1; }
+.leithilfe { margin-top: 4px; padding: 6px 12px 10px; border-left: 3px solid var(--haupt); background: var(--blatt); border-radius: 0 8px 8px 0; color: var(--leise); font-size: 16px; }
+:is(.leithilfe, .leitfaden) > summary { cursor: pointer; font-weight: 600; color: var(--tinte); min-height: var(--knopf, 44px); display: flex; align-items: center; } :is(.leithilfe, .leitfaden) > summary::before { content: "▸"; margin-right: 8px; } :is(.leithilfe, .leitfaden)[open] > summary::before { content: "▾"; }
+#werkstatt :is(.leithilfe, .leitteile) ul { list-style: disc; padding-left: 1.2em; }
+.leitfenster h3 { margin-top: 8px !important; } .leitfenster ul { margin: 2px 0 0; }
+.leitfaden { margin: 10px 0 14px; border: 1px solid var(--linie); border-radius: 10px; background: var(--blatt); padding: 4px 16px; } .leitfaden[open] { padding-bottom: 16px; }
+.leitteile { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 18px 26px; margin-top: 10px; } .leitteile h3 { font-size: 17px; } .leitteile h3 small { font-weight: 400; color: var(--leise); font-size: 15px; } .leitteile ul { font-size: 16px; margin: 4px 0 8px !important; } .leitteile section { display: flex; flex-direction: column; align-items: flex-start; } .leitteile h3 { width: 100%; }
+.lorejetzt { margin-bottom: 12px !important; } .lorejetzt .leise { font-size: 15px; padding: 0; min-height: var(--knopf, 44px); justify-content: flex-start; display: flex; }
+
+/* Geschichte: die Zeitleiste */
+.zlleiste { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-bottom: 10px; } .zlleiste .modus { margin: 0 !important; } .zlleiste > button, .zlzoom button { min-height: 44px; padding: 4px 14px; font-size: 16px; } .zlleiste .an { border-color: var(--fokus); border-width: 2px; }
+.zlzoom { display: flex; gap: 4px; } .zljahr { display: flex; align-items: center; gap: 8px; margin: 0 0 0 auto; font-weight: 400; color: var(--leise); } .zljahr input { width: 96px; }
+.zlgruppen { flex-basis: 100%; margin: 0; } .zlgruppen i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; background: var(--g); } .zlgruppen button[aria-pressed=true] { background: none; color: var(--tinte); border-color: var(--tinte); } .zlgruppen button[aria-pressed=false] { color: var(--leise); text-decoration: line-through; }
+.g0 { --g: #9cc9e6; } .g1 { --g: #e9bd55; } .g2 { --g: #c39be0; } .g3 { --g: #7fc9bd; } .g4 { --g: #dc8a72; }
+:root[data-licht=tag] :is(.g0) { --g: #24506e; } :root[data-licht=tag] .g1 { --g: #a87c0d; } :root[data-licht=tag] .g2 { --g: #6a4a80; } :root[data-licht=tag] .g3 { --g: #1f6f65; } :root[data-licht=tag] .g4 { --g: #a3452c; }
+.zlhaupt { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-items: start; } .zlhaupt.mitseite { grid-template-columns: minmax(0, 1fr) minmax(290px, 360px); }
+@container (max-width: 860px) { .zlhaupt.mitseite { grid-template-columns: minmax(0, 1fr); } }
+.zeitleiste { --kopf: 0px; position: relative; overflow: hidden; height: clamp(340px, calc(100vh - 360px), 900px); border: 1px solid var(--linie); border-radius: 10px; background: var(--feld); touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; outline-offset: -3px; } .zeitleiste:active { cursor: grabbing; } .zeitleiste.setzt { cursor: crosshair; border: 2px solid var(--fokus); } .zeitleiste.setzt button { pointer-events: none; }
+.zlbaender, .zlbaender i { position: absolute; inset: 0; } .zlbaender i { right: auto; border-left: 1px solid var(--linie); opacity: .55; } .ton0 { --t: var(--ton0); } .ton1 { --t: var(--ton1); } .ton2 { --t: var(--ton2); } .ton3 { --t: var(--ton3); } .zlbaender i { background: var(--t); }
+.zlalter { position: absolute; z-index: 3; height: 28px; min-height: 0; padding: 0 8px; border: 1px solid var(--linie); border-radius: 0; background: var(--t); font-size: 16px; font-weight: 650; overflow: hidden; justify-content: center; } .zlalter span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .zlalter.gewaehlt { border: 2px solid var(--fokus); }
+.zlachse { position: absolute; top: var(--kopf); left: 0; right: 0; height: 30px; border-bottom: 1px solid var(--linie); background: var(--blatt); z-index: 2; pointer-events: none; overflow: hidden; } .zlachse span { position: absolute; top: 0; height: 30px; line-height: 30px; padding-left: 6px; border-left: 1px solid var(--linie); font-size: 15px; color: var(--leise); white-space: nowrap; } .zlachse .dick { color: var(--tinte); font-weight: 600; border-color: var(--leise); }
+.zlrolle { position: absolute; top: calc(var(--kopf) + 31px); left: 0; right: 0; bottom: 0; overflow: hidden auto; } .zlinhalt { position: relative; overflow: hidden; min-height: 100%; }
+.zlgruppe { position: absolute; left: 8px; font-size: 15px; line-height: 24px; font-weight: 650; color: var(--leise); pointer-events: none; }
+.zlding { position: absolute; height: 32px; min-height: 0; padding: 0; border: 0; border-radius: 6px; background: none; justify-content: flex-start; gap: 6px; font-size: 16px; font-weight: 600; white-space: nowrap; }
+.zlbalken { position: absolute; left: 0; top: 0; height: 32px; border-radius: 6px; background: color-mix(in srgb, var(--g) 26%, var(--feld)); border: 2px solid var(--g); } .zlding > :not(.zlbalken) { position: relative; }
+.zlmarke { flex: none; width: 28px; height: 28px; margin-left: 2px; border-radius: 50%; display: grid; place-content: center; background: var(--g); color: #14181d; } .balken_ .zlmarke { background: none; color: var(--tinte); } .zlmarke svg { width: 18px; height: 18px; } :root[data-licht=tag] .zlding:not(.balken_) .zlmarke { color: #fff; }
+.zlding:not(.balken_) .zlmarke { margin-left: -2px; } .zlname { text-shadow: 0 0 4px var(--feld), 0 0 4px var(--feld), 0 0 2px var(--feld); } .zlding:hover .zlname { text-decoration: underline; }
+.ungefaehr .zlbalken { border-style: dashed; } .ungefaehr:not(.balken_) .zlmarke { background: none; border: 2px dashed var(--g); color: var(--tinte) !important; } .kommt_ .zlmarke { background: none; border: 2px solid var(--g); color: var(--tinte) !important; } .haufen .zlmarke { border-radius: 8px; }
+.zlding.gewaehlt { outline: 3px solid var(--fokus); outline-offset: 2px; cursor: ew-resize; touch-action: none; z-index: 1; }
+.zljetzt { position: absolute; top: var(--kopf); bottom: 0; width: 0; border-left: 2px solid var(--fokus); pointer-events: none; z-index: 2; } .zljetzt b { position: absolute; bottom: 4px; left: 4px; font-size: 14px; background: var(--feld); padding: 0 5px; border-radius: 4px; }
+.zlgeist { position: absolute; top: var(--kopf); bottom: 0; background: color-mix(in srgb, var(--fokus) 25%, transparent); border-inline: 2px solid var(--fokus); pointer-events: none; z-index: 4; } .zlgeist b { position: absolute; top: 34px; left: 4px; background: var(--fokus); color: #14181d; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+.klein { font-size: 15px; } .zltipp { margin-top: 6px; }
+.zlseite { border: 1px solid var(--linie); border-radius: 10px; background: var(--feld); padding: 12px 16px 14px; max-height: max(340px, calc(100vh - 300px)); overflow-y: auto; } .zlseite p { margin-bottom: 8px; } .zlseite .zwei { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .zlseite label { font-weight: 600; } .zlseite label input { margin-top: 4px; font-weight: 400; }
+.zlkopf { display: flex; gap: 10px; align-items: center; } .zlkopf h2 { flex: 1; margin: 0 !important; overflow-wrap: anywhere; } .zlwann b { display: block; } .zlwann span { color: var(--leise); }
+#mitte .zlliste ol { list-style: none; margin: 0; padding: 0; } .zlliste li { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; align-items: center; border-left: 3px solid var(--linie); padding-left: 12px; } .zlliste li > small { color: var(--leise); font-size: 15px; } .zlliste li.gewaehlt { border-color: var(--fokus); background: var(--feld); }
+.zlliste .zlalterkopf { display: block; border: 0; padding: 0; margin: 14px 0 4px; } .zlalterkopf button { width: 100%; justify-content: space-between; background: var(--ton0); font-size: 18px; } .zlalterkopf small { color: var(--leise); font-weight: 400; } .zlliste .zlheute { display: block; border: 0; border-top: 2px solid var(--fokus); margin: 10px 0; padding: 2px 0 0; font-weight: 600; }
+@container (max-width: 560px) { .zlliste li { grid-template-columns: minmax(0, 1fr); gap: 0; padding-top: 4px; } .zljahr { margin-left: 0; } .zlseite .zwei { grid-template-columns: 1fr; } }
+.zlleer { max-width: 74ch; padding: 4px 0 14px; } #mitte .zlleer ol { list-style: decimal; padding-left: 1.4em; } .zlleer li { margin: 8px 0; } .zlleer .plus { margin-left: 6px; }
+.uhrleiste .modus { flex-wrap: wrap; }
+.lang > h3 .leise { font-size: 16px; font-weight: 400; min-height: var(--knopf, 44px); }

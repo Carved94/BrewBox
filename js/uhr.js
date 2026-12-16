@@ -4,7 +4,7 @@ import { pinsAus } from './landkarte.js';
 import { bildElement } from './bilder.js';
 import { STAENDE, aendereKopf, anstehendes, ausPunkt, datum, datumText, dringend, eingriff, entscheideEreignis, fenster, kalenderText, kalenderAus, naechstePhase, speichereKalender, zeitText, zeitVergeht, zeitlage } from './zeit.js';
 
-const ANSICHTEN = [['uhr', 'Weltenuhr'], ['kalender', 'Kalender'], ['ablauf', 'Ablaufplan']];
+const ANSICHTEN = [['uhr', 'Weltenuhr'], ['kalender', 'Kalender'], ['ablauf', 'Ablaufplan'], ['geschichte', 'Geschichte']];
 export const istUhr = (was) => ANSICHTEN.some(([k]) => k === was);
 
 /** f: oeffne(pfad), gehe(was, wert), lege(felder) legt ein Ereignis an, zeige() zeichnet neu, planVon(pfad), eingang() -> Zahl, zuletzt() -> Eintrag, abend() -> Text */
@@ -74,10 +74,10 @@ export function weltenuhr(f) {
     // Erster Tag des Monats als Tag der Geschichte
     const jahr = k.monate.reduce((s, x) => s + x.tage, 0), vorn = (x, y) => y * jahr + k.monate.slice(0, x).reduce((s, n) => s + n.tage, 0);
     const start = vorn(m, j) - (vorn(k.erster[1] - 1, k.erster[2]) + k.erster[0] - 1) + 1, leer = datum(k, start).woche;
-    const abende = liste.filter((x) => x.art === 'protokoll' && x.felder.welttag), amTag = (t) => ({ e: l.ereignisse.filter((e) => e.tag === t), p: abende.filter((x) => Number(x.felder.welttag) === t) });
+    const abende = liste.filter((x) => x.art === 'protokoll' && x.felder.welttag), amTag = (t) => ({ g: f.vergangen(t), e: l.ereignisse.filter((e) => e.tag === t), p: abende.filter((x) => Number(x.felder.welttag) === t) });
     const blaettere = (um) => { let [a, b] = monat; a += um; if (a < 0) { a = k.monate.length - 1; b--; } if (a >= k.monate.length) { a = 0; b++; } monat = [a, b]; f.zeige(); };
     const zellen = [...Array.from({ length: leer }, () => el('span', {})), ...Array.from({ length: k.monate[m].tage }, (_, i) => {
-      const t = start + i, { e, p } = amTag(t), war = e.filter((x) => x.stand === 'passiert').length + p.length, offen = e.filter((x) => !x.stand);
+      const t = start + i, { e, p, g } = amTag(t), war = e.filter((x) => x.stand === 'passiert').length + p.length + g.length, offen = e.filter((x) => !x.stand);
       return el('button', { className: `tag${t === k.tag ? ' heute' : ''}${t < k.tag ? ' vorbei' : ''}${t === gewaehlt ? ' gewaehlt' : ''}`, 'data-k': `tag:${t}`, 'data-tag': t, 'aria-label': `${i + 1}. ${k.monate[m].name}, Tag ${t}${war ? `, ${war} passiert` : ''}${offen.length ? `, ${offen.length} steht an` : ''}`, onclick: () => { gewaehlt = gewaehlt === t ? null : t; f.zeige(); } },
         el('b', {}, String(i + 1)), t === k.tag ? el('small', {}, 'heute') : null, el('span', { className: 'punkte' }, ...Array.from({ length: Math.min(3, war) }, () => el('i', { className: 'war' })), ...Array.from({ length: Math.min(3, offen.length) }, () => el('i', { className: 'frist' }))),
         offen[0] ? el('span', { className: 'taginhalt' }, offen[0].name) : null);
@@ -88,8 +88,9 @@ export function weltenuhr(f) {
       el('div', { className: 'monatskopf' }, el('button', { 'aria-label': 'Voriger Monat', 'data-k': 'mvor', onclick: () => blaettere(-1) }, '‹'), el('h2', {}, `${k.monate[m].name}, Jahr ${j}`), el('button', { 'aria-label': 'Nächster Monat', 'data-k': 'mnach', onclick: () => blaettere(1) }, '›'), el('button', { className: 'leise', 'data-k': 'heute', onclick: () => { monat = null; gewaehlt = null; f.zeige(); } }, 'Heute'), el('button', { className: 'leise', 'data-k': 'namen', onclick: namen }, 'Namen ändern')),
       gitter, el('p', { className: 'frage kalenderlegende' }, el('i', { className: 'war' }), ' gespielt oder passiert ', el('i', { className: 'frist' }), ' steht an')),
     el('section', { className: 'tafel' }, el('h2', {}, t === k.tag ? 'Heute' : `Tag ${t}`, el('small', {}, `${k.woche[datum(k, t).woche]}, ${datumText(k, t)}`)),
+      ...hier.g.map((e) => el('div', { className: 'kommt' }, el('small', {}, 'Vergangenes'), el('button', { className: 'ereignis passiert', 'data-k': `v:${e.pfad}`, onclick: () => f.oeffne(e.pfad) }, el('span', {}, e.name)))),
       ...hier.p.map((x) => el('button', { className: 'treffer', 'data-art': 'protokoll', 'data-k': `p:${x.pfad}`, onclick: () => f.oeffne(x.pfad) }, symbol('protokoll'), el('span', {}, el('b', {}, x.name)))),
-      ...hier.e.map((e) => el('div', { className: 'kommt' }, el('small', {}, k.zeiten[e.stufe]), ereignisKnopf(e))), hier.e.length || hier.p.length ? null : el('p', { className: 'frage' }, 'An diesem Tag steht nichts.'),
+      ...hier.e.map((e) => el('div', { className: 'kommt' }, el('small', {}, k.zeiten[e.stufe]), ereignisKnopf(e))), hier.e.length || hier.p.length || hier.g.length ? null : el('p', { className: 'frage' }, 'An diesem Tag steht nichts.'),
       el('button', { className: 'plus', 'data-k': 'amtag', onclick: () => f.lege({ tag: t, stufe: t === k.tag ? k.stufe : 0 }) }, '+ Ereignis an diesem Tag'),
       l.kommt.length ? el('h3', {}, 'Kommt als Nächstes') : null, ...l.kommt.slice(0, 6).map((e) => el('div', { className: 'kommt' }, el('small', {}, `${datumText(k, e.tag)}, ${k.zeiten[e.stufe]}`), ereignisKnopf(e)))));
   }
@@ -173,8 +174,11 @@ export function weltenuhr(f) {
       const kopf = leiste(was);
       if (was === 'kalender') return [kopf, steht(), kalender(liste)].filter(Boolean);
       if (was === 'ablauf') return [kopf, ablauf(liste)];
+      if (was === 'geschichte') return [kopf];
       return [kopf, steht(), el('div', { className: 'uhrspalten' }, karte(liste), uhren(), kulissen(), await weiter())].filter(Boolean);
     },
+    /** Der Kalender schlägt diesen Tag auf, auch weit in der Vergangenheit. */
+    zumTag(t) { const d = datum(l.k, t); monat = [d.monat, d.jahr]; gewaehlt = t; },
     /** Für „Zum Jetzt“ am Tisch. */
     alsNaechstes: () => { const n = l.kommt.filter((e) => e.allein).slice(0, 5); return [steht(), n.length ? el('h3', {}, 'Als Nächstes, wenn niemand eingreift') : null, ...n.map((e) => el('div', { className: 'kommt' }, el('small', {}, zeitText(l.k, e.tag, e.stufe)), ereignisKnopf(e)))].filter(Boolean); },
     zeitblock, uhrblock,
