@@ -7,7 +7,7 @@ import { werkstatt } from './werkstatt.js';
 import { karte } from './karte.js';
 import { tue, rueckKnopf } from './zurueck.js';
 import { zug, ziehbar, stapelBei, markiere } from './ziehen.js';
-import { ARTEN, artVon, lies, symbol, el } from './eintrag.js';
+import { ARTEN, INTERN, artVon, lies, symbol, el } from './eintrag.js';
 import { starte } from './rahmen.js';
 
 const $ = (s) => document.querySelector(s);
@@ -27,7 +27,7 @@ async function zeigeListe() {
   // Treffer im Namen zuerst, bloße Erwähnungen danach.
   const rang = (e) => { const n = (e.felder.name ?? '').toLocaleLowerCase('de').indexOf(suche); return n === 0 ? 0 : n > 0 ? 1 : 2; };
   const eintraege = (await alle()).filter((e) => !imKorb(e.text) && (!p || e.pfad.split('/')[0] === p.pfad.split('/')[0])) // Welten bleiben getrennt
-    .map((e) => ({ ...e, ...lies(e.text), roh: e.text, art: artVon(lies(e.text).felder) })).filter((e) => e.art !== 'playmat' && e.art !== 'hand');
+    .map((e) => ({ ...e, ...lies(e.text), roh: e.text, art: artVon(lies(e.text).felder) })).filter((e) => !INTERN.has(e.art));
   const treffer = eintraege
     .filter((e) => !suche || e.roh.toLocaleLowerCase('de').includes(suche))
     .filter((e) => (!filter.has('offen') || !wo.has(e.pfad)) && (![...filter].some((x) => x !== 'offen') || filter.has(e.art)))

@@ -43,13 +43,13 @@ export async function bildAdresse(pfad) {
 }
 
 /** Verkleinert eine Bilddatei. Dabei fallen auch Aufnahmeort und andere Angaben aus dem Foto weg. */
-export async function verkleinere(datei) {
+export async function verkleinere(datei, lang = LANG) {
   const adresse = URL.createObjectURL(datei);
   try {
     const bild = new Image();
     bild.src = adresse;
     try { await bild.decode(); } catch { throw new Error('Dieses Bild kann der Browser nicht lesen. Speichere es als JPEG oder PNG und versuch es noch einmal.'); }
-    const b = bild.naturalWidth || LANG, h = bild.naturalHeight || LANG, f = Math.min(1, LANG / Math.max(b, h));
+    const b = bild.naturalWidth || lang, h = bild.naturalHeight || lang, f = Math.min(1, lang / Math.max(b, h));
     const flaeche = document.createElement('canvas');
     flaeche.width = Math.max(1, Math.round(b * f));
     flaeche.height = Math.max(1, Math.round(h * f));

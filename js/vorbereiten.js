@@ -1,6 +1,6 @@
 // „Session vorbereiten“: links alle Einträge, rechts die Hände der Playmat als Spalten. Hier wird verteilt, am Tisch wird angeordnet.
 import { sichtbare } from './speicher.js';
-import { ARTEN, artVon, lies, symbol, el } from './eintrag.js';
+import { ARTEN, INTERN, artVon, lies, symbol, el } from './eintrag.js';
 import { ALLE, spaltenAus, reihum, karteInHand, nimmAusHand, neueHand, alleHaende, allePlaymats, playmat, waehlePlaymat, abschnitteAus } from './haende.js';
 import { tue } from './zurueck.js';
 import { zug, ziehbar } from './ziehen.js';
@@ -47,7 +47,7 @@ export function vorbereiten(wurzel, auswahl, f) {
     const [liste, haende, playmats, p] = await Promise.all([sichtbare(), alleHaende(), allePlaymats(), playmat()]);
     if (zug.aktiv) return;
     const da = new Map(liste.map((e) => { const { felder, text } = lies(e.text); return [e.pfad, { pfad: e.pfad, text, art: artVon(felder), name: felder.name || 'Ohne Namen' }]; }));
-    const karten = rufnamen([...da.values()].filter((e) => e.art !== 'hand' && e.art !== 'playmat' && (!p || e.pfad.split('/')[0] === p.pfad.split('/')[0]))), nachPfad = new Map(haende.map((h) => [h.pfad, h]));
+    const karten = rufnamen([...da.values()].filter((e) => !INTERN.has(e.art) && (!p || e.pfad.split('/')[0] === p.pfad.split('/')[0]))), nachPfad = new Map(haende.map((h) => [h.pfad, h]));
     const abschnitte = (p ? abschnitteAus(liste.find((e) => e.pfad === p.pfad).text) : [{ name: '', haende: haende.map((h) => h.pfad) }])
       .map((a) => ({ ...a, haende: a.haende.filter((h) => nachPfad.has(h)) })).filter((a) => a.haende.length);
     wahl.replaceChildren(...playmats.map((x) => el('option', { value: x.pfad }, x.felder.name || 'Playmat')), el('option', { value: ALLE }, 'Alle Hände'));

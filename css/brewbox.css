@@ -241,6 +241,80 @@ button.falte { justify-content: center !important; padding: 0; }
 }
 @media (max-width: 560px) { .kasten .leiste .knopf { display: none; } .fassungen { grid-template-columns: 1fr; } }
 
+/* Beziehungsnetz und Landkarte */
+#mitte.voll { padding: 0 !important; overflow: hidden; display: flex; flex-direction: column; }
+.netz { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.netzleiste { flex: none; display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--linie); }
+.netzleiste :is(button, select) { font: inherit; font-size: 16px; color: var(--tinte); min-height: var(--knopf, 44px); padding: 2px 11px; background: none; border: 1px solid var(--linie); border-radius: 8px; }
+.netzleiste select { max-width: 240px; background: var(--blatt); }
+.netzleiste .modus { margin: 0 !important; }
+.netzleiste .modus button { border: 0; border-radius: 0; }
+.netzleiste > button[aria-pressed=true] { background: var(--haupt); color: var(--auf-haupt); border-color: var(--haupt); }
+.legende { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.netzleiste .legende button { gap: 7px; padding: 2px 9px; font-size: 15px; }
+.legende button[aria-pressed=false] { opacity: .5; text-decoration: line-through; }
+.muster { width: 34px; height: 10px; stroke-width: initial; overflow: visible; }
+.netzfeld { flex: 1; min-height: 0; position: relative; overflow: hidden; background: var(--grund); }
+.netzbild { --z: 1; position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; stroke: none; fill: none; stroke-width: initial; user-select: none; -webkit-user-select: none; outline-offset: -3px; }
+.netzbild:active { cursor: grabbing; }
+.linienzug .netzbild, .linienzug .punkt { cursor: crosshair; }
+.netzgruppe { fill: var(--blatt); fill-opacity: .62; stroke: var(--linie); stroke-width: 1.5; }
+.netzgruppe.ohne { fill: none; stroke-dasharray: 3 7; }
+.gruppenname { fill: var(--tinte); font-weight: 700; text-anchor: middle; cursor: pointer; font-size: calc(16px / min(1, max(.3, var(--z)))); paint-order: stroke; stroke: var(--grund); stroke-width: calc(5px / min(1, var(--z))); stroke-linejoin: round; }
+.gruppenname:not([role=button]) { fill: var(--leise); cursor: default; }
+.punkt { cursor: pointer; outline: none; }
+.tippfeld { fill: transparent; }
+.scheibe { fill: var(--notiz); stroke: var(--grund); stroke-width: 2; }
+.punkt[data-art=person] .scheibe { fill: var(--person); } .punkt[data-art=ort] .scheibe { fill: var(--ort); }
+.punkt > svg { fill: none; stroke: var(--auf-notiz); stroke-width: 2; background: none !important; padding: 0; }
+.punkt[data-art=person] > svg { stroke: var(--auf-person); }
+.punkt.gruppe_ .scheibe { fill: var(--blatt); stroke: var(--haupt); stroke-width: 3; }
+.gruppenzahl { fill: var(--tinte); font-weight: 700; font-size: 18px; text-anchor: middle; }
+.punktname { fill: var(--tinte); font-size: 14.5px; font-weight: 600; text-anchor: middle; paint-order: stroke; stroke: var(--grund); stroke-width: 4px; stroke-linejoin: round; }
+.punkt:hover .scheibe, .punkt.ziel .scheibe { stroke: var(--haupt); stroke-width: 3; }
+.punkt:focus-visible .scheibe { stroke: var(--fokus); stroke-width: 4; }
+.punkt.gewaehlt .scheibe { stroke: var(--fokus); stroke-width: 4; }
+/* Die Art der Beziehung steht in der Linienart, die Farbe hilft nur mit */
+.linie { fill: none; stroke: var(--leise); stroke-width: 1.8; }
+.linie.familie { stroke: var(--tinte); stroke-width: 3.2; }
+.linie.dienst { stroke: var(--haupt); }
+.linie.feind { stroke: var(--statblock); stroke-width: 2.6; stroke-dasharray: 11 6; }
+.linie.geheim { stroke: var(--stimme-2); stroke-width: 3; stroke-dasharray: .1 7; stroke-linecap: round; }
+.linie.handel { stroke: var(--stimme-3); stroke-width: 2.2; stroke-dasharray: 13 5 2 5; }
+.linie.plot { stroke-width: 1.2; }
+.linie.eigene { stroke-dasharray: 22 5; }
+.pfeilspitze { fill: var(--haupt); stroke: none; }
+.faden { stroke: var(--fokus); stroke-width: 3; stroke-dasharray: 8 5; pointer-events: none; }
+.linienwort { fill: var(--leise); font-size: 12.5px; text-anchor: middle; paint-order: stroke; stroke: var(--grund); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
+.blass { opacity: .13; }
+.linienwort.hell { fill: var(--tinte); font-size: 14px; }
+.netzbild:not([data-stufe=nah]) .linienwort:is(.eng, :not(.hell)), .netzbild[data-stufe=fern] :is(.linienwort, .punkt:not(.gewaehlt, .gruppe_) .punktname) { display: none; }
+.netzzoom { position: absolute; right: 12px; bottom: 12px; display: grid; gap: 6px; }
+.netzzoom button { min-width: 44px; min-height: 44px; padding: 0 8px; font-size: 20px; line-height: 1; background: var(--blatt); }
+.netzzoom button:last-child { font-size: 15px; }
+.netzseite { position: absolute; left: 12px; top: 12px; width: min(330px, calc(100% - 90px)); max-height: calc(100% - 24px); overflow-y: auto; padding: 12px 14px; background: var(--feld); border: 1px solid var(--haupt); border-radius: 10px; display: grid; gap: 8px; align-content: start; box-shadow: 0 10px 30px rgb(0 0 0 / .35); }
+.netzseite h3 { font-size: 20px; line-height: 1.2; }
+.tunreihe { display: flex; flex-wrap: wrap; gap: 6px; }
+.tunreihe button, .netzseite .leise { font-size: 16px; min-height: var(--knopf, 44px); padding: 2px 12px; }
+.imnetz { margin-left: 6px; }
+.landkarte { margin-top: 12px; border: 1px solid var(--linie); border-radius: 10px; overflow: hidden; }
+.landkarte .netzfeld { height: min(66vh, 900px); }
+.kartenfeld { position: absolute; inset: 0; cursor: grab; outline-offset: -3px; user-select: none; -webkit-user-select: none; }
+.setzt .kartenfeld { cursor: crosshair; }
+.kartenblatt { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+.kartenblatt img { display: block; max-width: none; pointer-events: none; }
+.pins { position: absolute; inset: 0; pointer-events: none; }
+.pin { position: absolute; width: 0; height: 0; }
+.pin.offen { z-index: 2; }
+.pinkopf { pointer-events: auto; position: absolute; bottom: 0; transform: translateX(-50%); white-space: nowrap; font-size: 15px; font-weight: 600; min-height: 38px; padding: 2px 11px 2px 5px; gap: 6px; background: var(--blatt); border: 1px solid var(--tinte); border-radius: 20px; box-shadow: 0 3px 10px rgb(0 0 0 / .5); margin-bottom: 9px; }
+.pinkopf::after { content: ""; position: absolute; left: calc(50% - 6px); bottom: -7px; width: 11px; height: 11px; background: var(--blatt); border: solid var(--tinte); border-width: 0 1px 1px 0; transform: rotate(45deg); }
+.pinkopf svg { width: 15px; height: 15px; padding: 5px; box-sizing: content-box; border-radius: 50%; background: var(--notiz); color: var(--auf-notiz); }
+.schiebt .pinkopf { cursor: grab; border-style: dashed; }
+.pinkasten { pointer-events: auto; position: absolute; top: 6px; left: 0; transform: translateX(-50%); width: 260px; display: grid; gap: 7px; padding: 12px; background: var(--feld); border: 1px solid var(--haupt); border-radius: 10px; box-shadow: 0 10px 30px rgb(0 0 0 / .5); }
+.pinkasten small { color: var(--leise); }
+.pinkasten button { font-size: 16px; min-height: var(--knopf, 44px); padding: 2px 10px; }
+@media (pointer: coarse) { .pinkopf { min-height: 44px; } }
+
 /* Eingang */
 .schnell { display: grid; gap: 8px; margin: 10px 0 18px; max-width: 900px; }
 .schnell textarea { min-height: 78px; resize: vertical; }

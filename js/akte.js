@@ -90,7 +90,7 @@ const inhaltVon = (t) => (t.wert ?? t.zeilen.join('\n')).trim();
 /** Alle Felder eines Eintrags in fester Reihenfolge: erst die Vorlage, dann was sonst in der Datei steht. */
 export function felderVon(text) {
   const { felder, text: inhalt } = lies(text), vorlage = VORLAGEN[artVon(felder)];
-  if (!vorlage) return [{ k: 'ganz', gruppe: 'Text', frage: 'Schreib einfach los.', wert: inhalt, schlicht: artVon(felder) !== 'notiz' }];
+  if (!vorlage) return [{ k: 'ganz', gruppe: 'Text', frage: artVon(felder) === 'landkarte' ? 'Was zeigt die Karte? Maßstab, Wege, Hinweise.' : 'Schreib einfach los.', wert: inhalt, schlicht: ['skript', 'statblock', 'encounter'].includes(artVon(felder)) }];
   const teile = teileAus(inhalt), da = new Map(teile.map((t) => [t.k, t])), bekannt = new Set(vorlage.map((v) => v.k));
   const liste = vorlage.map((v) => ({ ...v, wert: v.k.startsWith('kopf:') ? felder[v.k.slice(5)] ?? '' : da.has(v.k) ? inhaltVon(da.get(v.k)) : '' }));
   for (const t of teile) {

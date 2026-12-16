@@ -7,12 +7,17 @@ export const ARTEN = {
   plot: { name: 'Plot', familie: 'akte', bild: 'M6 18a2 2 0 1 0 .1 0M18 6a2 2 0 1 0 .1 0M8 18h4q4 0 4-4v-4' },
   szene: { name: 'Szene', familie: 'spiel', bild: 'M6 4l13 8-13 8z' },
   skript: { name: 'Skript', familie: 'spiel', bild: 'M4 6h16M4 12h16M4 18h9' },
+  landkarte: { name: 'Landkarte', familie: 'akte', bild: 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15' },
   hand: { name: 'Hand', familie: 'spiel', bild: 'M4 7h9v13H4zM8 7V4h12v13h-7' },
   playmat: { name: 'Playmat', familie: 'spiel', bild: 'M3 5h18v14H3zM3 13h18M9 13v6M15 13v6' },
   notiz: { name: 'Notiz', familie: 'spiel', bild: 'M5 4h14v11l-5 5H5zM19 15h-5v5' },
   statblock: { name: 'Statblock', familie: 'regel', bild: 'M12 3l8 3v6q0 6-8 9-8-3-8-9V6z' },
   encounter: { name: 'Encounter', familie: 'regel', bild: 'M5 4l14 16M19 4L5 20' },
+  netz: { name: 'Plätze im Netz', familie: 'spiel', bild: 'M6 6h.1M18 6h.1M12 18h.1M6 6l6 12 6-12z' },
+  abend: { name: 'Abend', familie: 'spiel', bild: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9' },
 };
+/** Arbeitsdateien des Programms. Sie stehen in keiner Liste und keiner Suche. */
+export const INTERN = new Set(['hand', 'playmat', 'netz', 'abend']);
 
 export function lies(text) {
   const t = text.replace(/\r\n/g, '\n');
