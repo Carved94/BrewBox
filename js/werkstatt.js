@@ -36,6 +36,8 @@ export function werkstatt(wurzel) {
   let gewaehlt = lager('brewbox-welt'), welt = gewaehlt, e = null, hier = { was: '', wert: '' }, // hier: was gerade zu sehen ist
      da = new Map(), liste = [];
   let schreibt = null;         // das offene Schreibfeld: { pfad, k, basis, uhr, stand }
+  let sichert = Promise.resolve(); // läuft, solange gespeichert wird
+  const frisch = new Map();    // eben Gespeichertes, das die Ansicht noch nicht gelesen hat: pfad|feld -> { wert, fertig }
   let oeffneGleich = null;     // nach dem Zeichnen dieses Feld öffnen
   let verbindet = null, aendert = false, stapelName = false; // was rechts gerade offen ist
   const filter = { art: '', fraktion: '', ort: '', ab: '' };
@@ -63,18 +65,21 @@ export function werkstatt(wurzel) {
     if (w !== welt) waehleWelt(w);
     return gehe('akte', pfad);
   };
-  const titelVon = (z) => (z.was === 'netz' ? 'Beziehungsnetz' : z.was === 'akte' ? da.get(z.wert)?.name ?? 'Akte' : SAMMLUNGEN.find(([k]) => k === z.wert)?.[1] ?? { netz: 'Beziehungsnetz', alle: 'Alle Einträge', jetzt: 'Zum Jetzt', eingang: 'Eingang', korb: 'Papierkorb' }[z.wert] ?? 'Zurück');
+  const titelVon = (z) => (z.was === 'netz' ? (da.get(z.wert)?.art === 'netz' ? da.get(z.wert).name : 'Beziehungsnetz') : z.was === 'akte' ? da.get(z.wert)?.name ?? 'Akte' : SAMMLUNGEN.find(([k]) => k === z.wert)?.[1] ?? { netz: 'Beziehungsnetz', alle: 'Alle Einträge', jetzt: 'Zum Jetzt', eingang: 'Eingang', korb: 'Papierkorb' }[z.wert] ?? 'Zurück');
   addEventListener('popstate', async () => { await sichere(); verbindet = null; aendert = false; stapelName = false; suche.value = ''; zeige(); });
 
   // ---- Bestand lesen ----
   async function lade() {
-    const roh = await alle();
+    // Erst lesen, wenn alles Getippte gespeichert ist. Sonst zeigt die Ansicht einen alten Stand, und wer darin weiterschreibt, hätte zwei Fassungen gegen sich selbst.
+    let gelesen, roh, bis;
+    do { bis = sichert; await bis.catch(() => {}); gelesen = [...frisch].filter(([, m]) => m.fertig); roh = await alle(); } while (bis !== sichert);
     const welten = new Map();
     for (const x of roh) { const w = x.pfad.split('/')[0]; welten.set(w, (welten.get(w) ?? 0) + 1); }
     welt = gewaehlt;
     if (!welten.has(welt)) welt = [...welten].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
     $('#weltwahl').replaceChildren(...[...welten.keys()].sort(deutsch).map((w) => el('option', { value: w }, gross(w))));
     $('#weltwahl').value = welt ?? '';
+    for (const [k, m] of gelesen) if (frisch.get(k) === m) frisch.delete(k);
     liste = roh.filter((x) => x.pfad.startsWith(`${welt}/`)).map((x) => {
       const alt = zerlegt.get(x.pfad);
       if (alt?.roh === x.text) { alt.konflikt = x.konflikt; return alt; }
@@ -140,14 +145,17 @@ export function werkstatt(wurzel) {
     if (imNetz) {
       mitte.dataset.art = '';
       if (!mitte.contains(dasNetz.wurzel)) mitte.replaceChildren(dasNetz.wurzel);
-      dasNetz.zeige(lebende(), { fest: plaetze(), ziel: z.was === 'netz' ? z.wert : null });
+      standDerNamen = lebende().map((x) => x.rufe.join()).join('|');
+      dasNetz.zeige(lebende(), { fest: plaetze(), netze: eigeneNetze(), ziel: z.was === 'netz' ? z.wert : null });
     } else if (!schreibt || schreibt.pfad !== e?.pfad) {
       const oben = mitte.scrollTop;
       mitte.dataset.art = e?.art ?? '';
       mitte.id = 'mitte';
       const inhalt = akte ? await zeigeAkte() : sucht ? zeigeTreffer(sucht) : z.wert === 'eingang' ? zeigeEingang() : z.wert === 'jetzt' ? await zeigeJetzt() : zeigeSammlung(z.wert);
       // Im Eingang bleibt das Schreibfeld stehen, nur die Liste darunter wird neu. Sonst risse jeder Abgleich den Strich heraus.
-      if (inhalt && (!schreibt || schreibt.pfad !== e?.pfad)) mitte.replaceChildren(...inhalt);
+      // Dasselbe gilt für den Namen eines neuen Pins auf der Karte.
+      const tippt = document.activeElement, gleicheKarte = tippt?.closest?.('.neuerpin') && inhalt?.some((n) => n.contains(tippt));
+      if (inhalt && !gleicheKarte && (!schreibt || schreibt.pfad !== e?.pfad)) mitte.replaceChildren(...inhalt);
       mitte.scrollTop = oben;
     } else if (e.konflikt) zeigeKonflikt();
     if (akte) await zeigeRechts(); else rechts.replaceChildren();
@@ -157,21 +165,50 @@ export function werkstatt(wurzel) {
   }
 
   // ---- Beziehungsnetz und Landkarte ----
+  const erwaehnung = new Map(); // Plot -> wer im Text steht
+  let standDerNamen = '';
+  /** Wer und was im Text beim Namen genannt wird. */
+  function wer(text) {
+    const t = lebende().filter((y) => ['person', 'ort', 'fraktion'].includes(y.art)).flatMap((y) => y.rufe.map((n) => [n, y])).concat(vornamen());
+    return [...new Set(t.filter(([n]) => text.includes(n) && new RegExp(`(?<!\\p{L})${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}s?(?!\\p{L})`, 'u').test(text)).map(([, y]) => y))];
+  }
+  const mitgliederAus = (text) => [...new Set(text.split('\n').filter((z) => /^- [^|]+$/.test(z)).map((z) => z.slice(2).trim()))];
+  const netzDatei = (name, pfade, plaetze_ = []) => schreibe({ felder: { art: 'netz', name }, text: [...new Set(pfade)].map((p) => `- ${p}`).concat(plaetze_).join('\n') });
+  const eigeneNetze = () => liste.filter((x) => x.art === 'netz' && !x.tot && x.pfad !== platzPfad()).sort(nachName).map((x) => ({ pfad: x.pfad, name: x.name, mitglieder: mitgliederAus(x.text), plaetze: plaetze(x.text) }));
   const platzPfad = () => `${welt}/netz/plaetze.md`;
   /** Festgehaltene Plätze je Gruppierung: { fraktion: { pfad: [x, y] }, ort: … } */
-  function plaetze() {
+  function plaetze(text = da.get(platzPfad())?.text ?? '') {
     const aus = {};
-    for (const z of (da.get(platzPfad())?.text ?? '').split('\n')) { const m = z.match(/^- (\w+) \| (.+?) \| (-?\d+) \| (-?\d+)$/); if (m) (aus[m[1]] ??= {})[m[2]] = [Number(m[3]), Number(m[4])]; }
+    for (const z of text.split('\n')) { const m = z.match(/^- (\w+) \| (.+?) \| (-?\d+) \| (-?\d+)$/); if (m) (aus[m[1]] ??= {})[m[2]] = [Number(m[3]), Number(m[4])]; }
     return aus;
   }
   const dasNetz = netz({
     oeffne: (p) => oeffne(p),
     tisch: (p) => tue([], () => legeDazu(p)),
     verbinde: (von, nach, art, worte) => tue([von], async () => speichere(von, verbinde((await hole(von)).text, art, nach, worte))),
-    plaetze: async (gruppierung, pfad, ort) => {
-      const p = platzPfad(), alt = (await hole(p))?.text, zeilen = alt ? lies(alt).text.split('\n').filter((z) => z && !z.startsWith(`- ${gruppierung} | ${pfad} | `)) : [];
+    // Plätze stehen im eigenen Netz selbst, für die ganze Welt in einer Datei.
+    plaetze: async (eigenes, gruppierung, pfad, ort) => {
+      const p = eigenes ?? platzPfad(), alt = (await hole(p))?.text, zeilen = alt ? lies(alt).text.split('\n').filter((z) => z && !z.startsWith(`- ${gruppierung} | ${pfad} | `)) : [];
       if (ort) zeilen.push(`- ${gruppierung} | ${pfad} | ${ort.join(' | ')}`);
-      await tue([p], () => speichere(p, schreibe({ felder: { art: 'netz', name: 'Plätze im Netz' }, text: zeilen.join('\n') })));
+      await tue([p], () => speichere(p, schreibe({ felder: alt ? lies(alt).felder : { art: 'netz', name: 'Plätze im Netz' }, text: zeilen.join('\n') })));
+    },
+    erwaehnt: (x) => {
+      const alt = erwaehnung.get(x.pfad);
+      if (alt?.roh === x.roh && alt.stand === standDerNamen) return alt.pfade;
+      const pfade = wer(x.text).filter((y) => y.pfad !== x.pfad && (y.art === 'person' || y.art === 'fraktion')).map((y) => y.pfad);
+      erwaehnung.set(x.pfad, { roh: x.roh, stand: standDerNamen, pfade });
+      return pfade;
+    },
+    netzNeu: async (name, pfade) => { const p = neuerPfad(welt, 'netz', name); await speichere(p, netzDatei(name, pfade)); return p; },
+    netzSetze: (p, neu) => tue([p], async () => { const { felder, text } = lies((await hole(p)).text); await speichere(p, netzDatei(neu.name ?? felder.name, neu.mitglieder ?? mitgliederAus(text), text.split('\n').filter((z) => /\| -?\d+ \| -?\d+$/.test(z)))); }),
+    netzWeg: async (p) => { await tue([p], () => inKorb(p)); gehe('sammlung', 'netz'); },
+    gehe: (p) => (p ? gehe('netz', p) : gehe('sammlung', 'netz')),
+    // Womit ein eigenes Netz beginnen kann: ein Stapel für den Abend, ein Plot, ein Ort.
+    quellen: () => {
+      const gut = (x) => x && !x.tot && ['person', 'fraktion', 'ort', 'plot'].includes(x.art), aus = (xs) => [...new Set(xs.filter(gut).map((x) => x.pfad))];
+      return [...liste.filter((h) => h.art === 'hand' && !h.tot).sort(nachName).map((h) => { const k = spaltenAus(h.roh).flat().map((p) => da.get(p)).filter(Boolean); return { name: `Stapel: ${h.name}`, pfade: aus([...k, ...k.filter((x) => x.art === 'szene' || x.art === 'skript').flatMap((x) => wer(x.text))]) }; }),
+        ...lebende().filter((x) => x.art === 'plot').sort(nachName).map((x) => ({ name: `Plot: ${x.name}`, pfade: aus([x, ...wer(x.text), ...x.verbindungen.map((v) => da.get(v.ziel)), ...lebende().filter((y) => y.verbindungen.some((v) => v.ziel === x.pfad))]) })),
+        ...lebende().filter((x) => x.art === 'ort').sort(nachName).map((x) => { const b = bereich(x.pfad); return { name: `Ort: ${x.kurz}`, pfade: aus(lebende().filter((y) => y.art === 'person' && b.has(y.felder.ort))) }; })].filter((q) => q.pfade.length);
     },
   });
   const dieKarte = landkarte({
@@ -204,7 +241,8 @@ export function werkstatt(wurzel) {
       el('hr'), el('h2', {}, 'Sammlungen'),
       ...SAMMLUNGEN.map(([k, name, arten]) => sammlung(k, name, lebende().filter((x) => arten.includes(x.art)).length)),
       sammlung('alle', 'Alle Einträge', lebende().length),
-      el('button', { className: 'sammlung', 'data-k': 'sammlung:netz', 'aria-current': String(z.was === 'netz' || (z.was === 'sammlung' && z.wert === 'netz')), onclick: () => gehe('sammlung', 'netz') }, 'Beziehungsnetz'),
+      el('button', { className: 'sammlung', 'data-k': 'sammlung:netz', 'aria-current': String((z.was === 'netz' && da.get(z.wert)?.art !== 'netz') || (z.was === 'sammlung' && z.wert === 'netz')), onclick: () => gehe('sammlung', 'netz') }, 'Beziehungsnetz'),
+      ...eigeneNetze().map((n) => el('button', { className: 'sammlung unter', 'data-k': `netz:${n.pfad}`, 'aria-current': String(z.was === 'netz' && z.wert === n.pfad), onclick: () => gehe('netz', n.pfad) }, n.name)),
       el('button', { className: 'sammlung', 'data-k': 'sammlung:jetzt', 'aria-current': String(z.was === 'sammlung' && z.wert === 'jetzt'), onclick: () => gehe('sammlung', 'jetzt') }, 'Zum Jetzt'),
       ...SPAETER.map(([name, etappe]) => el('p', { className: 'spaeter' }, name, el('small', {}, `Etappe ${etappe}`))),
       tote ? sammlung('korb', 'Papierkorb', tote, 'korb') : null].filter(Boolean));
@@ -390,8 +428,9 @@ export function werkstatt(wurzel) {
     const x = e, nenne = nenner(), f = x.felder;
     const zurueck = tiefe() ? el('button', { className: 'zurueck', 'data-k': 'zurueck', onclick: () => history.back() }, `‹ ${kuerze(history.state.von ?? 'Zurück', 40)}`) : null;
     const name = el('input', { id: 'name', value: f.name ?? '', autocomplete: 'off', disabled: x.tot, 'aria-label': 'Name', placeholder: 'Name', 'data-k': 'name' });
-    name.addEventListener('focus', () => { schreibt ??= { pfad: x.pfad, k: 'kopf:name', basis: f.name ?? '', stand: name.value }; });
-    name.addEventListener('input', () => { schreibt ??= { pfad: x.pfad, k: 'kopf:name', basis: f.name ?? '' }; tippt(name.value); });
+    let basisName = f.name ?? '';
+    name.addEventListener('focus', () => { basisName = name.value; betritt(x.pfad, 'kopf:name', basisName); });
+    name.addEventListener('input', () => { betritt(x.pfad, 'kopf:name', basisName); tippt(name.value); basisName = name.value; });
     name.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === 'Escape') name.blur(); });
     name.addEventListener('blur', verlassen);
     const sprung = (pfad) => (da.has(pfad) ? verweis(da.get(pfad), da.get(pfad).kurz) : null);
@@ -501,14 +540,16 @@ export function werkstatt(wurzel) {
     const tot = e.tot, name = y.name || y.gruppe;
     if (y.auswahl) return el('div', { className: 'feldblock', 'data-feld': y.k }, el('h4', {}, y.name), el('div', { className: 'chips auswahl', role: 'group', 'aria-label': y.frage }, ...y.auswahl.map((w) => el('button', { 'data-k': `wahl:${w}`, disabled: tot, 'aria-pressed': String(w === y.wert), onclick: () => setzeKopf(e, { [y.k.slice(5)]: w === y.wert ? '' : w }) }, w))));
     if (y.schlicht && e.art === 'skript') {
-      const pfad = e.pfad, betreten = () => { schreibt ??= { pfad, k: 'ganz', basis: y.wert }; };
+      const pfad = e.pfad;
+      let gemeldet = y.wert; // was dieses Feld zuletzt zum Speichern gegeben hat
+      const betreten = () => betritt(pfad, 'ganz', gemeldet);
       const namen = (e.felder.varianten ?? '').split('|').map((v) => v.trim()).filter(Boolean);
       const v = el('input', { value: e.felder.varianten ?? '', disabled: tot, placeholder: 'z. B. Er lebt | Er ist tot', 'aria-label': 'Varianten, mit senkrechtem Strich getrennt', 'data-k': 'varianten', onchange: () => setzeKopf(da.get(pfad), { varianten: v.value }) });
-      return el('div', {}, el('label', { className: 'variantenzeile' }, 'Varianten', v), skriptfeld(y.wert, namen, { gesperrt: tot, betreten, geaendert: (t) => { betreten(); tippt(t); }, verlassen }));
+      return el('div', {}, el('label', { className: 'variantenzeile' }, 'Varianten', v), skriptfeld(y.wert, namen, { gesperrt: tot, betreten, geaendert: (t) => { betreten(); tippt(t); gemeldet = t; }, verlassen }));
     }
     if (y.schlicht) { // Skripte und Regelkarten haben eigene Zeichen, ihre Bausteine kommen später
-      const t = el('textarea', { id: 'text', 'aria-label': 'Text', value: y.wert, disabled: tot, 'data-k': 'text' });
-      t.addEventListener('focus', () => { schreibt = { pfad: e.pfad, k: y.k, basis: y.wert, stand: t.value }; });
+      const pfad = e.pfad, t = el('textarea', { id: 'text', 'aria-label': 'Text', value: y.wert, disabled: tot, 'data-k': 'text' });
+      t.addEventListener('focus', () => { betritt(pfad, y.k, t.value); });
       t.addEventListener('input', () => tippt(t.value));
       t.addEventListener('blur', verlassen);
       return t;
@@ -574,9 +615,11 @@ export function werkstatt(wurzel) {
       const reihe = felderVon(e.roh).map((f) => f.k), danach = [...gruppe.querySelectorAll('[data-feld]')].find((b) => reihe.indexOf(b.dataset.feld) > reihe.indexOf(k));
       gruppe.insertBefore(block, danach ?? gruppe.querySelector(':scope > .chips'));
     }
-    const s = schreibfeld(feld.wert, { name: feld.name || feld.gruppe, einzeilig: /^(kopf|zeile):/.test(k), platz: feld.frage ?? '', geaendert: tippt, fertig: verlassen });
+    const wert = frisch.get(`${e.pfad}|${k}`)?.wert ?? feld.wert, s = schreibfeld(wert, { name: feld.name || feld.gruppe, einzeilig: /^(kopf|zeile):/.test(k), platz: feld.frage ?? '', geaendert: tippt, fertig: verlassen });
     if (k === 'ganz') s.feld.id = 'text';
-    schreibt = { pfad: e.pfad, k, basis: feld.wert, anfang: s.lese(), stand: null };
+    schreibt = { pfad: e.pfad, k, basis: wert, stand: null };
+    const pfad = e.pfad;
+    s.element.addEventListener('focusin', () => betritt(pfad, k, frisch.get(`${pfad}|${k}`)?.wert ?? wert)); // raus und gleich wieder hinein
     block.replaceChildren(...[feld.name ? el('h4', {}, feld.name) : null, s.element].filter(Boolean));
     block.classList.add('offen');
     klappeZu();
@@ -584,7 +627,7 @@ export function werkstatt(wurzel) {
     // Der Strich steht dort, wo getippt wurde, sonst am Ende.
     const r = x == null ? null : document.caretPositionFromPoint ? ((p) => { if (!p) return null; const b = document.createRange(); b.setStart(p.offsetNode, p.offset); return b; })(document.caretPositionFromPoint(x, y)) : document.caretRangeFromPoint?.(x, y);
     const b = r && s.feld.contains(r.startContainer) ? r : document.createRange();
-    if (b !== r) { b.selectNodeContents(s.feld.lastElementChild && !/^(B|I|MARK|BR)$/.test(s.feld.lastElementChild.tagName) ? s.feld.lastElementChild : s.feld); b.collapse(!feld.wert); }
+    if (b !== r) { b.selectNodeContents(s.feld.lastElementChild && !/^(B|I|MARK|BR)$/.test(s.feld.lastElementChild.tagName) ? s.feld.lastElementChild : s.feld); b.collapse(!wert); }
     getSelection().removeAllRanges();
     getSelection().addRange(b);
     if (x == null) block.scrollIntoView({ block: 'nearest' });
@@ -595,7 +638,11 @@ export function werkstatt(wurzel) {
     clearTimeout(schreibt.uhr);
     schreibt.uhr = setTimeout(sichere, 400);
   }
-  let sichert = Promise.resolve();
+  /** Ein Feld wird (wieder) betreten. basis ist, was beim Betreten darin steht. */
+  function betritt(pfad, k, basis) {
+    if (schreibt?.pfad === pfad && schreibt.k === k) { schreibt.geht = false; return; }
+    schreibt = { pfad, k, basis, stand: null };
+  }
   function sichere() {
     const s = schreibt;
     if (!s?.uhr) return sichert;
@@ -603,18 +650,21 @@ export function werkstatt(wurzel) {
     s.uhr = null;
     const neu = s.stand, basis = s.basis;
     s.basis = neu.trim();
+    const merke = { wert: neu.trim(), fertig: false };
+    frisch.set(`${s.pfad}|${s.k}`, merke);
     sichert = sichert.then(() => schreibeStelle(s.pfad, (t) => {
       const jetzt = feldWert(t, s.k);
       if (jetzt.trim() === neu.trim()) return t;
       return jetzt.trim() === basis.trim() ? setzeFeld(t, s.k, neu) : null; // null: dieselbe Stelle wurde anderswo geändert
-    }, (t) => setzeFeld(t, s.k, neu)));
+    }, (t) => setzeFeld(t, s.k, neu))).finally(() => { merke.fertig = true; });
     return sichert;
   }
   async function verlassen() {
     const s = schreibt;
     if (!s) return;
+    s.geht = true;
     await sichere();
-    if (schreibt === s) schreibt = null;
+    if (schreibt === s && s.geht && !s.uhr) schreibt = null; // geht ist falsch, wenn er inzwischen zurück im Feld ist
     await zeige();
   }
   addEventListener('pagehide', sichere);
