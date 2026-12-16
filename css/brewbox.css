@@ -283,12 +283,47 @@ button.falte { justify-content: center !important; padding: 0; }
 .linie.handel { stroke: var(--stimme-3); stroke-width: 2.2; stroke-dasharray: 13 5 2 5; }
 .linie.plot { stroke-width: 1.2; }
 .linie.eigene { stroke-dasharray: 22 5; }
+.linie.gehoert { stroke-width: 1.1; stroke: var(--linie); }
+.linie.erwaehnt { stroke-width: 1.2; stroke-dasharray: 2 5; }
+.linie.offen { stroke: var(--fokus); }
+.linie.fern { opacity: .28; } .linienwort.fern { display: none; }
+.netzbild[data-stufe=fern] :is(.punkt.nahbei, .punkt:hover, .punkt:focus) .punktname { display: inline !important; font-size: calc(13px / var(--z)); }
+.linienknopf { display: none; }
+@media (max-width: 900px) { .netzoben .linienknopf { display: block; } .netzoben .legende:not(.auf) { display: none; } }
+.liniengriff { fill: none; stroke: transparent; stroke-width: 18; cursor: pointer; }
+.netzoben { flex: none; border-bottom: 1px solid var(--linie); position: relative; z-index: 3; }
+.netzoben .netzleiste { border: 0; padding: 6px 12px; }
+.netzoben .netzleiste + .netzleiste { padding-top: 0; }
+.typen { display: flex; flex-wrap: wrap; gap: 5px; }
+.typen button { gap: 7px; padding: 2px 10px 2px 5px; }
+.typen svg { box-sizing: content-box; width: 15px; height: 15px; padding: 4px; border-radius: 5px; background: var(--notiz); color: var(--auf-notiz); }
+.typen button[aria-pressed=true] { border-color: var(--tinte); font-weight: 600; }
+.typen button[aria-pressed=false] { opacity: .6; }
+.netzsuche { position: relative; flex: 0 1 220px; }
+.netzsuche input { min-height: var(--knopf, 44px); padding: 2px 11px; font-size: 16px; }
+.netzvorschlag { position: absolute; z-index: 9; top: calc(100% + 4px); left: 0; width: 300px; max-width: 84vw; padding: 5px; background: var(--blatt); border: 1px solid var(--haupt); border-radius: 10px; box-shadow: 0 12px 34px rgb(0 0 0 / .45); }
+.netzformular { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 12px 10px; border-top: 1px solid var(--linie); background: var(--blatt); }
+.netzformular > input { flex: 1 1 240px; max-width: 380px; } .netzformular .netzsuche { flex: 1 1 260px; max-width: 420px; }
+.netzformular select { font: inherit; font-size: 16px; color: var(--tinte); background: var(--feld); border: 1px solid var(--linie); border-radius: 8px; min-height: 44px; padding: 2px 10px; max-width: 320px; }
+.netzleer { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; padding: 30px; color: var(--leise); pointer-events: none; }
+.netzleer[hidden] { display: none; }
+.punkt.tot .scheibe { fill: none; stroke: var(--leise); stroke-dasharray: 4 3; }
+.punkt.tot > svg { stroke: var(--leise) !important; } .punkt.tot .punktname { fill: var(--leise); text-decoration: line-through; }
+.punkt[data-art=fraktion] .scheibe { fill: var(--blatt); stroke: var(--tinte); } .punkt[data-art=fraktion] > svg { stroke: var(--tinte); }
+.suchtweg .punkt { cursor: crosshair; }
+.linienwort.zahl { fill: var(--tinte); font-weight: 700; font-size: 15px; }
+.seitezu { position: absolute; right: 6px; top: 6px; border: 0; background: none; min-width: 40px; min-height: 40px; padding: 0; }
+.netzseite h3 { padding-right: 34px; }
+.netzseite ol { margin: 0; padding-left: 1.3em; }
+.bund { padding: 4px 2px; } .bund b { font-weight: 600; display: block; line-height: 1.25; } .bund small { color: var(--leise); font-size: 15px; }
+.hinweis { background: var(--warnung); border-left: 4px solid var(--warnung-linie); padding: 5px 9px; }
+.sammlung.unter { padding-left: 26px; justify-content: flex-start; font-size: 16px; }
 .pfeilspitze { fill: var(--haupt); stroke: none; }
 .faden { stroke: var(--fokus); stroke-width: 3; stroke-dasharray: 8 5; pointer-events: none; }
 .linienwort { fill: var(--leise); font-size: 12.5px; text-anchor: middle; paint-order: stroke; stroke: var(--grund); stroke-width: 4px; stroke-linejoin: round; pointer-events: none; }
 .blass { opacity: .13; }
 .linienwort.hell { fill: var(--tinte); font-size: 14px; }
-.netzbild:not([data-stufe=nah]) .linienwort:is(.eng, :not(.hell)), .netzbild[data-stufe=fern] :is(.linienwort, .punkt:not(.gewaehlt, .gruppe_) .punktname) { display: none; }
+.netzbild:not([data-stufe=nah]) .linienwort:not(.zahl):is(.eng, :not(.hell)), .netzbild[data-stufe=fern] :is(.linienwort:not(.zahl), .punkt:not(.gewaehlt, .gruppe_) .punktname) { display: none; }
 .netzzoom { position: absolute; right: 12px; bottom: 12px; display: grid; gap: 6px; }
 .netzzoom button { min-width: 44px; min-height: 44px; padding: 0 8px; font-size: 20px; line-height: 1; background: var(--blatt); }
 .netzzoom button:last-child { font-size: 15px; }
