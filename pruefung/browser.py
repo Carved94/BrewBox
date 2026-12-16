@@ -72,6 +72,17 @@ try:
   # Netz
   zu('#sammlung/netz'); E('.punkt'); js("document.querySelector('[data-k=\"blick:gruppen\"]').click()"); time.sleep(.8); r=js("const r=document.querySelector('.netzfeld').getBoundingClientRect();return [...document.querySelectorAll('.punkt .scheibe')].map(x=>x.getBoundingClientRect()).every(q=>q.left>r.left&&q.right<r.right&&q.top>r.top&&q.bottom<r.bottom)"); ok(r and len(d.find_elements(By.CSS_SELECTOR,'.punkt'))==2,'Netz ganz im Bild'); q=js("const q=document.querySelector('.punkt[aria-label=\"Olga Brenn\"] .scheibe').getBoundingClientRect();return [q.left+q.width/2,q.top+q.height/2]"); a=ActionChains(d); a.w3c_actions.pointer_action.move_to_location(int(q[0]),int(q[1])); a.click().perform(); ok(E('.netzseite') and 'Geschwister' in E('.netzseite').text,'Person gewählt')
   if art=='firefox': d.save_screenshot('/tmp/brewbox-pruefung/ff_netz.png')
+  # Für Spieler
+  zu('#akte/'+P+'olga.md'); klick('[data-feld="seite:Für Spieler"] .wert'); time.sleep(.2); tippe('Eine Lotsin.'); fertig(); klick('[data-k=weitergeben]'); ok(bis("document.querySelector('.spielerblatt').textContent.includes('Eine Lotsin.')"),'Für Spieler: Blatt')
+  ST="document.querySelector('.exportrechts [role=status]').textContent"; klick('[data-k=kopiere]'); ok(bis(ST+".startsWith('Kopiert')"),'Text kopiert: '+js('return '+ST))
+  if d.find_elements(By.CSS_SELECTOR,'[data-k=bildkopie]'): klick('[data-k=bildkopie]'); ok(bis(ST+".startsWith('Bild kopiert')"),'Bild kopiert: '+js('return '+ST))
+  klick('[data-k=bilddatei]'); ok(bis(ST+".startsWith('Das Bild liegt')"),'Bild gesichert: '+js('return '+ST))
+  # Tippen und sofort die Seite wechseln. WebKit ließ dabei früher den Speicher offen liegen, und die nächste Seite blieb leer.
+  d.set_script_timeout(20); haengt=fehlt=0
+  for r in range(10):
+    d.get(U+'kasten.html#akte/'+P+'till.md'); klick('[data-feld="seite:Auf einen Blick"] .wert'); time.sleep(.15); tippe(Keys.END,f' w{r}'); time.sleep([0,.05,.2,.39,.41][r%5]); d.get(U+'spieltisch.html')
+    x=d.execute_async_script('''const [w,f]=arguments;setTimeout(()=>f('HAENGT'),5000);import('./js/speicher.js').then(async m=>{await m.setzeAngabe('diag',1);await m.aendere('x/y.md',()=>undefined);for(let i=0;i<20;i++){const t=(await m.hole('hafenwelt/person/till.md')).text;if(t.includes(w)||i===19)return f(t);await new Promise(r=>setTimeout(r,100))}})''',f'w{r}'); haengt+=x=='HAENGT'; fehlt+=x!='HAENGT' and f'w{r}' not in x
+  ok(not haengt and not fehlt,f'Seite gewechselt beim Tippen: {haengt} von 10 hängen, {fehlt} verloren')
   # Spieltisch
   d.get(U+'spieltisch.html'); klick('.oeffne','Steg'); bis("document.querySelectorAll('#matte .karte').length===3"); time.sleep(.5)
   js("window.fehler=[];addEventListener('error',e=>fehler.push(e.message));addEventListener('unhandledrejection',e=>fehler.push(String(e.reason)))")

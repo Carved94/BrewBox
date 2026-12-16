@@ -788,3 +788,35 @@ li:is([data-haken="1"], .haken-voll)::before { content: "☑"; }
 @media (max-width: 620px) { .kasten.session main { grid-template-columns: 1fr; overflow-y: auto; } .brettreihe { grid-template-columns: 1fr; } }
 /* Spieltisch auf dem iPad hochkant: zwei Zeilen Leiste genügen, der Kasten öffnet daneben */
 @media (max-width: 900px) { .spieltisch > .leiste > :is(h1, .knopf) { display: none; } .spieltisch > .leiste { gap: 4px 8px; } }
+
+/* Für Spieler: links auswählen, rechts das Blatt, wie es hinausgeht */
+.spielerexport { display: flex; flex-direction: column; gap: 8px; }
+.exportspalten { display: grid; grid-template-columns: minmax(260px, 2fr) minmax(0, 3fr); gap: 18px; align-items: start; margin-top: 6px; }
+.exportliste { display: grid; gap: 6px; }
+.exportzeile { border: 1px solid var(--linie); border-radius: 10px; background: var(--blatt); }
+.exportzeile.an { border-color: var(--haupt); box-shadow: inset 4px 0 0 var(--haupt); }
+.exportzeile .treffer { border: 0; align-items: flex-start; } .exportzeile .treffer > span:not(.haken) { flex: 1; }
+.exportmehr { padding: 0 12px 12px; display: grid; gap: 8px; } .exportmehr label { margin: 0; } .exportmehr input { margin-top: 4px; font-weight: 400; }
+.exportrechts { display: grid; gap: 10px; position: sticky; top: 0; }
+.exportknoepfe button { min-height: 44px; }
+.exportknoepfe .haupt { background: var(--haupt); color: var(--auf-haupt); border-color: var(--haupt); }
+.spielerblatt { background: #f6f0e2; color: #1d2327; font: 19px/1.55 var(--vorlesen); padding: 26px 30px; border-radius: 4px; box-shadow: 0 6px 24px rgb(0 0 0 / .35); overflow-wrap: anywhere; }
+.spielerblatt .frage { color: #6b5f4c; }
+#mitte .spielerblatt h2 { font-size: 30px; line-height: 1.2; padding-bottom: 10px; border-bottom: 2px solid #6b5f4c; margin-bottom: 16px; }
+.spielerblatt h3 { font-size: 23px; line-height: 1.25; margin: 0 0 6px; } .spielerblatt h5 { font-size: 20px; margin: 0 0 4px; }
+.spielerblatt section + section { margin-top: 22px; }
+.spielerblatt :is(p, ul, ol, blockquote, table) { margin: 0 0 10px; } #mitte .spielerblatt ul { list-style: disc; } #mitte .spielerblatt ol { list-style: decimal; } #mitte .spielerblatt :is(ul, ol) { padding-left: 1.3em; margin: 0 0 10px; } .spielerblatt li { display: list-item; } .spielerblatt li[data-haken] { list-style: none; } .spielerblatt ::marker { color: #6b5f4c; } .spielerblatt table { border-collapse: collapse; }
+.spielerblatt blockquote { border-left: 4px solid #6b5f4c; padding-left: 14px; font-style: italic; }
+.spielerblatt mark { background: none; color: inherit; font-weight: 700; } .spielerblatt a { color: inherit; }
+.spielerblatt :is(th, td) { text-align: left; padding: 3px 14px 3px 0; border-bottom: 1px solid #cabfa8; vertical-align: top; }
+.blattbild { display: block; max-width: 100%; max-height: 460px; margin: 0 auto 14px; }
+@media (max-width: 900px) { .exportspalten { grid-template-columns: 1fr; } .exportrechts { position: static; } }
+@media print {
+  @page { margin: 18mm; }
+  html, body { height: auto; background: #fff; }
+  body * { visibility: hidden; }
+  .spielerblatt, .spielerblatt * { visibility: visible; }
+  body:has(.spielerblatt) :is(.leiste, .fussleiste, #links, #welt, #zusammen, #rechts, .exportliste, .exportknoepfe, .exportrechts > :not(.spielerblatt), .spielerexport > :not(.exportspalten)) { display: none !important; }
+  body:has(.spielerblatt) :is(main, section, div, article) { display: block !important; position: static !important; overflow: visible !important; height: auto !important; max-height: none !important; margin: 0 !important; padding: 0 !important; border: 0 !important; box-shadow: none !important; }
+  .spielerblatt { background: #fff; font-size: 12pt; } .spielerblatt section { margin-bottom: 8mm !important; } .spielerblatt :is(h2, h3, h5, .blattbild) { break-after: avoid; } .spielerblatt :is(p, li, tr, blockquote, .blattbild) { break-inside: avoid; }
+}

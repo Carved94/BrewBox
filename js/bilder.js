@@ -1,5 +1,7 @@
 // Bilder: auf dem Gerät in einem eigenen Lager, im Repo als JPEG unter welt/bild/. Der Eintrag nennt nur den Pfad („bild: …“).
 // Ein eigenes Lager, weil ein Umbau des alten erst ginge, wenn alle offenen Fenster der vorigen Fassung zu sind.
+import { bereit, verfolge } from './speicher.js';
+
 const LANG = 2000; // längste Seite in Pixeln, reicht auch für einen Ausdruck in A5
 
 const warte = (a) => new Promise((ok, fehler) => { a.onsuccess = () => ok(a.result); a.onerror = () => fehler(a.error); });
@@ -11,11 +13,14 @@ const db = () => offen ??= new Promise((ok, fehler) => {
   a.onerror = () => fehler(a.error);
 });
 async function schreib(f) {
-  const t = (await db()).transaction('bilder', 'readwrite');
+  await db();
+  await bereit();
+  const t = verfolge((await db()).transaction('bilder', 'readwrite'));
   f(t.objectStore('bilder'));
+  t.commit?.();
   return new Promise((ok, fehler) => { t.oncomplete = () => ok(); t.onerror = t.onabort = () => fehler(t.error); });
 }
-const lager = async () => (await db()).transaction('bilder').objectStore('bilder');
+const lager = async () => { await db(); await bereit(); return verfolge((await db()).transaction('bilder')).objectStore('bilder'); };
 export const holeBild = async (pfad) => warte((await lager()).get(pfad));
 export const bildPfade = async () => warte((await lager()).getAllKeys());
 export const legeBild = (b) => schreib((l) => l.put(b));

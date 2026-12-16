@@ -1,5 +1,6 @@
 // Gemeinsames für alle Seiten: Programm offline halten, Anmeldung verlangen, Stand anzeigen.
 import { angabe, beiAenderung } from './speicher.js';
+import { holeNach } from './notablage.js';
 import { standText, starteAbgleich, abgleichen } from './abgleich.js';
 
 // Nacht ist Standard. Die Wahl gilt je Gerät und sofort in allen Fenstern.
@@ -19,6 +20,7 @@ document.querySelector('#licht')?.addEventListener('click', () => {
 export async function starte({ anmeldungNoetig = true } = {}) {
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch((f) => console.warn('Offline-Kopie', f));
   if (anmeldungNoetig && !await angabe('schluessel')) { location.replace('./'); return false; }
+  await holeNach();
   const anzeige = document.querySelector('#stand');
   const zeige = async () => {
     const s = await standText();

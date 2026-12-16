@@ -1,7 +1,7 @@
 // Abgleich zwischen der Kopie auf dem Gerät und dem privaten Repo. Überschreibt nie still:
 // Wurde ein Eintrag hier und dort geändert, bleiben beide Fassungen, bis Daniel wählt.
 import { API, REPO, ZWEIG } from './config.js';
-import { alle, hole, aendere, angabe, setzeAngabe, melden } from './speicher.js';
+import { alle, hole, aendere, aendereViele, angabe, setzeAngabe, melden } from './speicher.js';
 import { lies } from './eintrag.js';
 import { istAbend, mische } from './abend.js';
 import { holeBild, bildPfade, legeBild, vergissBild, wartendeBilder, inB64 as bildInB64, ausB64 as bildAusB64 } from './bilder.js';
@@ -14,14 +14,22 @@ class ApiFehler extends Error {
 }
 
 async function api(weg, { schluessel, ...rest } = {}) {
-  const antwort = await fetch(API + weg, {
+  const frage = {
     ...rest,
     cache: 'no-store', // GitHub erlaubt sonst 60 s alte Antworten
     headers: {
       Accept: 'application/vnd.github+json',
       Authorization: `Bearer ${schluessel ?? await angabe('schluessel')}`,
     },
-  });
+  };
+  let antwort;
+  // Bei wackligem WLAN scheitert oft nur eine Anfrage von vielen. Lesen darf man gefahrlos noch einmal.
+  for (let versuch = 0; !antwort; versuch++) {
+    try { antwort = await fetch(API + weg, frage); } catch (f) {
+      if (rest.method || versuch > 1 || !navigator.onLine) throw f;
+      await new Promise((ok) => setTimeout(ok, 300 * (versuch + 1)));
+    }
+  }
   if (!antwort.ok) throw new ApiFehler(antwort.status, `GitHub antwortet mit ${antwort.status}`);
   return antwort.json();
 }
@@ -53,32 +61,34 @@ async function herunter() {
   const bilder = new Map(baum.tree.filter((d) => d.type === 'blob' && /^[^/]+\/bild\/[^/]+\.jpg$/.test(d.path)).map((d) => [d.path, d.sha]));
   const hier = new Map((await alle()).map((e) => [e.pfad, e]));
   const frisch = (e) => Date.now() - (e.hochgeladen ?? 0) < SCHONFRIST;
-  let geaendert = false;
+  const schritte = []; // alles Geholte, gespeichert in einem Zug
 
   const holen = [...dort].filter(([pfad, sha]) => {
     const e = hier.get(pfad);
     return !(e && (e.sha === sha || e.konflikt?.sha === sha || (e.vorher === sha && frisch(e))));
   });
   // Acht zugleich, sonst dauert der erste Abgleich mit jedem Eintrag länger.
-  await Promise.all(Array.from({ length: 8 }, async () => {
+  const ergebnis = await Promise.allSettled(Array.from({ length: 8 }, async () => {
     for (let naechster; (naechster = holen.shift());) {
       const [pfad, sha] = naechster;
       const text = ausB64((await api(`/repos/${REPO}/git/blobs/${sha}`)).content);
-      await aendere(pfad, (jetzt) => {
+      schritte.push([pfad, (jetzt) => {
         if (!jetzt || !jetzt.wartet || jetzt.text === text) return { pfad, text, sha, wartet: false };
         if (istAbend(pfad)) { const m = mische(text, jetzt.text); return { pfad, text: m, sha, wartet: m !== text }; }
         return { ...jetzt, konflikt: { text, sha } };
-      });
-      geaendert = true;
+      }]);
     }
   }));
   for (const e of hier.values()) {
     if (dort.has(e.pfad) || !e.sha || frisch(e)) continue;
     // Dort gelöscht: hier auch entfernen, außer es warten noch eigene Änderungen. Dann wird neu angelegt.
-    await aendere(e.pfad, (jetzt) => (!jetzt ? undefined : jetzt.wartet ? { ...jetzt, sha: undefined, konflikt: undefined } : null));
-    geaendert = true;
+    schritte.push([e.pfad, (jetzt) => (!jetzt ? undefined : jetzt.wartet ? { ...jetzt, sha: undefined, konflikt: undefined } : null)]);
   }
-  if (geaendert) melden({ art: 'eintraege' });
+  await aendereViele(schritte);
+  if (schritte.length) melden({ art: 'eintraege' });
+  // Brach unterwegs die Verbindung ab, bleibt das bis dahin Geholte erhalten. Der Rest folgt beim nächsten Versuch.
+  const abbruch = ergebnis.find((x) => x.status === 'rejected');
+  if (abbruch) throw abbruch.reason;
   return bilder;
 }
 
@@ -142,7 +152,7 @@ async function hinauf() {
   if (abendSpaeter) bald(10_000);
 }
 
-let uhr;
+let uhr, fehlschlaege = 0;
 export function bald(ms = 2500) {
   clearTimeout(uhr);
   uhr = setTimeout(abgleichen, ms);
@@ -154,8 +164,11 @@ export async function abgleichen() {
   await navigator.locks.request('brewbox-abgleich', { ifAvailable: true }, async (frei) => {
     if (!frei) { bald(3000); return; }
     let fehler = '';
-    try { const bilder = await herunter(); await bilderHinauf(); await hinauf(); await bilderHerunter(bilder); } catch (f) { fehler = erklaere(f); console.warn('Abgleich', f); }
-    await setzeAngabe('stand', { fehler, zeit: fehler ? (await angabe('stand'))?.zeit : Date.now() });
+    try { const bilder = await herunter(); await bilderHinauf(); await hinauf(); await bilderHerunter(bilder); } catch (f) { fehler = erklaere(f); console.warn('Abgleich', f); await new Promise((ok) => setTimeout(ok, 250)); } // reißt die Verbindung ab, weil die Seite gerade geht, schreibt sie nichts mehr
+    // Die ersten Male gleich wieder versuchen, danach reicht der übliche Takt.
+    fehlschlaege = fehler ? fehlschlaege + 1 : 0;
+    if (fehlschlaege && fehlschlaege < 4 && navigator.onLine) bald(1500 * fehlschlaege);
+    await setzeAngabe('stand', { fehler, zeit: fehler ? (await angabe('stand'))?.zeit : Date.now() }).catch(() => {});
     melden({ art: 'stand' });
   });
 }

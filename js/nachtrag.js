@@ -19,6 +19,7 @@ export async function nachtrag(wurzel, { zu }) {
   const merke = () => { clearTimeout(uhr); uhr = setTimeout(() => setzeAngabe('nachtrag', entwurf), 300); };
   const e = (p) => (entwurf[p] ??= { text: '', zustand: null, enthuellt: [] });
   const gesamt = el('textarea', { rows: 4, placeholder: 'Der Abend in ein paar Sätzen', 'aria-label': 'Der Abend in ein paar Sätzen', value: entwurf.abend ?? '', oninput: () => { entwurf.abend = gesamt.value; merke(); } });
+  const hinaus = el('textarea', { rows: 3, placeholder: 'Was die Gruppe nachlesen darf', 'aria-label': 'Zusammenfassung für die Spieler', value: entwurf.spieler ?? '', oninput: () => { entwurf.spieler = hinaus.value; merke(); } });
   const karte = (x) => {
     const feld = el('textarea', { rows: 1, placeholder: 'Was ist passiert?', 'aria-label': `Was ist mit ${x.felder.name} passiert?`, value: entwurf[x.pfad]?.text ?? '', oninput: () => { e(x.pfad).text = feld.value; feld.style.height = 'auto'; feld.style.height = `${feld.scrollHeight + 2}px`; merke(); } });
     const bisher = x.felder.zustand ?? '', zustaende = el('div', { className: 'chips', role: 'group', 'aria-label': `Was gilt jetzt für ${x.felder.name}?` });
@@ -55,7 +56,7 @@ export async function nachtrag(wurzel, { zu }) {
     const welt = await weltDesAbends();
     let pfad = `${welt}/protokoll/${tag}.md`;
     for (let i = 2; await hole(pfad); i++) pfad = `${welt}/protokoll/${tag}-${i}.md`;
-    const text = [entwurf.abend?.trim(), zeilen.length ? `### Was passiert ist\n\n${zeilen.join('\n')}` : '', karten.length ? `### Wer und was dabei war\n\n${karten.map((x) => `- ${x.felder.name}`).join('\n')}` : ''].filter(Boolean).join('\n\n');
+    const text = [entwurf.abend?.trim(), entwurf.spieler?.trim() && `## Für Spieler\n\n${entwurf.spieler.trim().replace(/^#{1,6} +(.+)$/gm, '**$1**')}`, (zeilen.length || karten.length) && entwurf.spieler?.trim() && '## Für dich', zeilen.length ? `### Was passiert ist\n\n${zeilen.join('\n')}` : '', karten.length ? `### Wer und was dabei war\n\n${karten.map((x) => `- ${x.felder.name}`).join('\n')}` : ''].filter(Boolean).join('\n\n');
     await speichere(pfad, schreibe({ felder: { art: 'protokoll', name: `Abend vom ${datum}`, tag }, text }));
     clearTimeout(uhr);
     await setzeAngabe('nachtrag', {});
@@ -70,7 +71,7 @@ export async function nachtrag(wurzel, { zu }) {
     setTimeout(() => { delete knopf.dataset.sicher; knopf.textContent = 'Abend abschließen'; meldung.textContent = ''; }, 6000);
   } }, 'Abend abschließen');
   wurzel.replaceChildren(el('div', { className: 'nachkopf' }, el('h2', {}, `Nachtrag, ${tagDeutsch(tag)}`), el('button', { onclick: zu }, 'Später weiter')),
-    el('div', { className: 'nachinhalt' }, el('p', { className: 'frage' }, 'Leere Felder ändern nichts. Was du einträgst, steht danach in der Chronik der Akte.'), gesamt,
+    el('div', { className: 'nachinhalt' }, el('p', { className: 'frage' }, 'Leere Felder ändern nichts. Was du einträgst, steht danach in der Chronik der Akte.'), gesamt, el('label', {}, 'Für die Spieler'), hinaus, el('p', { className: 'frage' }, 'Nur dieser Text steht danach im Kasten unter „Für Spieler“ bereit.'),
       ...(karten.length ? karten.map(karte) : [el('p', { className: 'nichts' }, 'Heute lag noch keine Karte auf dem Tisch.')]), el('div', { className: 'nachfuss' }, meldung, knopf)));
   wurzel.querySelectorAll('.nachkarte textarea').forEach((f) => { if (f.value) { f.style.height = `${f.scrollHeight + 2}px`; } });
 }

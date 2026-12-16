@@ -4,6 +4,8 @@ import { speichere, schreibeStelle, entscheide } from './abgleich.js';
 import { ARTEN, INTERN, artVon, lies, schreibe, symbol, el } from './eintrag.js';
 import { LOSE, ortVon, legeDazu, nimmLose, spaltenAus, abschnitteAus, karteInHand, neueHand, inKorb, neuerPfad } from './haende.js';
 import { netz } from './netz.js';
+import { legeAb, raeumeAb, setzeStelle } from './notablage.js';
+import { fuerSpielerAnsicht, fuerSpieler } from './fuerspieler.js';
 import { landkarte, pinsAus, setzePin } from './landkarte.js';
 import { jetztVerbunden } from './jetzt.js';
 import { felderVon, feldWert, setzeFeld, IMMER, GRUPPE, BEZIEHUNG, verbindungenAus, verbinde, loese } from './akte.js';
@@ -65,7 +67,7 @@ export function werkstatt(wurzel) {
     if (w !== welt) waehleWelt(w);
     return gehe('akte', pfad);
   };
-  const titelVon = (z) => (z.was === 'netz' ? (da.get(z.wert)?.art === 'netz' ? da.get(z.wert).name : 'Beziehungsnetz') : z.was === 'akte' ? da.get(z.wert)?.name ?? 'Akte' : SAMMLUNGEN.find(([k]) => k === z.wert)?.[1] ?? { netz: 'Beziehungsnetz', alle: 'Alle Einträge', jetzt: 'Zum Jetzt', eingang: 'Eingang', korb: 'Papierkorb' }[z.wert] ?? 'Zurück');
+  const titelVon = (z) => (z.was === 'netz' ? (da.get(z.wert)?.art === 'netz' ? da.get(z.wert).name : 'Beziehungsnetz') : z.was === 'akte' ? da.get(z.wert)?.name ?? 'Akte' : SAMMLUNGEN.find(([k]) => k === z.wert)?.[1] ?? { netz: 'Beziehungsnetz', alle: 'Alle Einträge', jetzt: 'Zum Jetzt', spieler: 'Für Spieler', eingang: 'Eingang', korb: 'Papierkorb' }[z.wert] ?? 'Zurück');
   addEventListener('popstate', async () => { await sichere(); verbindet = null; aendert = false; stapelName = false; suche.value = ''; zeige(); });
 
   // ---- Bestand lesen ----
@@ -147,6 +149,10 @@ export function werkstatt(wurzel) {
       if (!mitte.contains(dasNetz.wurzel)) mitte.replaceChildren(dasNetz.wurzel);
       standDerNamen = lebende().map((x) => x.rufe.join()).join('|');
       dasNetz.zeige(lebende(), { fest: plaetze(), netze: eigeneNetze(), ziel: z.was === 'netz' ? z.wert : null });
+    } else if (!sucht && z.was === 'sammlung' && z.wert === 'spieler') {
+      mitte.dataset.art = '';
+      if (!mitte.contains(spieler.wurzel)) { mitte.replaceChildren(spieler.wurzel); mitte.scrollTop = 0; }
+      spieler.zeige(lebende().sort(nachName), welt);
     } else if (!schreibt || schreibt.pfad !== e?.pfad) {
       const oben = mitte.scrollTop;
       mitte.dataset.art = e?.art ?? '';
@@ -211,6 +217,7 @@ export function werkstatt(wurzel) {
         ...lebende().filter((x) => x.art === 'ort').sort(nachName).map((x) => { const b = bereich(x.pfad); return { name: `Ort: ${x.kurz}`, pfade: aus(lebende().filter((y) => y.art === 'person' && b.has(y.felder.ort))) }; })].filter((q) => q.pfade.length);
     },
   });
+  const spieler = fuerSpielerAnsicht({ oeffne, nenne: (p, w) => setzeKopf(da.get(p), { spielername: w }) });
   const dieKarte = landkarte({
     oeffne: (p) => oeffne(p),
     pin: (k, zielPfad, ort) => { const p = e.pfad; return tue([p], async () => speichere(p, setzePin((await hole(p)).text, k, zielPfad, ort))); },
@@ -244,6 +251,7 @@ export function werkstatt(wurzel) {
       el('button', { className: 'sammlung', 'data-k': 'sammlung:netz', 'aria-current': String((z.was === 'netz' && da.get(z.wert)?.art !== 'netz') || (z.was === 'sammlung' && z.wert === 'netz')), onclick: () => gehe('sammlung', 'netz') }, 'Beziehungsnetz'),
       ...eigeneNetze().map((n) => el('button', { className: 'sammlung unter', 'data-k': `netz:${n.pfad}`, 'aria-current': String(z.was === 'netz' && z.wert === n.pfad), onclick: () => gehe('netz', n.pfad) }, n.name)),
       el('button', { className: 'sammlung', 'data-k': 'sammlung:jetzt', 'aria-current': String(z.was === 'sammlung' && z.wert === 'jetzt'), onclick: () => gehe('sammlung', 'jetzt') }, 'Zum Jetzt'),
+      sammlung('spieler', 'Für Spieler', lebende().filter((x) => fuerSpieler(x.roh)).length),
       ...SPAETER.map(([name, etappe]) => el('p', { className: 'spaeter' }, name, el('small', {}, `Etappe ${etappe}`))),
       tote ? sammlung('korb', 'Papierkorb', tote, 'korb') : null].filter(Boolean));
   }
@@ -458,6 +466,7 @@ export function werkstatt(wurzel) {
       return el('section', { className: `aktenteil${titel === GRUPPE.SPIELER ? ' freigabe' : ''}`, 'data-gruppe': titel },
         titel === 'Text' ? null : el('h3', {}, titel === GRUPPE.SPIELER ? 'Für Spieler freigegeben' : titel),
         ...felder.filter((y) => y.wert || (y.auswahl && (y.fehlt || wahlAuf === `${x.pfad}|${y.k}`)) || (y === haupt && !voll.length) || (y.schlicht)).map((y) => feld_(y, nenne())),
+        titel === GRUPPE.SPIELER && voll.length && !x.tot ? el('div', { className: 'chips' }, el('button', { 'data-k': 'weitergeben', onclick: () => { spieler.waehle(x.pfad); gehe('sammlung', 'spieler'); } }, 'An die Spieler geben')) : null,
         anbieten.length && voll.length ? el('div', { className: 'chips' }, ...anbieten.map(plus)) : null);
     };
     const plus = (y) => el('button', { className: 'plus', 'data-k': `plus:${y.k}`, title: y.frage ?? '', onclick: () => schreibe_(y.k) }, `+ ${y.name ?? (y.fehltName || 'Text')}`);
@@ -634,9 +643,12 @@ export function werkstatt(wurzel) {
   }
   function tippt(text) {
     if (!schreibt) return;
-    schreibt.stand = text;
-    clearTimeout(schreibt.uhr);
-    schreibt.uhr = setTimeout(sichere, 400);
+    const s = schreibt;
+    s.stand = text;
+    s.basen ??= [s.basis];
+    legeAb(s.pfad, s.k, s.basen, text);
+    clearTimeout(s.uhr);
+    s.uhr = setTimeout(sichere, 400);
   }
   /** Ein Feld wird (wieder) betreten. basis ist, was beim Betreten darin steht. */
   function betritt(pfad, k, basis) {
@@ -648,15 +660,14 @@ export function werkstatt(wurzel) {
     if (!s?.uhr) return sichert;
     clearTimeout(s.uhr);
     s.uhr = null;
-    const neu = s.stand, basis = s.basis;
-    s.basis = neu.trim();
+    const neu = s.stand, basen = s.basen;
+    s.basen = [...basen.slice(-4), neu]; // eines davon steht in der Datei, je nachdem, welches Speichern schon durch ist
     const merke = { wert: neu.trim(), fertig: false };
     frisch.set(`${s.pfad}|${s.k}`, merke);
-    sichert = sichert.then(() => schreibeStelle(s.pfad, (t) => {
-      const jetzt = feldWert(t, s.k);
-      if (jetzt.trim() === neu.trim()) return t;
-      return jetzt.trim() === basis.trim() ? setzeFeld(t, s.k, neu) : null; // null: dieselbe Stelle wurde anderswo geändert
-    }, (t) => setzeFeld(t, s.k, neu))).finally(() => { merke.fertig = true; });
+    sichert = sichert.then(() => setzeStelle(s.pfad, s.k, [basen.at(-1)], neu)).then(() => raeumeAb(neu), () => {
+      // Die Seite ging gerade. Bleibt sie doch, kommt der nächste Versuch, sonst holt der nächste Start es aus der Notablage.
+      setTimeout(() => setzeStelle(s.pfad, s.k, basen, neu).then(() => raeumeAb(neu), () => {}), 1700);
+    }).finally(() => { merke.fertig = true; });
     return sichert;
   }
   async function verlassen() {
@@ -667,7 +678,6 @@ export function werkstatt(wurzel) {
     if (schreibt === s && s.geht && !s.uhr) schreibt = null; // geht ist falsch, wenn er inzwischen zurück im Feld ist
     await zeige();
   }
-  addEventListener('pagehide', sichere);
   document.addEventListener('visibilitychange', () => document.visibilityState === 'hidden' && sichere());
 
   // ---- Anlegen ----
