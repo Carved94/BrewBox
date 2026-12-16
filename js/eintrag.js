@@ -11,6 +11,7 @@ export const ARTEN = {
   hand: { name: 'Hand', familie: 'spiel', bild: 'M4 7h9v13H4zM8 7V4h12v13h-7' },
   playmat: { name: 'Playmat', familie: 'spiel', bild: 'M3 5h18v14H3zM3 13h18M9 13v6M15 13v6' },
   notiz: { name: 'Notiz', familie: 'spiel', bild: 'M5 4h14v11l-5 5H5zM19 15h-5v5' },
+  protokoll: { name: 'Protokoll', familie: 'spiel', bild: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3' },
   statblock: { name: 'Statblock', familie: 'regel', bild: 'M12 3l8 3v6q0 6-8 9-8-3-8-9V6z' },
   encounter: { name: 'Encounter', familie: 'regel', bild: 'M5 4l14 16M19 4L5 20' },
   netz: { name: 'Plätze im Netz', familie: 'spiel', bild: 'M6 6h.1M18 6h.1M12 18h.1M6 6l6 12 6-12z' },

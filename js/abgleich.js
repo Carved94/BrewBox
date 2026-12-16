@@ -3,6 +3,7 @@
 import { API, REPO, ZWEIG } from './config.js';
 import { alle, hole, aendere, angabe, setzeAngabe, melden } from './speicher.js';
 import { lies } from './eintrag.js';
+import { istAbend, mische } from './abend.js';
 import { holeBild, bildPfade, legeBild, vergissBild, wartendeBilder, inB64 as bildInB64, ausB64 as bildAusB64 } from './bilder.js';
 
 const SCHONFRIST = 60_000; // so lange gilt nach eigenem Hochladen ein veralteter Stand von GitHub als veraltet
@@ -65,6 +66,7 @@ async function herunter() {
       const text = ausB64((await api(`/repos/${REPO}/git/blobs/${sha}`)).content);
       await aendere(pfad, (jetzt) => {
         if (!jetzt || !jetzt.wartet || jetzt.text === text) return { pfad, text, sha, wartet: false };
+        if (istAbend(pfad)) { const m = mische(text, jetzt.text); return { pfad, text: m, sha, wartet: m !== text }; }
         return { ...jetzt, konflikt: { text, sha } };
       });
       geaendert = true;
@@ -112,9 +114,12 @@ async function bilderHinauf() {
 }
 
 async function hinauf() {
+  let abendSpaeter = false;
   for (const { pfad } of (await alle()).filter((e) => e.wartet && !e.konflikt)) {
     const e = await hole(pfad);
     if (!e?.wartet || e.konflikt) continue;
+    // Am Abend ändert sich ständig etwas. Höchstens alle zehn Sekunden, sonst bremst GitHub irgendwann.
+    if (istAbend(pfad) && Date.now() - (e.hochgeladen ?? 0) < 10_000) { abendSpaeter = true; continue; }
     let antwort;
     try {
       antwort = await api(`/repos/${REPO}/contents/${pfad.split('/').map(encodeURIComponent).join('/')}`, {
@@ -134,6 +139,7 @@ async function hinauf() {
     }));
     melden({ art: 'eintraege' });
   }
+  if (abendSpaeter) bald(10_000);
 }
 
 let uhr;
@@ -199,7 +205,7 @@ export async function entscheide(pfad, welche) {
 
 export async function standText() {
   const stand = await angabe('stand');
-  const liste = await alle();
+  const liste = (await alle()).filter((e) => !istAbend(e.pfad)); // der laufende Abend gleicht sich nebenher ab
   const warten = liste.filter((e) => e.wartet).length + (await wartendeBilder()).length;
   const konflikte = liste.filter((e) => e.konflikt).length;
   const offen = warten ? `${warten} ${warten === 1 ? 'Änderung wartet' : 'Änderungen warten'}` : '';

@@ -20,12 +20,16 @@
   <button id="raeumen" class="leise" title="Alles zurück in die Hände. Nichts geht verloren." disabled>Tisch abräumen</button>
   <button id="dichte" class="leise"></button>
   <button id="licht" class="leise"></button>
+  <button id="vollbild" class="leise">Vollbild</button>
+  <button id="nachtragknopf" class="leise">Nachtrag</button>
+  <div class="furcht" role="group" aria-label="Furcht"><button id="furchtweg" aria-label="Furcht weniger">−</button><output id="furcht"></output><button id="furchtdazu" aria-label="Furcht mehr">+</button></div>
   <button id="neuekarte">+ Karte</button>
   <button id="kastenknopf" aria-expanded="false" aria-controls="seitenkasten">Kasten daneben</button>
   <a class="knopf" href="kasten.html" target="brewbox-kasten">Kasten als Fenster</a>
 </header>
 <p id="leer" hidden>Der Tisch ist leer. Tipp unten auf eine Hand, dann liegt sie hier. Ein Tipp auf eine Zeile legt nur diese Karte aus.</p>
 <div id="bogen"></div>
+<section id="nachtrag" aria-label="Nachtrag" hidden></section>
 <main id="matte"></main>
 <aside id="seitenkasten" aria-label="Kasten" hidden>
   <div class="seitenkopf"><b>Kasten</b><button id="seitenzu">Schließen</button></div>

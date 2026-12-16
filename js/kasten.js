@@ -9,6 +9,7 @@ import { tue, rueckKnopf } from './zurueck.js';
 import { zug, ziehbar, stapelBei, markiere } from './ziehen.js';
 import { ARTEN, INTERN, artVon, lies, symbol, el } from './eintrag.js';
 import { starte } from './rahmen.js';
+import { starteAbend } from './abend.js';
 
 const $ = (s) => document.querySelector(s);
 // Im Spieltisch steckt der Kasten als schmale Spalte: nur Suche und Akte, ohne die zweite Arbeitsweise.
@@ -112,5 +113,6 @@ if (await starte()) {
   rueckKnopf($('#rueck'));
   brett = vorbereiten($('#vorbereitung'), auswahl, { geaendert: zeigeAlles, zeige: (p) => { vorschau = p; vorschauStand = {}; zeigeVorschau(); } });
   bau = werkstatt($('#werkstatt'));
+  if (!nur) starteAbend();
   zeigeAlles();
 }

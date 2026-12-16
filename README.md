@@ -22,6 +22,11 @@ Karteikasten für Spielleiter: Welten bauen im Kasten, Karten ausspielen auf dem
 | `js/akte.js` | Zerlegt eine Datei verlustfrei in Felder, Vorlagen mit Fragen je Art, Verbindungen |
 | `js/schreibfeld.js` | Schreiben ohne sichtbare Zeichen: Text der Datei hin und zurück |
 | `js/bilder.js` | Bilder: verkleinern, auf dem Gerät aufheben, anzeigen |
+| `js/netz.js`, `js/landkarte.js`, `js/zoomen.js` | Beziehungsnetz aus den Akten, Landkarten mit Pins, gemeinsames Zoomen |
+| `js/abend.js` | Der laufende Abend als Datei: Tisch, Pegel, Furcht auf allen Geräten gleich |
+| `js/nachtrag.js` | Nach dem Abend: Chronik, Zustand, enthüllte Geheimnisse, Protokoll |
+| `js/skriptfeld.js` | Skripte als Bausteine bearbeiten |
+| `js/jetzt.js` | Was hängt mit den Karten auf dem Tisch zusammen? |
 | `js/ziehen.js` | Ziehen mit Maus (sofort) und Finger (nach kurzem Halten) |
 | `js/zurueck.js` | „Rückgängig“ für alle Fenster des Geräts |
 | `js/eintrag.js` | Markdown-Dateien lesen und schreiben, Kartenarten |
@@ -56,6 +61,8 @@ Für die Werkstatt, im Kopf der Datei:
 | `ort: welt/ort/name.md`, `fraktion: …` | Wo etwas liegt, wozu es gehört. Orte in Orten ergeben den Baum |
 | `verbindung1: dienst \| welt/person/name.md \| ein paar Worte` | Verbindung mit Art. Sie steht nur in einer Datei, gezeigt wird sie in beiden Akten |
 | `bild: welt/bild/name.jpg` | Bild des Eintrags. Ein neues Bild bekommt immer einen neuen Namen |
+| `zweck: Dread`, `zustand: geflohen` | Zweck einer Szene, Zustand einer Person |
+| `pin1: welt/ort/name.md \| 0.25 \| 0.5` | Pin auf einer Landkarte, als Anteil von Breite und Höhe |
 | `alias: Kurzname, Rufname` | Daran werden Namen im Text erkannt. Bei Orten steht der erste im Baum |
 | `- **Enthüllt:** Satz` unter `## Geheimnisse` | Die Spieler wissen es |
 
@@ -71,4 +78,6 @@ Nur in Skripten:
 | `varianten: A \| B` im Kopf, dann `::: A` bis `:::` | Umschalter, nur der passende Text ist zu sehen |
 | Alles nach einer Zeile `---` | „Am Tisch (nicht vorlesen)“, eingeklappt |
 
-Offene Seite, Variante und Pegel gelten nur für den Abend und nur auf diesem Gerät. Die Datei ändert sich dadurch nie.
+Variante und Pegel gelten nur für den Abend, auf allen Geräten. Die offene Seite gilt je Gerät. Die Datei der Karte ändert sich dadurch nie.
+
+`welt/abend/jetzt.md` hält Tisch, Pegel, Varianten und Furcht. Treffen hier zwei Fassungen aufeinander, gilt je Stück die spätere Änderung. `welt/netz/plaetze.md` merkt sich festgehaltene Plätze im Netz.

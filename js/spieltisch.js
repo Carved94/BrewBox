@@ -7,6 +7,9 @@ import { starte } from './rahmen.js';
 import { tue, rueckKnopf } from './zurueck.js';
 import { zug, stapelBei, markiere } from './ziehen.js';
 import { leiste } from './leiste.js';
+import { FURCHT_MAX, furcht, aendereFurcht, merkeLage, starteAbend } from './abend.js';
+import { nachtrag } from './nachtrag.js';
+import { bildElement } from './bilder.js';
 
 const $ = (s) => document.querySelector(s);
 const matte = $('#matte');
@@ -26,6 +29,73 @@ zeigeDichte();
 
 rueckKnopf($('#rueck'));
 $('#raeumen').addEventListener('click', () => tue([], () => aendereTisch(() => ({ reihe: [], lose: [] }))));
+
+// ---- Furcht, Vollbild, Nachtrag ----
+$('#furchtweg').addEventListener('click', () => aendereFurcht(-1));
+$('#furchtdazu').addEventListener('click', () => aendereFurcht(1));
+async function zeigeFurcht() {
+  const f = await furcht();
+  $('#furcht').replaceChildren(el('span', {}, 'Furcht '), el('b', {}, String(f)), el('span', {}, ` / ${FURCHT_MAX}`));
+  $('#furchtweg').disabled = f <= 0;
+  $('#furchtdazu').disabled = f >= FURCHT_MAX;
+}
+$('#vollbild').hidden = !document.documentElement.requestFullscreen;
+$('#vollbild').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()));
+document.addEventListener('fullscreenchange', () => { $('#vollbild').textContent = document.fullscreenElement ? 'Vollbild beenden' : 'Vollbild'; });
+function nachtragZu() { $('#nachtrag').hidden = true; document.body.classList.remove('imnachtrag'); zeige(); $('#nachtragknopf').focus(); }
+$('#nachtragknopf').addEventListener('click', async () => {
+  if (!$('#nachtrag').hidden) return nachtragZu();
+  if (bogen) await schlageAuf(null);
+  await nachtrag($('#nachtrag'), { zu: nachtragZu });
+  $('#nachtrag').hidden = false;
+  document.body.classList.add('imnachtrag');
+  scrollTo(0, 0);
+});
+
+// ---- Teleprompter: läuft von selbst, hält an Pausen. Die Lesezeile steht oben in der Mitte, dicht unter der Kamera. ----
+const wert = (k, sonst) => { const w = Number(localStorage.getItem(`brewbox-prompter-${k}`)); return w || sonst; };
+const prompter = { an: false, laeuft: false, tempo: wert('tempo', 4), schrift: wert('schrift', 40), ort: 0, halt: 0, vorher: 0, wach: null };
+const LESEZEILE = 0.2; // Anteil der Höhe
+function stellePrompter(neu) {
+  Object.assign(prompter, neu);
+  prompter.tempo = Math.min(12, Math.max(1, prompter.tempo)); prompter.schrift = Math.min(76, Math.max(26, prompter.schrift));
+  localStorage.setItem('brewbox-prompter-tempo', prompter.tempo); localStorage.setItem('brewbox-prompter-schrift', prompter.schrift);
+  document.body.classList.toggle('prompter', prompter.an);
+  document.documentElement.style.setProperty('--prompter', `${prompter.schrift}px`);
+  for (const [k, t] of Object.entries({ lauf: prompter.laeuft ? '⏸ Anhalten' : '▶ Laufen lassen', tempo: `Tempo ${prompter.tempo}`, prompter: prompter.an ? 'Teleprompter aus' : 'Teleprompter' })) { const n = $(`#bogen [data-p=${k}]`); if (n) n.textContent = t; }
+  if (prompter.laeuft && !prompter.wach) { prompter.vorher = 0; prompter.halt = 0; prompter.wach = navigator.wakeLock?.request('screen').catch(() => null) ?? true; requestAnimationFrame(laufe); }
+}
+function haltePrompter() { const w = prompter.wach; prompter.wach = null; if (w?.then) w.then((x) => x?.release?.()); stellePrompter({ laeuft: false }); }
+function laufe(jetzt) {
+  const r = $('#bogen .rolle');
+  if (!prompter.laeuft || !r || !prompter.an) { if (prompter.wach) haltePrompter(); return; }
+  if (Math.abs(r.scrollTop - prompter.ort) > 3) prompter.ort = r.scrollTop; // von Hand gerollt: von dort weiter
+  const dt = prompter.vorher ? Math.min(100, jetzt - prompter.vorher) : 0;
+  prompter.vorher = jetzt;
+  if (jetzt >= prompter.halt) {
+    const zeile = r.getBoundingClientRect().top + r.clientHeight * LESEZEILE, weg = (prompter.tempo * prompter.schrift * 0.22 * dt) / 1000;
+    for (const p of r.querySelectorAll('.pause')) { const o = p.getBoundingClientRect().top; if (o >= zeile && o - weg < zeile) prompter.halt = jetzt + (p.classList.contains('lang') ? 3500 : 1600); }
+    prompter.ort += weg;
+    r.scrollTop = prompter.ort;
+    if (r.scrollTop + r.clientHeight >= r.scrollHeight - 1 && weg) return haltePrompter();
+  }
+  requestAnimationFrame(laufe);
+}
+const leser = () => [
+  el('button', { 'data-p': 'prompter', 'data-k': 'p-an', onclick: () => { if (prompter.an) haltePrompter(); const r = $('#bogen .rolle'), anteil = r.scrollTop / r.scrollHeight; stellePrompter({ an: !prompter.an }); r.scrollTop = anteil * r.scrollHeight; prompter.ort = r.scrollTop; r.focus({ preventScroll: true }); } }, 'Teleprompter'),
+  el('div', { className: 'prompterknoepfe' },
+    el('button', { className: 'haupt', 'data-p': 'lauf', 'data-k': 'p-lauf', onclick: () => (prompter.laeuft ? haltePrompter() : stellePrompter({ laeuft: true, ort: $('#bogen .rolle').scrollTop })) }, '▶ Laufen lassen'),
+    el('button', { 'data-k': 'p-l', 'aria-label': 'Langsamer', onclick: () => stellePrompter({ tempo: prompter.tempo - 1 }) }, '−'), el('span', { 'data-p': 'tempo' }), el('button', { 'data-k': 'p-s', 'aria-label': 'Schneller', onclick: () => stellePrompter({ tempo: prompter.tempo + 1 }) }, '+'),
+    el('button', { 'data-k': 'p-k', 'aria-label': 'Kleinere Schrift', onclick: () => stellePrompter({ schrift: prompter.schrift - 4 }) }, 'A−'), el('button', { 'data-k': 'p-g', 'aria-label': 'Größere Schrift', onclick: () => stellePrompter({ schrift: prompter.schrift + 4 }) }, 'A+')),
+];
+addEventListener('keydown', (e) => {
+  if (!prompter.an || !bogen || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input, select, textarea')) return;
+  const tu = { ' ': () => (prompter.laeuft ? haltePrompter() : stellePrompter({ laeuft: true, ort: $('#bogen .rolle').scrollTop })), ArrowUp: () => stellePrompter({ tempo: prompter.tempo + 1 }), ArrowDown: () => stellePrompter({ tempo: prompter.tempo - 1 }), '+': () => stellePrompter({ schrift: prompter.schrift + 4 }), '-': () => stellePrompter({ schrift: prompter.schrift - 4 }), Escape: () => { haltePrompter(); stellePrompter({ an: false }); } }[e.key];
+  if (!tu) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  tu();
+});
 
 // ---- Kasten neben der Matte: derselbe Kasten, nur schmal. So gibt es Formulare und Suche am Tisch nicht doppelt. ----
 const seite = $('#seitenkasten');
@@ -78,6 +148,7 @@ function lege(pfad, eintrag, gruppe, abend) {
     ],
   });
   k.dataset.pfad = pfad;
+  if (felder.bild && !abend[pfad]?.zu) k.querySelector('.titelzeile').prepend(bildElement(felder.bild, 'kartenbild', ''));
   k.dataset.seite = [abend[pfad]?.zu, abend[pfad]?.seite, abend[pfad]?.variante].join();
   const kopf = k.querySelector('header');
   kopf.classList.add('griff');
@@ -106,7 +177,7 @@ function zeigeBogen(da, gruppen, abend) {
   const i = bogen ? reihe.findIndex((x) => gleich(x, bogen)) : -1;
   if (i < 0) bogen = null;
   document.body.classList.toggle('aufgeschlagen', !!bogen);
-  if (!bogen) { feld.replaceChildren(); return; }
+  if (!bogen) { feld.replaceChildren(); if (prompter.an) { haltePrompter(); stellePrompter({ an: false }); } return; }
   const alt = feld.querySelector('.bogen'), oben = alt?.dataset.pfad === bogen.pfad ? feld.querySelector('.rolle').scrollTop : 0;
   const randOben = feld.querySelector('.tischrand')?.scrollTop ?? 0, k = feld.contains(document.activeElement) ? document.activeElement.dataset.k ?? 'rolle' : null;
   const name = (p) => lies(da.get(p).text).felder.name || 'Ohne Namen';
@@ -114,6 +185,7 @@ function zeigeBogen(da, gruppen, abend) {
   const b = aufgeschlagen(text, {
     abend: abend[bogen.pfad],
     merke: merker(bogen.pfad),
+    leser: leser(),
     // Zur Szene gehören die Personen, die mit ihr in derselben Hand liegen.
     dabei: buehne ? reihe.filter((x) => x.hand === bogen.hand && artVon(lies(da.get(x.pfad).text).felder) === 'person').map((x) => ({ text: da.get(x.pfad).text, oeffne: () => schlageAuf(x) })) : [],
     knoepfe: [
@@ -124,6 +196,8 @@ function zeigeBogen(da, gruppen, abend) {
     ],
   });
   b.dataset.pfad = bogen.pfad;
+  const bildPfad = lies(text).felder.bild;
+  if (bildPfad) (b.querySelector('.fuehrung') ?? b.querySelector('.plan') ?? b.querySelector('.rolle')).prepend(bildElement(bildPfad, 'bogenbild', name(bogen.pfad)));
   feld.replaceChildren(
     el('nav', { className: 'tischrand', 'aria-label': 'Karten auf dem Tisch' }, ...gruppen.filter((g) => g.karten.length).flatMap((g) => [
       el('h3', {}, g.name || 'Lose Karten'),
@@ -131,6 +205,7 @@ function zeigeBogen(da, gruppen, abend) {
     ])), b);
   feld.querySelector('.rolle').scrollTop = oben;
   feld.querySelector('.tischrand').scrollTop = randOben;
+  stellePrompter(artVon(lies(text).felder) === 'skript' ? {} : { an: false, laeuft: false });
   if (k) (k === 'rolle' ? feld.querySelector('.rolle') : [...feld.querySelectorAll('[data-k]')].find((x) => x.dataset.k === k))?.focus({ preventScroll: true });
 }
 addEventListener('keydown', (e) => {
@@ -212,6 +287,8 @@ async function zeige() {
   const neu = lag && reihe.find((id) => !lag.includes(id));
   if (neu && !bogen) [...matte.children].find((g) => g.dataset.id === neu)?.scrollIntoView({ block: 'nearest' });
   lag = reihe;
+  merkeLage();
+  zeigeFurcht();
   if (fokus) { [...matte.querySelectorAll(fokus.was)].find((x) => x.closest(fokus.in)?.dataset[fokus.feld] === fokus.wert)?.focus(); fokus = null; }
 }
 
@@ -369,6 +446,7 @@ new ResizeObserver(() => document.documentElement.style.setProperty('--unten', `
 beiAenderung((w) => w.art !== 'stand' && zeige());
 if (await starte()) {
   leiste(unten, 'spieltisch');
+  starteAbend();
   await zeige();
   document.fonts.ready.then(zeige); // mit der echten Schrift passt anders viel auf eine Karte
 }

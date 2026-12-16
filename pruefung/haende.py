@@ -48,7 +48,13 @@ async def main():
     await k.click('#fensterzu'); await k.fill('#suche','Jorun Brandt'); await k.click('.treffer:has-text("Person")'); await k.wait_for_timeout(200); ok('Liegt in' in await k.inner_text('#tisch'),'Kasten kennt den Ort: '+await k.inner_text('#tisch'))
     ok(await bis(k,"document.querySelector('#stand').dataset.art==='gut'",20),'abgeglichen'); d=repo(); ok(any('/hand/am-brunnen' in x for x in d) and d['beispielwelt/hand/die-neue-tuer.md'].index('schiefen-krug')<d['beispielwelt/hand/die-neue-tuer.md'].index('jorun'),'Raster liegt im Repo')
     for s in ('normal','gross'): await t.click('#dichte'); await t.wait_for_timeout(100); await t.screenshot(path=B+s+'.png'); ok(await t.evaluate("document.documentElement.scrollWidth<=innerWidth"),'kein Querscroll '+s)
+    # Der Tisch gilt auf allen Geräten. Erst abräumen und abgleichen, damit das iPad leer beginnt.
+    await t.click('#raeumen')
+    for _ in range(300):
+      if any(p.endswith('abend/jetzt.md') and any(z.startswith('- tisch ') and z.endswith('| ;') for z in v.split('\n')) for p,v in json.load(urllib.request.urlopen('http://127.0.0.1:8902/_r')).items()): break
+      await asyncio.sleep(.1)
     c2,i=await geraet(744,1133,has_touch=True); ki=await c2.new_page(); await ki.goto(U+'kasten.html#sammlung/alle'); await ki.click('#haendeknopf'); await ki.click('#leiste button:has-text("Fertig")'); await i.goto(U+'spieltisch.html'); await ki.click('.oeffne:has-text("Licht")'); await bis(i,"document.querySelectorAll('.gruppe').length===1")
+    await i.wait_for_timeout(2500)
     cd=await c2.new_cdp_session(i); await i.bring_to_front(); q=await i.locator('.karte:has(h2:text-is("Der Keller")) .griff').bounding_box(); m=await i.locator('.karte:has(h2:text-is("Mila, die Magd"))').bounding_box()
     T=lambda a,x,y: cd.send('Input.dispatchTouchEvent',{'type':a,'touchPoints':[] if a=='touchEnd' else [{'x':x,'y':y}]})
     await T('touchStart',q['x']+40,q['y']+15)

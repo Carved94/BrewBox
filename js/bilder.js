@@ -42,6 +42,15 @@ export async function bildAdresse(pfad) {
   return adressen.get(pfad);
 }
 
+/** Ein <img>, das sich füllt, sobald das Bild da ist. Beim zweiten Mal sofort, damit beim Neuzeichnen nichts springt. */
+export function bildElement(pfad, klasse, alt) {
+  const b = new Image();
+  b.className = klasse; b.alt = alt; b.draggable = false;
+  if (adressen.has(pfad)) b.src = adressen.get(pfad);
+  else { b.hidden = true; bildAdresse(pfad).then((a) => { if (a) { b.src = a; b.hidden = false; } }); }
+  return b;
+}
+
 /** Verkleinert eine Bilddatei. Dabei fallen auch Aufnahmeort und andere Angaben aus dem Foto weg. */
 export async function verkleinere(datei, lang = LANG) {
   const adresse = URL.createObjectURL(datei);

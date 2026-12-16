@@ -24,3 +24,5 @@ Alle Farben stehen als Variablen oben in `css/brewbox.css`.
 15. **Das Skript ist ein Regiebuch.** In der Mitte steht nur, was gesprochen wird. Sprecher stehen links am Rand, Regie rechts auf Höhe der Zeile. Auf schmalen Geräten rückt beides zwischen den Text.
 16. **Jede Arbeit hat ihre Ansicht.** Beim Weltenbau stehen keine Hände im Weg, beim Vorbereiten keine Textfelder. Was man selten braucht, öffnet sich als Fenster.
 17. **Die Akte ist zum Lesen da, schreiben geht überall.** Ein Tipp auf den Text öffnet genau dieses Feld. Leere Felder stehen nicht als Kästen herum, sondern rechts unter „Fehlt noch“.
+18. **Die Linienart zeigt die Beziehung,** die Farbe hilft nur mit: Familie dick, Dienst dünn mit Pfeil, Feindschaft gestrichelt, Geheim gepunktet. Antippen macht den Rest blass.
+19. **Ein Kasten, zwei Orte.** Was am Tisch nachgeschlagen oder geändert wird, läuft im selben Kasten, nur schmal daneben.

@@ -355,12 +355,69 @@ li:is([data-haken="1"], .haken-voll)::before { content: "☑"; }
 /* Spieltisch */
 .spieltisch #leer { padding: 18vh 20px; text-align: center; font-size: 21px; color: var(--leise); }
 #matte { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px; padding: 14px; }
+/* Furcht, Nachtrag, Teleprompter */
+.furcht { display: flex; align-items: center; border: 1px solid var(--linie); border-radius: 8px; margin-left: auto; }
+.furcht button { border: 0; background: none; font-size: 24px; line-height: 1; min-width: 46px; padding: 0; }
+.furcht output { min-width: 108px; text-align: center; color: var(--leise); white-space: nowrap; }
+.furcht b { font-size: 22px; color: var(--tinte); font-variant-numeric: tabular-nums; }
+.zustandsmarke { flex: none; font-size: 15px; font-weight: 700; padding: 1px 9px; border-radius: 12px; background: var(--grund); color: var(--tinte); border: 1px solid var(--linie); }
+.kartenbild { flex: none; width: 64px; height: 64px; object-fit: cover; object-position: 50% 20%; border-radius: 8px; margin: 12px 0 4px 16px; }
+.bogenbild { display: block; max-width: 100%; max-height: 420px; border-radius: 10px; margin-bottom: 20px; }
+.imnachtrag :is(#matte, #leer, .leiste-haende, #bogen) { display: none !important; }
+#nachtrag { width: 100%; max-width: 900px; margin: 0 auto; padding: 20px 20px 60px; }
+.nachkopf { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+.nachkopf h2 { font-size: 28px; }
+.nachinhalt { display: grid; gap: 14px; }
+.nachinhalt textarea { resize: vertical; overflow: hidden; }
+.nachkarte { border: 1px solid var(--linie); border-radius: 10px; background: var(--blatt); padding: 12px 14px; display: grid; gap: 8px; }
+.nachkarte h3 { display: flex; align-items: center; gap: 9px; font-size: 20px; }
+.nachkarte h3 svg { box-sizing: content-box; width: 16px; height: 16px; padding: 4px; border-radius: 5px; background: var(--notiz); color: var(--auf-notiz); }
+.nachkarte .chips { margin: 0; }
+.geheimwahl { justify-content: flex-start; text-align: left; border-color: transparent; background: none; padding: 4px 6px; font-size: 17px; line-height: 1.35; align-items: flex-start; }
+.geheimwahl .haken { margin: 0; }
+.geheimwahl[aria-pressed=true] .haken { background: var(--haupt); color: var(--auf-haupt); border-color: var(--haupt); }
+.geheimwahl[aria-pressed=true] .haken::after { content: "✓"; }
+.nachfuss { display: flex; justify-content: flex-end; align-items: center; gap: 14px; flex-wrap: wrap; }
+.prompterknoepfe { display: none; align-items: center; gap: 6px; }
+.prompterknoepfe button { min-width: 44px; padding: 4px 12px; }
+.prompter .prompterknoepfe { display: flex; }
+.prompter :is(body > .leiste, .tischrand, .spruenge) , .spieltisch.prompter > .leiste { display: none !important; }
+.prompter #bogen { grid-template-columns: minmax(0, 1fr) !important; }
+.prompter .bogen > header { padding-block: 4px; font-size: 16px; }
+.prompter .rolle { outline: none !important; }
+.prompter .bogen h2 { font-size: 20px; }
+.prompter .buchleiste { justify-content: center; }
+.prompter .rolle { background: linear-gradient(var(--haupt), var(--haupt)) left 20% / 10px 3px no-repeat, linear-gradient(var(--haupt), var(--haupt)) right 20% / 10px 3px no-repeat; }
+.prompter .regiebuch { font-size: var(--prompter, 40px); padding: 22vh 24px 80vh; }
+.prompter .regiebuch:not(:has(.rand)) { max-width: 1100px; }
+/* Skript als Bausteine */
+.variantenzeile { display: flex; align-items: center; gap: 10px; font-weight: 400; color: var(--leise); margin: 0 0 8px; }
+.variantenzeile input { flex: 1; max-width: 480px; }
+.skriptwerkzeug { position: sticky; top: -16px; z-index: 2; background: var(--feld); padding: 8px 0; margin: 0; }
+.baustein { display: grid; grid-template-columns: 124px minmax(0, 1fr) auto 40px; gap: 8px; align-items: start; border-left: 4px solid transparent; padding: 1px 0 1px 6px; }
+.baustein[data-variante="1"] { border-color: var(--haupt); } .baustein[data-variante="2"] { border-color: var(--stimme-2); border-left-style: dashed; } .baustein[data-variante="3"] { border-color: var(--stimme-3); border-left-style: dotted; }
+.baustein select { font: 15px var(--nachschlagen); color: var(--leise); background: none; border: 1px solid transparent; border-radius: 8px; min-height: 44px; max-width: 150px; }
+.baustein select:hover, .baustein select:focus { border-color: var(--linie); background: var(--blatt); }
+.baustein textarea { font: 20px/1.5 var(--vorlesen); min-height: 44px; padding: 6px 10px; resize: none; overflow: hidden; background: none; border-color: transparent; }
+.baustein textarea:hover { border-color: var(--linie); }
+.baustein textarea:focus { border-color: var(--haupt); background: var(--blatt); }
+.baustein:is(.regie, .sprecher, .titel) textarea { font: 17px/1.45 var(--nachschlagen); }
+.baustein.regie textarea { color: var(--leise); background: var(--grund); }
+.baustein:is(.sprecher, .titel) textarea { font-weight: 700; }
+.baustein.formel textarea { border-left: 5px solid var(--szene); background: var(--warnung); }
+.baustein .heraus { border: 0; background: none; min-width: 40px; padding: 0; opacity: .5; }
+.baustein:is(:hover, :focus-within) .heraus { opacity: 1; }
+.pausenstrich { border-top: 2px dashed var(--linie); margin-top: 21px; }
+.lang .pausenstrich { border-top: 5px double var(--leise); }
+.skriptfeld > h3 { font-size: 17px; margin: 18px 0 6px; }
+.skriptfeld > textarea { resize: none; overflow: hidden; }
+@container (max-width: 620px) { .baustein { grid-template-columns: 100px minmax(0, 1fr) 40px; } .variantenwahl { grid-column: 2; grid-row: 2; } }
+.pruefen { background: var(--warnung); border-left: 4px solid var(--warnung-linie); padding: 6px 10px; margin-bottom: 10px !important; }
 #seitenkasten { position: fixed; z-index: 7; right: 0; top: 0; bottom: 0; width: min(560px, 100vw); display: flex; flex-direction: column; background: var(--grund); border-left: 2px solid var(--haupt); }
 .seitenkopf { display: flex; align-items: center; justify-content: space-between; padding: 6px 12px; border-bottom: 1px solid var(--linie); }
 #seitenkasten iframe { flex: 1; width: 100%; border: 0; }
 @media (min-width: 1100px) { .mitkasten { padding-right: 560px !important; } }
 .spieltisch .leiste .knopf { margin-left: 0; }
-#neuekarte { margin-left: auto; }
 /* Größe je Gerät: die Karten werden als Ganzes kleiner oder größer */
 :root { --mass: 1; --breite: 350px; --klein: 15px; --titel: 21px; --knopf: 42px; }
 :root[data-dichte=kompakt] { --mass: .84; --breite: 320px; --klein: 14px; --titel: 18px; --knopf: 32px; }
@@ -694,3 +751,5 @@ li:is([data-haken="1"], .haken-voll)::before { content: "☑"; }
 .gezogen { opacity: .35; }
 @media (max-width: 900px) { .kasten.session main { grid-template-columns: 270px minmax(0, 1fr); }   .session .finden { border-right: 1px solid var(--linie); } .neuehand { margin-left: 0; } }
 @media (max-width: 620px) { .kasten.session main { grid-template-columns: 1fr; overflow-y: auto; } .brettreihe { grid-template-columns: 1fr; } }
+/* Spieltisch auf dem iPad hochkant: zwei Zeilen Leiste genügen, der Kasten öffnet daneben */
+@media (max-width: 900px) { .spieltisch > .leiste > :is(h1, .knopf) { display: none; } .spieltisch > .leiste { gap: 4px 8px; } }

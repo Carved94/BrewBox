@@ -7,6 +7,7 @@ import { netz } from './netz.js';
 import { landkarte, pinsAus, setzePin } from './landkarte.js';
 import { jetztVerbunden } from './jetzt.js';
 import { felderVon, feldWert, setzeFeld, IMMER, GRUPPE, BEZIEHUNG, verbindungenAus, verbinde, loese } from './akte.js';
+import { skriptfeld } from './skriptfeld.js';
 import { alsElemente, schreibfeld } from './schreibfeld.js';
 import { bildAdresse, verkleinere, legeBild } from './bilder.js';
 import { tue } from './zurueck.js';
@@ -15,12 +16,12 @@ import { ANREDEN } from './vorbereiten.js';
 
 const SAMMLUNGEN = [
   ['person', 'Personen', ['person']], ['fraktion', 'Fraktionen', ['fraktion']], ['plot', 'Plots und Geheimnisse', ['plot']],
-  ['szene', 'Szenen und Skripte', ['szene', 'skript']], ['notiz', 'Notizen', ['notiz']], ['landkarte', 'Landkarten', ['landkarte']],
+  ['szene', 'Szenen und Skripte', ['szene', 'skript']], ['notiz', 'Notizen', ['notiz']], ['landkarte', 'Landkarten', ['landkarte']], ['protokoll', 'Abende', ['protokoll']],
 ];
 const SPAETER = [['Zeitachse', '4b'], ['Regelwerk', '5']];
 const ANLEGEN = ['person', 'ort', 'fraktion', 'plot', 'szene', 'skript', 'notiz', 'landkarte'];
 const NEU = { landkarte: 'Neue Landkarte', person: 'Neue Person', ort: 'Neuer Ort', fraktion: 'Neue Fraktion', plot: 'Neuer Plot', szene: 'Neue Szene', skript: 'Neues Skript', notiz: 'Neue Notiz' };
-const MEHRZAHL = { landkarte: 'Landkarten', person: 'Personen', ort: 'Orte', fraktion: 'Fraktionen', plot: 'Plots', szene: 'Szenen', skript: 'Skripte', notiz: 'Notizen', statblock: 'Statblöcke', encounter: 'Encounter' };
+const MEHRZAHL = { protokoll: 'Protokolle', landkarte: 'Landkarten', person: 'Personen', ort: 'Orte', fraktion: 'Fraktionen', plot: 'Plots', szene: 'Szenen', skript: 'Skripte', notiz: 'Notizen', statblock: 'Statblöcke', encounter: 'Encounter' };
 const deutsch = (a, b) => a.localeCompare(b, 'de', { numeric: true });
 const lager = (k, w) => { try { if (w === undefined) return localStorage.getItem(k); localStorage.setItem(k, w); } catch { /* ohne Speicher geht es auch */ } return null; };
 const gross = (s) => s.charAt(0).toLocaleUpperCase('de') + s.slice(1);
@@ -395,7 +396,7 @@ export function werkstatt(wurzel) {
     name.addEventListener('blur', verlassen);
     const sprung = (pfad) => (da.has(pfad) ? verweis(da.get(pfad), da.get(pfad).kurz) : null);
     const ort = sprung(f.ort), teile = [
-      el('span', {}, ARTEN[x.art].name, ...(ort ? [' in ', ort] : [])), sprung(f.fraktion), f.nummer, f.ab, f.status && gross(f.status)].filter(Boolean);
+      el('span', {}, ARTEN[x.art].name, ...(ort ? [' in ', ort] : [])), sprung(f.fraktion), f.nummer, f.ab, f.status && gross(f.status), f.zustand && el('b', {}, f.zustand)].filter(Boolean);
     const kopf = el('div', { className: 'aktenkopf', 'data-art': x.art }, el('span', { id: 'art', 'data-art': x.art }, symbol(x.art)), el('div', {}, name, el('p', { className: 'unterzeile' }, ...teile.flatMap((t, i) => (i ? [' · ', t] : [t])))));
     const konflikt = el('div', { id: 'konflikt', hidden: true });
     if (INTERN.has(x.art)) return [zurueck, kopf, konflikt, el('p', { className: 'nichts' }, 'Hände und Playmats bearbeitest du unter „Session vorbereiten“.'), fuss(x)].filter(Boolean);
@@ -412,12 +413,12 @@ export function werkstatt(wurzel) {
       const voll = felder.filter((y) => y.wert), leer = felder.filter((y) => !y.wert), haupt = felder.find((y) => !y.name && !y.eigen) ?? felder[0];
       if (x.tot && !voll.length) return null;
       const anbieten = leer.filter((y) => y.name && !y.fehlt && !x.tot);
-      if (!voll.length && !felder.some((y) => y.auswahl) && !IMMER.has(titel) && titel !== 'Text') {
+      if (!voll.length && !felder.some((y) => y.auswahl && y.fehlt) && !IMMER.has(titel) && titel !== 'Text') {
         return anbieten.length || haupt ? el('section', { className: 'aktenteil leise-teil', 'data-gruppe': titel }, el('h3', {}, titel), el('div', { className: 'chips' }, ...[haupt, ...anbieten.filter((y) => y !== haupt)].map(plus))) : null;
       }
       return el('section', { className: `aktenteil${titel === GRUPPE.SPIELER ? ' freigabe' : ''}`, 'data-gruppe': titel },
         titel === 'Text' ? null : el('h3', {}, titel === GRUPPE.SPIELER ? 'Für Spieler freigegeben' : titel),
-        ...felder.filter((y) => y.wert || y.auswahl || (y === haupt && !voll.length) || (y.schlicht)).map((y) => feld_(y, nenne())),
+        ...felder.filter((y) => y.wert || (y.auswahl && (y.fehlt || wahlAuf === `${x.pfad}|${y.k}`)) || (y === haupt && !voll.length) || (y.schlicht)).map((y) => feld_(y, nenne())),
         anbieten.length && voll.length ? el('div', { className: 'chips' }, ...anbieten.map(plus)) : null);
     };
     const plus = (y) => el('button', { className: 'plus', 'data-k': `plus:${y.k}`, title: y.frage ?? '', onclick: () => schreibe_(y.k) }, `+ ${y.name ?? (y.fehltName || 'Text')}`);
@@ -487,6 +488,7 @@ export function werkstatt(wurzel) {
     await verlassen();
     nimmBild(d, pfad);
   });
+  let wahlAuf = null; // eine leere Auswahl, die gerade gezeigt wird
   const fuss = (x) => el('div', { className: 'aktenfuss' }, x.felder.quelle ? el('span', {}, `Quelle: ${x.felder.quelle}`) : el('span'),
     el('button', { id: 'loeschen', className: 'leise', onclick: async () => {
       await sichere();
@@ -498,6 +500,12 @@ export function werkstatt(wurzel) {
   function feld_(y, nenne) {
     const tot = e.tot, name = y.name || y.gruppe;
     if (y.auswahl) return el('div', { className: 'feldblock', 'data-feld': y.k }, el('h4', {}, y.name), el('div', { className: 'chips auswahl', role: 'group', 'aria-label': y.frage }, ...y.auswahl.map((w) => el('button', { 'data-k': `wahl:${w}`, disabled: tot, 'aria-pressed': String(w === y.wert), onclick: () => setzeKopf(e, { [y.k.slice(5)]: w === y.wert ? '' : w }) }, w))));
+    if (y.schlicht && e.art === 'skript') {
+      const pfad = e.pfad, betreten = () => { schreibt ??= { pfad, k: 'ganz', basis: y.wert }; };
+      const namen = (e.felder.varianten ?? '').split('|').map((v) => v.trim()).filter(Boolean);
+      const v = el('input', { value: e.felder.varianten ?? '', disabled: tot, placeholder: 'z. B. Er lebt | Er ist tot', 'aria-label': 'Varianten, mit senkrechtem Strich getrennt', 'data-k': 'varianten', onchange: () => setzeKopf(da.get(pfad), { varianten: v.value }) });
+      return el('div', {}, el('label', { className: 'variantenzeile' }, 'Varianten', v), skriptfeld(y.wert, namen, { gesperrt: tot, betreten, geaendert: (t) => { betreten(); tippt(t); }, verlassen }));
+    }
     if (y.schlicht) { // Skripte und Regelkarten haben eigene Zeichen, ihre Bausteine kommen später
       const t = el('textarea', { id: 'text', 'aria-label': 'Text', value: y.wert, disabled: tot, 'data-k': 'text' });
       t.addEventListener('focus', () => { schreibt = { pfad: e.pfad, k: y.k, basis: y.wert, stand: t.value }; });
@@ -555,6 +563,7 @@ export function werkstatt(wurzel) {
     if (schreibt && (schreibt.pfad !== e.pfad || schreibt.k !== k)) { oeffneGleich = k; verlassen(); return; }
     const feld = felderVon(e.roh).find((f) => f.k === k);
     if (!feld) return;
+    if (feld.auswahl && !mitte.querySelector(`[data-feld="${CSS.escape(k)}"]`)) { wahlAuf = `${e.pfad}|${k}`; zeige().then(() => mitte.querySelector(`[data-feld="${CSS.escape(k)}"] button`)?.focus()); return; }
     if (feld.auswahl) { klappeZu(); const b = mitte.querySelector(`[data-feld="${CSS.escape(k)}"]`); b?.scrollIntoView({ block: 'nearest' }); b?.querySelector('button')?.focus(); return; }
     if (feld.schlicht) { $('#text')?.focus(); return; }
     let block = mitte.querySelector(`[data-feld="${CSS.escape(k)}"]`);
@@ -673,7 +682,10 @@ export function werkstatt(wurzel) {
       wahl.blur();
       if (h === '+') { stapelName = true; const f = stapelform(); wahl.replaceWith(f); f.querySelector('input').focus(); } else if (h) await tue([h], () => karteInHand(h, x.pfad));
     } }, el('option', { value: '' }, 'In einen Stapel legen …'), ...haende.sort(nachName).map((h) => { const drin = stapel.includes(h); return el('option', { value: h.pfad, disabled: drin }, `${h.name}${drin ? ' ✓' : ''}`); }), el('option', { value: '+' }, 'Neuer Stapel …'));
+    // Ein fertiger Text schreibt sich nie von selbst um. Er bekommt nur den Hinweis.
+    const pruefen = ['szene', 'skript'].includes(x.art) ? lebende().filter((y) => y.art === 'person' && y.felder.zustand && [...y.rufe, ...vornamen().filter(([, z]) => z === y).map(([n]) => n)].some((n) => new RegExp(`(?<!\\p{L})${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}s?(?!\\p{L})`, 'u').test(x.text))) : [];
     rechts.replaceChildren(...[
+      ...pruefen.map((y) => el('p', { className: 'pruefen' }, el('b', {}, 'Prüfen: '), verweis(y, y.kurz), ` ist ${y.felder.zustand}.`)),
       el('div', { className: 'rechtskopf' }, el('h2', {}, 'Hängt zusammen mit'), b.length ? el('button', { className: 'leise', 'data-k': 'aendern', 'aria-pressed': String(aendert), onclick: () => { aendert = !aendert; zeigeRechts(); } }, aendert ? 'Fertig' : 'Ändern') : null),
       b.length ? null : el('p', { className: 'frage' }, 'Noch mit nichts verbunden.'),
       ...[...nachArt].map(([a, zs]) => {

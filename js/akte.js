@@ -21,6 +21,7 @@ export const VORLAGEN = {
     { k: 'zeile:Geste', name: 'Geste', gruppe: BLICK, frage: 'Was tut sie mit den Händen?', fehlt: true },
     { k: 'zeile:Will', name: 'Will', gruppe: BLICK, frage: 'Was will sie gerade?', fehlt: true },
     teil('Aufenthalt', 'Wo trifft man sie?'),
+    { k: 'kopf:zustand', name: 'Zustand', gruppe: BLICK, auswahl: ['verwundet', 'geflohen', 'gefangen', 'verstorben'], frage: 'Was gilt gerade?' },
     { ...geheim, fehlt: true }, hinter,
     { k: 'teil:Akte/Glaubt', name: 'Glaubt', gruppe: HINTER, frage: 'Wovon ist sie überzeugt?' },
     { k: 'teil:Akte/Im Plan', name: 'Im Plan', gruppe: HINTER, frage: 'Welche Rolle spielt sie für den Plot?' }, runde, chronik, spieler,
