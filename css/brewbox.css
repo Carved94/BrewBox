@@ -822,7 +822,7 @@ li:is([data-haken="1"], .haken-voll)::before { content: "☑"; }
 }
 
 /* Zeit: Weltenuhr, Kalender, Ablaufplan. Was passiert ist, ist ein gefüllter Punkt, was ansteht ein Ring: erkennbar auch ohne Farbe. */
-.zahl { background: var(--warnung-linie); color: #2b2005; border-radius: 99px; min-width: 24px; padding: 0 7px; font-size: 15px; line-height: 24px; text-align: center; }
+.stehtzahl { background: var(--warnung-linie); color: #2b2005; border-radius: 99px; min-width: 24px; padding: 0 7px; font-size: 15px; line-height: 24px; text-align: center; }
 .uhrknopf { font-weight: 700; margin-bottom: 8px; gap: 8px; } .uhrknopf small { margin-left: auto; font-weight: 400; }
 .uhrleiste { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 12px; }
 .uhrleiste .chips { margin: 0 0 0 auto; } .uhrleiste .modus { margin: 0 !important; }

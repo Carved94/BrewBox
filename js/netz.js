@@ -146,6 +146,7 @@ export function netz(f) {
   function alleLinien() {
     const aus_ = [];
     for (const x of daten) {
+      if (!TYPEN.some(([t]) => t === x.art)) continue; // Szenen, Notizen und Ereignisse sind keine Punkte
       const schon = new Set();
       for (const v of x.verbindungen) if (da.has(v.ziel)) { aus_.push({ von: x.pfad, nach: v.ziel, art: v.art, worte: v.worte }); schon.add(v.ziel); }
       for (const k of ['fraktion', 'ort']) if (da.has(x.felder[k]) && x.felder[k] !== x.pfad) aus_.push({ von: x.pfad, nach: x.felder[k], art: 'gehoert', worte: '' });

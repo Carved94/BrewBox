@@ -44,7 +44,7 @@ async function zeigeFurcht() {
 $('#zeitknopf').addEventListener('click', async () => zeitVergeht(await weltDesAbends(), { oeffne: (p) => zeigeKasten(`akte/${p}`) }));
 async function zeigeZeit() {
   const { k, steht } = await holeLage(await weltDesAbends());
-  $('#zeitknopf').replaceChildren(el('span', {}, zeitText(k, k.tag, k.stufe)), steht.length ? el('b', { className: 'zahl', title: 'steht an' }, String(steht.length)) : '');
+  $('#zeitknopf').replaceChildren(el('span', {}, zeitText(k, k.tag, k.stufe)), steht.length ? el('b', { className: 'stehtzahl', title: 'steht an' }, String(steht.length)) : '');
 }
 $('#vollbild').hidden = !document.documentElement.requestFullscreen;
 $('#vollbild').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()));

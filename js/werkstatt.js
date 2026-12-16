@@ -259,7 +259,7 @@ export function werkstatt(wurzel) {
     const tote = liste.filter((x) => x.tot).length;
     const sammlung = (k, name, zahl, id) => el('button', { className: 'sammlung', 'data-k': `sammlung:${k}`, 'aria-current': String(z.was === 'sammlung' && z.wert === k), ...(id ? { id } : {}), onclick: () => gehe('sammlung', k) }, el('span', {}, name), ' ', el('small', {}, String(zahl)));
     links.replaceChildren(...[
-      el('button', { className: 'sammlung uhrknopf', 'data-k': 'uhr', 'aria-current': String(istUhr(z.was)), onclick: () => gehe('uhr', '') }, el('span', {}, 'Weltenuhr'), ' ', el('small', {}, zeitKurz), stehtAn ? el('b', { className: 'zahl', title: 'steht an' }, String(stehtAn)) : null),
+      el('button', { className: 'sammlung uhrknopf', 'data-k': 'uhr', 'aria-current': String(istUhr(z.was)), onclick: () => gehe('uhr', '') }, el('span', {}, 'Weltenuhr'), ' ', el('small', {}, zeitKurz), stehtAn ? el('b', { className: 'stehtzahl', title: 'steht an' }, String(stehtAn)) : null),
       el('h2', {}, 'Orte'),
       wurzeln.length ? el('ul', { className: 'baum' }, ...wurzeln.map((o) => knoten(o, 0, new Set()))) : el('p', { className: 'nichts' }, 'Noch kein Ort.'),
       el('hr'), el('h2', {}, 'Sammlungen'),
