@@ -14,11 +14,13 @@ export const ARTEN = {
   protokoll: { name: 'Protokoll', familie: 'spiel', bild: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3' },
   statblock: { name: 'Statblock', familie: 'regel', bild: 'M12 3l8 3v6q0 6-8 9-8-3-8-9V6z' },
   encounter: { name: 'Encounter', familie: 'regel', bild: 'M5 4l14 16M19 4L5 20' },
+  ereignis: { name: 'Ereignis', familie: 'spiel', bild: 'M12 3a9 9 0 1 0 .1 0M12 7v5l4 2' },
+  zeit: { name: 'Kalender', familie: 'spiel', bild: 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4' },
   netz: { name: 'Plätze im Netz', familie: 'spiel', bild: 'M6 6h.1M18 6h.1M12 18h.1M6 6l6 12 6-12z' },
   abend: { name: 'Abend', familie: 'spiel', bild: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9' },
 };
 /** Arbeitsdateien des Programms. Sie stehen in keiner Liste und keiner Suche. */
-export const INTERN = new Set(['hand', 'playmat', 'netz', 'abend']);
+export const INTERN = new Set(['hand', 'playmat', 'netz', 'abend', 'zeit']);
 
 export function lies(text) {
   const t = text.replace(/\r\n/g, '\n');

@@ -77,6 +77,10 @@ try:
   ST="document.querySelector('.exportrechts [role=status]').textContent"; klick('[data-k=kopiere]'); ok(bis(ST+".startsWith('Kopiert')"),'Text kopiert: '+js('return '+ST))
   if d.find_elements(By.CSS_SELECTOR,'[data-k=bildkopie]'): klick('[data-k=bildkopie]'); ok(bis(ST+".startsWith('Bild kopiert')"),'Bild kopiert: '+js('return '+ST))
   klick('[data-k=bilddatei]'); ok(bis(ST+".startsWith('Das Bild liegt')"),'Bild gesichert: '+js('return '+ST))
+  # Zeit
+  zu('#uhr/'); klick('[data-k=ereignisneu]'); ok(bis("document.activeElement.id==='name'"),'Ereignis: Name gleich tippbar'); tippe('Nebel steigt',Keys.ENTER); ok(in_repo(lambda r:any('name: Nebel steigt' in v for v in r.values())),'Ereignis angelegt')
+  zu('#uhr/'); klick('[data-k=zeitvergeht]'); E('.zeitfenster'); klick('[data-k=uebernehmen]'); klick('.zeitfenster .steht button','Passiert'); ok(in_repo(lambda r:'tag: 2' in r.get(W+'zeit/kalender.md','') and any('name: Nebel steigt' in v and 'stand: passiert' in v for v in r.values())),'Lange Rast, Ereignis bestätigt'); ok(bis("!document.querySelector('.zeitfenster')"),'Fenster zu')
+  for x in ('kalender','ablauf'): zu(f'#{x}/'); ok(E('.monat' if x=='kalender' else '.ablauf table') and js('return document.documentElement.scrollWidth<=innerWidth'),x); d.save_screenshot(f'/tmp/brewbox-pruefung/{art}_{x}.png')
   # Tippen und sofort die Seite wechseln. WebKit ließ dabei früher den Speicher offen liegen, und die nächste Seite blieb leer.
   d.set_script_timeout(20); haengt=fehlt=0
   for r in range(10):

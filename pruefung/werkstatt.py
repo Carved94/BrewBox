@@ -33,11 +33,11 @@ async def main():
     b=await p.chromium.launch(); err=[]
     async def geraet(w,h,**k):
       c=await b.new_context(viewport={'width':w,'height':h},**k); c.on('weberror',lambda e:err.append(str(e.error)))
-      t=await c.new_page(); await t.goto(U); await t.fill('#schluessel','gut'); await t.click('#anmeldung button'); await t.wait_for_selector('#drin:visible'); await t.goto(U+'kasten.html'); await t.wait_for_selector('#stand[data-art=gut]'); await t.wait_for_timeout(300); await t.wait_for_selector('#name'); return c,t
+      t=await c.new_page(); await t.goto(U); await t.fill('#schluessel','gut'); await t.click('#anmeldung button'); await t.wait_for_selector('#drin:visible'); await t.goto(U+'kasten.html'); await t.wait_for_selector('#stand[data-art=gut]'); await t.wait_for_timeout(300); await t.wait_for_selector('.uhrleiste'); await t.evaluate("location.hash='#akte/hafenwelt/ort/hafen.md'"); await t.wait_for_selector('#name'); return c,t
     c,k=await geraet(1422,900)
     name=lambda: k.input_value('#name')
     feld=lambda f: k.locator(f'[data-feld="{f}"]')
-    ok(await name()=='Der Hafen','öffnet mit dem obersten Ort'); ok(await k.evaluate("[...document.querySelectorAll('.ortname')].map(x=>x.textContent)")==['Hafen','Speicher'],'Baum aus Orten')
+    ok(await name()=='Der Hafen','oberster Ort'); ok(await k.evaluate("[...document.querySelectorAll('.ortname')].map(x=>x.textContent)")==['Hafen','Speicher'],'Baum aus Orten')
     d=await k.inner_text('[data-gruppe=Darin]'); ok(all(x in d for x in ('Olga Brenn','Die Flut','Speicher')),'Ortsakte zeigt alles darunter')
     await k.click('.ortname:has-text("Speicher")'); await bis(k,"document.querySelector('#name').value==='Alter Speicher'"); r=await k.inner_text('#zusammen'); ok('Olga Brenn' in r and 'Gilde' in r and 'Vorlesetext' in r,'rechts: wer hier ist und was fehlt'); ok('Ort in Hafen · Gilde der Lotsen · H2' in await k.inner_text('.unterzeile'),'Unterzeile')
     await k.click('[data-feld="zeile:Wer"] .verweis'); await bis(k,"document.querySelector('#name').value==='Olga Brenn'"); ok('Erste Nacht, Abend' in await k.inner_text('#zusammen'),'Name im Text springt, „Liegt bereit für“ stimmt')

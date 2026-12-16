@@ -43,7 +43,15 @@ export const VORLAGEN = {
     { k: 'seite:Auslöser', gruppe: 'Auslöser', frage: 'Womit beginnt es?', fehlt: true },
     { k: 'seite:Wenn die Gruppe eingreift', gruppe: 'Wenn die Gruppe eingreift', frage: 'Was ändert sich dann?', fehlt: true },
     { k: 'seite:Wenn nicht', gruppe: 'Wenn nicht', frage: 'Was passiert von allein?', fehlt: true },
+    { k: 'seite:Phasen', name: 'Phasen', gruppe: 'Countdown', frage: 'Je Zeile: wie viel noch übrig ist und was dann geschieht, etwa „3: Der Umzug beginnt“.' },
+    { k: 'seite:Ausgänge', name: 'Ausgänge', gruppe: 'Countdown', frage: 'Je Zeile ein Ausgang. Mit „2: …“ zählt er beim Würfeln doppelt.' },
     geheim, hinter, runde, chronik, spieler,
+  ],
+  ereignis: [
+    { k: `seite:${BLICK}`, gruppe: BLICK, frage: 'Was passiert, und wer ist dabei?' },
+    { k: 'seite:Wenn die Gruppe eingreift', gruppe: 'Wenn die Gruppe eingreift', frage: 'Was ändert sich dann?' },
+    { k: 'seite:Wenn nicht', gruppe: 'Wenn nicht', frage: 'Was folgt, wenn niemand etwas tut?' },
+    geheim, hinter, spieler,
   ],
   szene: [
     { k: 'zeile:Anker', name: 'Anker', gruppe: BLICK, frage: 'Der eine Gedanke, der die Szene trägt.', fehlt: true },

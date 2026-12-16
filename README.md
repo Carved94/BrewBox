@@ -2,7 +2,7 @@
 
 Karteikasten für Spielleiter: Welten bauen im Kasten, Karten ausspielen auf dem Spieltisch.
 
-**Stand:** Technik und Kartenlayout. Noch nicht das fertige Programm.
+**Stand:** Kasten, Spieltisch, Weltenuhr, Beziehungsnetz und Ausgabe für Spieler. Regelwerk und Druck von Karten fehlen noch.
 
 - Läuft komplett im Browser, ohne eigenen Server: <https://carved94.github.io/BrewBox/>
 - Die Inhalte liegen im privaten Repo `BrewBox-Daten`. **Dieses Repo ist öffentlich:** keine Schlüssel, keine Kampagnentexte, keine Regelwerksinhalte.
@@ -25,6 +25,10 @@ Karteikasten für Spielleiter: Welten bauen im Kasten, Karten ausspielen auf dem
 | `js/netz.js`, `js/landkarte.js`, `js/zoomen.js` | Beziehungsnetz aus den Akten, Landkarten mit Pins, gemeinsames Zoomen |
 | `js/abend.js` | Der laufende Abend als Datei: Tisch, Pegel, Furcht auf allen Geräten gleich |
 | `js/nachtrag.js` | Nach dem Abend: Chronik, Zustand, enthüllte Geheimnisse, Protokoll |
+| `js/zeit.js` | Kalender, Ereignisse, Countdowns, Fenster „Zeit vergeht“ und „Eingriff der Spieler“ |
+| `js/uhr.js` | Weltenuhr (Startseite), Kalender, Ablaufplan |
+| `js/fuerspieler.js` | Freigegebene Texte für Discord, als Bild oder auf Papier |
+| `js/notablage.js` | Getipptes überlebt auch das Schließen mitten im Wort |
 | `js/skriptfeld.js` | Skripte als Bausteine bearbeiten |
 | `js/jetzt.js` | Was hängt mit den Karten auf dem Tisch zusammen? |
 | `js/ziehen.js` | Ziehen mit Maus (sofort) und Finger (nach kurzem Halten) |
@@ -33,7 +37,8 @@ Karteikasten für Spielleiter: Welten bauen im Kasten, Karten ausspielen auf dem
 | `js/karte.js` | Macht aus dem Text eines Eintrags die Karte auf dem Spieltisch, klein und aufgeschlagen |
 | `DESIGN.md` | Gestaltung „Nachtpapier“ |
 | `sw.js` | Hält das Programm offline verfügbar |
-| `pruefung/los.sh` | Automatische Prüfung mit zwei simulierten Geräten |
+| `pruefung/los.sh` | Automatische Prüfung mit zwei simulierten Geräten (Chromium) |
+| `pruefung/browser.py` | Die wichtigsten Handgriffe in echtem Firefox und in WebKit, dem Kern von Safari |
 
 ## So liest die Karte den Text
 
@@ -64,6 +69,10 @@ Für die Werkstatt, im Kopf der Datei:
 | `zweck: Dread`, `zustand: geflohen` | Zweck einer Szene, Zustand einer Person |
 | `pin1: welt/ort/name.md \| 0.25 \| 0.5` | Pin auf einer Landkarte, als Anteil von Breite und Höhe |
 | `alias: Kurzname, Rufname` | Daran werden Namen im Text erkannt. Bei Orten steht der erste im Baum |
+| `tag: 3`, `stufe: 2`, `laeuft: allein` oder `gruppe`, `nach: welt/ereignis/name.md` | Ereignis: wann, ob es auf die Gruppe wartet, woran es hängt. `stufe` zählt die Tageszeiten ab 0 |
+| `stand: passiert` oder `verhindert`, `wissen: bekannt` | Entschieden, und ob die Spieler davon wissen |
+| `uhr: 3 \| 6`, `takt: tag`, `stufe` oder `hand`, `bedingung: …` | Countdown an Plot oder Fraktion, noch 3 von 6. Unter `## Phasen` steht `- 2: was dann geschieht`, unter `## Ausgänge` `- 2: zählt doppelt` |
+| `## Für Spieler`, `spielername: …` | Nur dieser Text geht hinaus, unter dieser Überschrift |
 | `- **Enthüllt:** Satz` unter `## Geheimnisse` | Die Spieler wissen es |
 
 Nur in Skripten:
@@ -80,4 +89,4 @@ Nur in Skripten:
 
 Variante und Pegel gelten nur für den Abend, auf allen Geräten. Die offene Seite gilt je Gerät. Die Datei der Karte ändert sich dadurch nie.
 
-`welt/abend/jetzt.md` hält Tisch, Pegel, Varianten und Furcht. Treffen hier zwei Fassungen aufeinander, gilt je Stück die spätere Änderung. `welt/netz/plaetze.md` merkt sich festgehaltene Plätze im Netz.
+`welt/abend/jetzt.md` hält Tisch, Pegel, Varianten und Furcht. Treffen hier zwei Fassungen aufeinander, gilt je Stück die spätere Änderung. `welt/netz/plaetze.md` merkt sich festgehaltene Plätze im Netz, jede andere Datei dort ist ein eigenes Netz mit einer Liste von Einträgen. `welt/zeit/kalender.md` hält Tag, Tageszeit und alle Namen.

@@ -1,0 +1,182 @@
+// Die Weltenuhr im Kasten: was gerade läuft, der Kalender und der Ablaufplan. Alle drei zeigen dieselben Ereignisse.
+import { symbol, el } from './eintrag.js';
+import { pinsAus } from './landkarte.js';
+import { bildElement } from './bilder.js';
+import { STAENDE, aendereKopf, anstehendes, ausPunkt, datum, datumText, dringend, eingriff, entscheideEreignis, fenster, kalenderText, kalenderAus, naechstePhase, speichereKalender, zeitText, zeitVergeht, zeitlage } from './zeit.js';
+
+const ANSICHTEN = [['uhr', 'Weltenuhr'], ['kalender', 'Kalender'], ['ablauf', 'Ablaufplan']];
+export const istUhr = (was) => ANSICHTEN.some(([k]) => k === was);
+
+/** f: oeffne(pfad), gehe(was, wert), lege(felder) legt ein Ereignis an, zeige() zeichnet neu, planVon(pfad), eingang() -> Zahl, zuletzt() -> Eintrag, abend() -> Text */
+export function weltenuhr(f) {
+  let monat = null, gewaehlt = null, reihen = 'ort', nur = '', l = null, welt = ''; // monat: [Index, Jahr] im Kalender, gewaehlt: ein Tag
+  const ereignisKnopf = (e, klasse = '') => el('button', { className: `ereignis ${e.stand || 'offen'}${e.allein ? '' : ' gruppe'}${e.pruefen ? ' pruefen' : ''} ${klasse}`, 'data-k': `e:${e.pfad}`, title: `${e.name}\n${[e.punkt == null ? 'ohne Zeitpunkt' : zeitText(l.k, e.tag, e.stufe), STAENDE[e.stand] ?? (e.allein ? 'läuft von allein' : 'wartet auf die Gruppe'), e.pruefen ? 'prüfen' : ''].filter(Boolean).join(' · ')}`, onclick: () => f.oeffne(e.pfad) },
+    el('span', { className: 'emarke', 'aria-hidden': 'true' }, e.stand === 'passiert' ? '✓' : e.stand === 'verhindert' ? '✕' : e.pruefen ? '!' : e.allein ? '▸' : '◇'), el('span', {}, e.name));
+
+  function leiste(was) {
+    const { k } = l;
+    return el('div', { className: 'uhrleiste' }, el('div', { className: 'uhrjetzt' }, el('b', {}, zeitText(k, k.tag, k.stufe)), el('small', {}, `${k.woche[datum(k, k.tag).woche]}, ${datumText(k, k.tag)}`)),
+      el('div', { className: 'modus', role: 'group', 'aria-label': 'Ansicht' }, ...ANSICHTEN.map(([a, n]) => el('button', { 'aria-pressed': String(was === a), 'data-k': `ansicht:${a}`, onclick: () => f.gehe(a, '') }, n))),
+      el('div', { className: 'chips' }, el('button', { 'data-k': 'eingriff', onclick: () => eingriff(welt) }, 'Eingriff der Spieler'), el('button', { className: 'haupt', 'data-k': 'zeitvergeht', onclick: () => zeitVergeht(welt, { oeffne: f.oeffne }) }, 'Zeit vergeht')));
+  }
+  const steht = () => (l.steht.length ? el('section', { className: 'tafel stehtan' }, el('h2', {}, 'Steht an', el('small', {}, 'Nichts geschieht, bevor du es bestätigst')), el('ul', { className: 'stehtliste' }, ...anstehendes(welt, l, { oeffne: f.oeffne, neu: f.zeige }))) : null);
+
+  // ---- Weltenuhr ----
+  function karte(liste) {
+    const da = new Map(liste.map((x) => [x.pfad, x])), karten = liste.filter((x) => x.art === 'landkarte' && x.felder.bild);
+    // Die Übersichtskarte: zuerst eine ohne Ort, sonst die mit den meisten Pins.
+    const k = karten.sort((a, b) => Number(!!a.felder.ort) - Number(!!b.felder.ort) || pinsAus(b.felder).length - pinsAus(a.felder).length)[0];
+    const unter = (ort, gesehen = new Set()) => { if (!gesehen.has(ort)) { gesehen.add(ort); for (const x of liste) if (x.art === 'ort' && x.felder.ort === ort) unter(x.pfad, gesehen); } return gesehen; };
+    const laufend = l.uhren.filter((u) => !u.fertig && !u.wartet);
+    const eiligste = (ort) => { const orte = unter(ort); return laufend.filter((u) => orte.has(u.x.felder.ort) || u.pfad === ort)[0] ?? null; };
+    if (k) {
+      return el('section', { className: 'tafel uhrkarte' }, el('h2', {}, 'Landkarte', el('small', {}, 'Zahl im Pin: was als Erstes abläuft')),
+        el('div', { className: 'uhrkartenbild' }, bildElement(k.felder.bild, '', k.name), ...pinsAus(k.felder).filter((p) => da.has(p.ziel)).map((p) => {
+          const y = da.get(p.ziel), u = eiligste(p.ziel), plan = f.planVon(p.ziel), n = el('div', { className: 'uhrpin' },
+            el('button', { className: u ? (dringend(u) ? 'eilig' : 'laeuft') : '', 'data-art': y.art, 'data-k': `pin:${p.k}`, title: u ? `${u.name}: noch ${u.rest} von ${u.lang}` : y.name, onclick: () => f.oeffne(y.pfad) }, u ? el('b', {}, String(u.rest)) : symbol(y.art), el('span', {}, y.kurz)),
+            plan && plan !== k.pfad ? el('button', { className: 'plan', 'data-k': `plan:${p.k}`, 'aria-label': `Karte von ${y.name} öffnen`, title: 'Karte davon', onclick: () => f.oeffne(plan) }, symbol('landkarte')) : null);
+          n.style.left = `${p.x * 100}%`; n.style.top = `${p.y * 100}%`;
+          return n;
+        })), el('button', { className: 'leise', 'data-k': 'kartenakte', onclick: () => f.oeffne(k.pfad) }, 'Karte bearbeiten'));
+    }
+    const orte = liste.filter((x) => x.art === 'ort').map((x) => ({ x, u: laufend.filter((u) => u.x.felder.ort === x.pfad)[0], n: l.kommt.filter((e) => e.x.felder.ort === x.pfad).length + l.steht.filter((s) => s.e?.x.felder.ort === x.pfad).length })).filter((o) => o.u || o.n).sort((a, b) => b.n - a.n);
+    return el('section', { className: 'tafel' }, el('h2', {}, 'Wo etwas ansteht'),
+      orte.length ? el('ul', { className: 'ortliste' }, ...orte.map(({ x, u, n }) => el('li', {}, el('button', { className: 'treffer', 'data-art': 'ort', 'data-k': `o:${x.pfad}`, onclick: () => f.oeffne(x.pfad) }, symbol('ort'), el('span', {}, el('b', {}, x.name), el('small', {}, [n ? `${n} ${n === 1 ? 'Ereignis' : 'Ereignisse'}` : '', u ? `${u.name}: noch ${u.rest}` : ''].filter(Boolean).join(' · '))))))) : el('p', { className: 'frage' }, 'Sobald ein Ereignis oder Countdown einen Ort hat, steht er hier.'),
+      el('button', { className: 'plus', 'data-k': 'karteneu', onclick: () => f.neueKarte() }, '+ Landkarte anlegen'));
+  }
+  function uhren() {
+    const offen = l.uhren.filter((u) => !u.fertig), naechste = l.kommt.slice(0, offen.length ? 4 : 7);
+    return el('section', { className: 'tafel' }, el('h2', {}, 'Läuft gerade'),
+      ...offen.map((u) => { const balken = el('span', {}); balken.style.width = `${(u.rest / u.lang) * 100}%`; return el('button', { className: `uhr${dringend(u) ? ' eilig' : ''}${u.wartet ? ' wartet' : ''}`, 'data-k': `u:${u.pfad}`, onclick: () => f.oeffne(u.pfad) }, el('b', {}, u.name), el('em', {}, u.wartet ? 'wartet' : `noch ${u.rest} von ${u.lang}`), u.wartet ? null : el('i', { className: 'balken' }, balken), el('small', {}, u.wartet ? `Bedingung offen: ${u.bedingung}` : `Als Nächstes: ${naechstePhase(u)}`)); }),
+      naechste.length ? el('h3', {}, 'Kommt als Nächstes') : null,
+      ...naechste.map((e) => el('div', { className: 'kommt' }, el('small', {}, zeitText(l.k, e.tag, e.stufe)), ereignisKnopf(e))),
+      offen.length || naechste.length ? null : el('p', { className: 'frage' }, 'Noch läuft nichts. Leg ein Ereignis an oder gib einem Plot einen Countdown.'),
+      el('div', { className: 'chips' }, el('button', { className: 'plus', 'data-k': 'ereignisneu', onclick: () => f.lege({ tag: l.k.tag, stufe: l.k.stufe }) }, '+ Ereignis'), el('button', { className: 'leise', 'data-k': 'alleplots', onclick: () => f.gehe('sammlung', 'plot') }, 'Alle Plots ›')));
+  }
+  function kulissen() {
+    const letzte = [...l.gewesen].sort((a, b) => (b.punkt ?? 0) - (a.punkt ?? 0)).slice(0, 8);
+    return el('section', { className: 'tafel' }, el('h2', {}, 'Hinter den Kulissen', el('small', {}, 'Antippen wechselt, ob die Spieler davon wissen')),
+      letzte.length ? el('ul', { className: 'gewesen' }, ...letzte.map((e) => el('li', {}, el('small', {}, e.tag == null ? '' : `Tag ${e.tag}`), ereignisKnopf(e, 'schlicht'), el('button', { className: `wissen${e.bekannt ? ' bekannt' : ''}`, 'aria-pressed': String(e.bekannt), 'data-k': `w:${e.pfad}`, onclick: () => aendereKopf(e.pfad, { wissen: e.bekannt ? 'verborgen' : 'bekannt' }) }, e.bekannt ? 'bekannt' : 'verborgen')))) : el('p', { className: 'frage' }, 'Was du als passiert bestätigst, sammelt sich hier.'));
+  }
+  async function weiter() {
+    const n = f.eingang(), z = f.zuletzt(), a = await f.abend();
+    return el('section', { className: 'tafel weiterarbeiten' }, el('h2', {}, 'Weiterarbeiten'),
+      el('button', { className: 'bezug', 'data-k': 'w:eingang', onclick: () => f.gehe('sammlung', 'eingang') }, n ? `Eingang: ${n} ${n === 1 ? 'Notiz' : 'Notizen'} einordnen` : 'Eingang ist leer'),
+      z ? el('button', { className: 'bezug', 'data-k': 'w:zuletzt', onclick: () => f.oeffne(z.pfad) }, `Zuletzt: ${z.name}`) : null,
+      a ? el('button', { className: 'bezug', 'data-k': 'w:abend', onclick: () => f.vorbereiten() }, `Nächster Abend: ${a}`) : null);
+  }
+
+  // ---- Kalender ----
+  function kalender(liste) {
+    const { k } = l, heute = datum(k, k.tag);
+    monat ??= [heute.monat, heute.jahr];
+    const [m, j] = monat;
+    // Erster Tag des Monats als Tag der Geschichte
+    const jahr = k.monate.reduce((s, x) => s + x.tage, 0), vorn = (x, y) => y * jahr + k.monate.slice(0, x).reduce((s, n) => s + n.tage, 0);
+    const start = vorn(m, j) - (vorn(k.erster[1] - 1, k.erster[2]) + k.erster[0] - 1) + 1, leer = datum(k, start).woche;
+    const abende = liste.filter((x) => x.art === 'protokoll' && x.felder.welttag), amTag = (t) => ({ e: l.ereignisse.filter((e) => e.tag === t), p: abende.filter((x) => Number(x.felder.welttag) === t) });
+    const blaettere = (um) => { let [a, b] = monat; a += um; if (a < 0) { a = k.monate.length - 1; b--; } if (a >= k.monate.length) { a = 0; b++; } monat = [a, b]; f.zeige(); };
+    const zellen = [...Array.from({ length: leer }, () => el('span', {})), ...Array.from({ length: k.monate[m].tage }, (_, i) => {
+      const t = start + i, { e, p } = amTag(t), war = e.filter((x) => x.stand === 'passiert').length + p.length, offen = e.filter((x) => !x.stand);
+      return el('button', { className: `tag${t === k.tag ? ' heute' : ''}${t < k.tag ? ' vorbei' : ''}${t === gewaehlt ? ' gewaehlt' : ''}`, 'data-k': `tag:${t}`, 'data-tag': t, 'aria-label': `${i + 1}. ${k.monate[m].name}, Tag ${t}${war ? `, ${war} passiert` : ''}${offen.length ? `, ${offen.length} steht an` : ''}`, onclick: () => { gewaehlt = gewaehlt === t ? null : t; f.zeige(); } },
+        el('b', {}, String(i + 1)), t === k.tag ? el('small', {}, 'heute') : null, el('span', { className: 'punkte' }, ...Array.from({ length: Math.min(3, war) }, () => el('i', { className: 'war' })), ...Array.from({ length: Math.min(3, offen.length) }, () => el('i', { className: 'frist' }))),
+        offen[0] ? el('span', { className: 'taginhalt' }, offen[0].name) : null);
+    })];
+    const gitter = el('div', { className: 'monat' }, ...k.woche.map((w) => el('span', { className: 'wtag' }, w)), ...zellen), t = gewaehlt ?? k.tag, hier = amTag(t);
+    gitter.style.gridTemplateColumns = `repeat(${k.woche.length}, minmax(0, 1fr))`;
+    return el('div', { className: 'uhrspalten kalender' }, el('section', { className: 'tafel' },
+      el('div', { className: 'monatskopf' }, el('button', { 'aria-label': 'Voriger Monat', 'data-k': 'mvor', onclick: () => blaettere(-1) }, '‹'), el('h2', {}, `${k.monate[m].name}, Jahr ${j}`), el('button', { 'aria-label': 'Nächster Monat', 'data-k': 'mnach', onclick: () => blaettere(1) }, '›'), el('button', { className: 'leise', 'data-k': 'heute', onclick: () => { monat = null; gewaehlt = null; f.zeige(); } }, 'Heute'), el('button', { className: 'leise', 'data-k': 'namen', onclick: namen }, 'Namen ändern')),
+      gitter, el('p', { className: 'frage kalenderlegende' }, el('i', { className: 'war' }), ' gespielt oder passiert ', el('i', { className: 'frist' }), ' steht an')),
+    el('section', { className: 'tafel' }, el('h2', {}, t === k.tag ? 'Heute' : `Tag ${t}`, el('small', {}, `${k.woche[datum(k, t).woche]}, ${datumText(k, t)}`)),
+      ...hier.p.map((x) => el('button', { className: 'treffer', 'data-art': 'protokoll', 'data-k': `p:${x.pfad}`, onclick: () => f.oeffne(x.pfad) }, symbol('protokoll'), el('span', {}, el('b', {}, x.name)))),
+      ...hier.e.map((e) => el('div', { className: 'kommt' }, el('small', {}, k.zeiten[e.stufe]), ereignisKnopf(e))), hier.e.length || hier.p.length ? null : el('p', { className: 'frage' }, 'An diesem Tag steht nichts.'),
+      el('button', { className: 'plus', 'data-k': 'amtag', onclick: () => f.lege({ tag: t, stufe: t === k.tag ? k.stufe : 0 }) }, '+ Ereignis an diesem Tag'),
+      l.kommt.length ? el('h3', {}, 'Kommt als Nächstes') : null, ...l.kommt.slice(0, 6).map((e) => el('div', { className: 'kommt' }, el('small', {}, `${datumText(k, e.tag)}, ${k.zeiten[e.stufe]}`), ereignisKnopf(e)))));
+  }
+  function namen() {
+    const { k } = l, feld = (n, w, r) => el('textarea', { rows: r, value: w, 'aria-label': n, spellcheck: false });
+    const monate = feld('Monate', k.monate.map((m) => `${m.name} ${m.tage}`).join('\n'), 8), woche = feld('Wochentage', k.woche.join('\n'), 7), zeiten = feld('Tageszeiten', k.zeiten.join('\n'), 4);
+    const [t0, m0, j0] = k.erster, zahl = (n, w) => el('input', { type: 'number', value: w, 'aria-label': n }), et = zahl('Tag im Monat', t0), em = zahl('Welcher Monat', m0), ej = zahl('Jahr', j0), meldung = el('p', { className: 'frage', role: 'status' });
+    const { zu } = fenster('Kalender der Welt', el('div', { className: 'zeitinhalt' }, el('p', { className: 'frage' }, 'Eine Zeile je Name. Umbenennen ist gefahrlos, das Programm zählt innen nur Tage.'),
+      el('div', { className: 'namensfelder' }, el('label', {}, 'Monate, dahinter ihre Länge', monate), el('label', {}, 'Wochentage', woche), el('label', {}, 'Tageszeiten, die erste ist der Morgen', zeiten)),
+      el('label', {}, 'Tag 1 eurer Geschichte ist der'), el('div', { className: 'ersterTag' }, et, ' . Tag im ', em, ' . Monat, Jahr ', ej), meldung,
+      el('button', { className: 'haupt gross', 'data-k': 'kalendersichern', onclick: async () => {
+        const z = (t) => t.value.split('\n').map((x) => x.replace(/[|=]/g, ' ').trim()).filter(Boolean), ms = z(monate).map((x) => { const r = x.match(/^(.*?)\s+(\d+)$/); return r ? { name: r[1], tage: Math.min(400, Math.max(1, Number(r[2]))) } : { name: x, tage: 28 }; });
+        if (!ms.length || !z(woche).length || !z(zeiten).length) { meldung.textContent = 'Es braucht mindestens einen Monat, einen Wochentag und eine Tageszeit.'; return; }
+        const mon = Math.min(ms.length, Math.max(1, Number(em.value) || 1));
+        const neu = kalenderAus(kalenderText({ ...k, monate: ms, woche: z(woche), zeiten: z(zeiten), erster: [Math.min(ms[mon - 1].tage, Math.max(1, Number(et.value) || 1)), mon, Number(ej.value) || 0] }));
+        monat = null;
+        await speichereKalender(welt, neu);
+        zu();
+      } }, 'Sichern')));
+  }
+
+  // ---- Ablaufplan: Zeilen sind Orte oder Plots, Spalten die Zeitpunkte, an denen etwas liegt ----
+  function ablauf(liste) {
+    const { k } = l, da = new Map(liste.map((x) => [x.pfad, x])), plots = (e) => e.x.verbindungen.map((v) => v.ziel).filter((p) => da.get(p)?.art === 'plot');
+    const zeilenVon = (e) => { const z = reihen === 'ort' ? [e.x.felder.ort].filter((p) => da.has(p)) : plots(e); return z.length ? z : ['']; };
+    const spalten = [...new Set([...l.ereignisse.map((e) => e.punkt).filter((p) => p != null), l.jetzt])].sort((a, b) => a - b), ohne = l.ereignisse.some((e) => e.punkt == null);
+    const zeilen = new Map();
+    for (const e of l.ereignisse) for (const z of zeilenVon(e)) { if (!zeilen.has(z)) zeilen.set(z, []); zeilen.get(z).push(e); }
+    const erstes = (es) => Math.min(...es.map((e) => e.punkt ?? Infinity)), sicht = [...zeilen].filter(([z]) => !nur || z === nur).sort((a, b) => Number(!a[0]) - Number(!b[0]) || erstes(a[1]) - erstes(b[1]) || (da.get(a[0])?.name ?? '').localeCompare(da.get(b[0])?.name ?? '', 'de'));
+    if (nur && !zeilen.has(nur)) nur = '';
+    const tage = [];
+    for (const p of spalten) { const [t] = ausPunkt(k, p); if (tage.at(-1)?.t === t) tage.at(-1).n++; else tage.push({ t, n: 1 }); }
+    const schalter = (w, n) => el('button', { 'aria-pressed': String(reihen === w), 'data-k': `reihen:${w}`, onclick: () => { reihen = w; nur = ''; f.zeige(); } }, n);
+    const wahl = el('select', { 'aria-label': reihen === 'ort' ? 'Welcher Ort' : 'Welcher Plot', 'data-k': 'ablaufnur', onchange: () => { nur = wahl.value; wahl.blur(); f.zeige(); } }, el('option', { value: '' }, reihen === 'ort' ? 'Alle Orte' : 'Alle Plots'), ...[...zeilen.keys()].filter(Boolean).map((z) => el('option', { value: z }, da.get(z).name)));
+    wahl.value = nur;
+    return el('section', { className: 'tafel ablauf' }, el('div', { className: 'ablaufkopf' }, el('div', { className: 'modus', role: 'group', 'aria-label': 'Zeilen' }, schalter('ort', 'Nach Ort'), schalter('plot', 'Nach Plot')), wahl, el('button', { className: 'plus', 'data-k': 'ablaufneu', onclick: () => f.lege({ tag: k.tag, stufe: k.stufe, ...(nur && reihen === 'ort' ? { ort: nur } : {}) }, nur && reihen === 'plot' ? nur : null) }, '+ Ereignis'),
+      el('p', { className: 'frage ablauflegende' }, '▸ läuft von allein   ◇ wartet auf die Gruppe   ✓ passiert   ✕ ausgefallen   ! prüfen')),
+    l.ereignisse.length ? el('div', { className: 'ablaufrolle', tabIndex: 0, 'aria-label': 'Ablaufplan, seitlich verschiebbar' }, el('table', {},
+      el('thead', {}, el('tr', {}, el('td', { rowSpan: 2 }), ...tage.map(({ t, n }) => el('th', { colSpan: n, scope: 'colgroup', className: t === k.tag ? 'heute' : '' }, `Tag ${t}`, el('small', {}, ` ${datumText(k, t)}`))), ohne ? el('th', { rowSpan: 2 }, 'Ohne Zeit') : null),
+        el('tr', {}, ...spalten.map((p) => el('th', { scope: 'col', className: p === l.jetzt ? 'jetzt' : '' }, k.zeiten[ausPunkt(k, p)[1]], p === l.jetzt ? el('b', {}, 'jetzt') : null)))),
+      el('tbody', {}, ...sicht.map(([z, es]) => el('tr', {}, el('th', { scope: 'row' }, z ? el('button', { className: 'bezug', 'data-art': da.get(z).art, 'data-k': `z:${z}`, onclick: () => f.oeffne(z) }, symbol(da.get(z).art), el('span', {}, da.get(z).kurz)) : el('span', { className: 'frage' }, reihen === 'ort' ? 'Ohne Ort' : 'Ohne Plot')),
+        ...[...spalten, ...(ohne ? [null] : [])].map((p) => el('td', { className: p === l.jetzt ? 'jetzt' : p != null && p < l.jetzt ? 'vorbei' : '' }, ...es.filter((e) => e.punkt === p).map((e) => ereignisKnopf(e))))))))) : el('p', { className: 'frage' }, 'Noch kein Ereignis. Der Plan füllt sich mit allem, was du mit einem Zeitpunkt anlegst.'));
+  }
+
+  // ---- In der Akte: Wann und Countdown ----
+  const wahlknoepfe = (name, werte, ist, tu) => el('div', { className: 'chips auswahl', role: 'group', 'aria-label': name }, el('span', {}, name), ...werte.map(([w, t]) => el('button', { 'aria-pressed': String(ist === w), 'data-k': `${name}:${w}`, onclick: () => tu(w) }, t)));
+  function zeitblock(x) {
+    const e = l.ereignisse.find((y) => y.pfad === x.pfad);
+    if (!e) return null;
+    const { k } = l, setze = (neu) => aendereKopf(x.pfad, neu);
+    const tag = el('input', { type: 'number', inputMode: 'numeric', value: e.tag ?? '', placeholder: 'offen', 'aria-label': 'Tag', 'data-k': 'ereignistag', onchange: () => setze({ tag: tag.value.trim(), stufe: e.stufe }) });
+    const stufe = el('select', { 'aria-label': 'Tageszeit', 'data-k': 'ereignisstufe', onchange: () => setze({ stufe: stufe.value, ...(e.tag == null ? { tag: k.tag } : {}) }) }, ...k.zeiten.map((z, i) => el('option', { value: i }, z)));
+    stufe.value = String(e.stufe);
+    const nach = el('select', { 'aria-label': 'Erst nach', 'data-k': 'ereignisnach', onchange: () => setze({ nach: nach.value, geprueft: '' }) }, el('option', { value: '' }, 'hängt an nichts'), ...l.ereignisse.filter((y) => y !== e && y.nach !== e.pfad).map((y) => el('option', { value: y.pfad }, `${y.tag == null ? '' : `Tag ${y.tag}: `}${y.name}`)));
+    nach.value = e.nach;
+    return el('section', { className: 'aktenteil zeitblock', 'data-gruppe': 'Wann' }, el('h3', {}, 'Wann'),
+      e.pruefen ? el('p', { className: 'pruefen' }, el('b', {}, 'Prüfen: '), `„${e.vorher.name}“ ist ausgefallen. Passiert das hier trotzdem? `, el('span', { className: 'chips' }, el('button', { 'data-k': 'bleibtso', onclick: () => setze({ geprueft: 'ja' }) }, 'Ja, bleibt'), el('button', { 'data-k': 'faelltaus', onclick: () => entscheideEreignis(e, 'verhindert') }, 'Nein, fällt aus'))) : null,
+      el('div', { className: 'wann' }, 'Tag ', tag, stufe, e.tag == null ? null : el('small', {}, datumText(k, e.tag))),
+      wahlknoepfe('Läuft', [['allein', 'von allein'], ['gruppe', 'wartet auf die Gruppe']], e.allein ? 'allein' : 'gruppe', (w) => setze({ laeuft: w })),
+      wahlknoepfe('Stand', [['', 'steht aus'], ['passiert', 'passiert'], ['verhindert', 'ausgefallen']], e.stand, (w) => setze({ stand: w })),
+      wahlknoepfe('Die Spieler', [['verborgen', 'wissen nichts'], ['bekannt', 'wissen davon']], e.bekannt ? 'bekannt' : 'verborgen', (w) => setze({ wissen: w })),
+      el('label', { className: 'nachwahl' }, 'Erst nach', nach),
+      ...l.ereignisse.filter((y) => y.nach === e.pfad).map((y) => el('div', { className: 'kommt' }, el('small', {}, 'danach'), ereignisKnopf(y))));
+  }
+  function uhrblock(x) {
+    const u = l.uhren.find((y) => y.pfad === x.pfad), setze = (neu) => aendereKopf(x.pfad, neu);
+    if (!u) return el('section', { className: 'aktenteil leise-teil', 'data-gruppe': 'Countdown' }, el('h3', {}, 'Countdown'), el('div', { className: 'chips' }, el('span', {}, 'Starten mit'), ...[3, 4, 6, 8, 12].map((n) => el('button', { className: 'plus', 'data-k': `uhr:${n}`, onclick: () => setze({ uhr: `${n} | ${n}`, takt: x.felder.takt ?? 'tag', uhrende: '', phasenda: '' }) }, String(n)))));
+    const stelle = (n) => setze({ uhr: `${Math.min(u.lang, Math.max(0, n))} | ${u.lang}` });
+    const bed = el('input', { value: u.bedingung, placeholder: 'Läuft sofort. Oder: erst wenn …', 'aria-label': 'Bedingung', 'data-k': 'uhrbedingung', autocomplete: 'off', onchange: () => setze({ bedingung: bed.value.trim(), bedingungda: '' }), onkeydown: (ev) => { if (ev.key === 'Enter') bed.blur(); } });
+    return el('section', { className: `aktenteil uhrblock${dringend(u) ? ' eilig' : ''}`, 'data-gruppe': 'Countdown' }, el('h3', {}, 'Countdown', u.fertig ? el('small', {}, ' beendet') : null),
+      el('div', { className: 'felderuhr', role: 'group', 'aria-label': `Noch ${u.rest} von ${u.lang}` }, el('button', { 'aria-label': 'Einen Schritt weniger Zeit', 'data-k': 'uhrweg', onclick: () => stelle(u.rest - 1) }, '−'), ...Array.from({ length: u.lang }, (_, i) => el('button', { className: i < u.rest ? 'voll' : '', 'aria-label': `Noch ${i + 1}`, title: u.phasen.find((p) => p.bei === i)?.text ?? '', 'data-k': `uhrfeld:${i}`, onclick: () => stelle(i + 1 === u.rest ? i : i + 1) })), el('button', { 'aria-label': 'Einen Schritt mehr Zeit', 'data-k': 'uhrdazu', onclick: () => stelle(u.rest + 1) }, '+'), el('b', {}, `noch ${u.rest} von ${u.lang}`)),
+      wahlknoepfe('Rückt', [['tag', 'je Tag'], ['stufe', 'je Tageszeit'], ['hand', 'nur von Hand']], u.takt, (w) => setze({ takt: w })),
+      el('label', { className: 'nachwahl' }, 'Wartet, bis', bed), u.bedingung ? wahlknoepfe('Bedingung', [['', 'noch offen'], ['ja', 'erfüllt, läuft']], u.wartet ? '' : 'ja', (w) => setze({ bedingungda: w })) : null,
+      el('div', { className: 'chips' }, u.fertig ? el('button', { 'data-k': 'uhrneu', onclick: () => setze({ uhr: `${u.lang} | ${u.lang}`, uhrende: '', phasenda: '' }) }, 'Neu starten') : el('button', { 'data-k': 'uhrende', onclick: () => setze({ uhrende: 'ja' }) }, 'Beenden'), el('button', { className: 'leise', 'data-k': 'uhrloeschen', onclick: () => setze({ uhr: '', takt: '', bedingung: '', bedingungda: '', phasenda: '', uhrende: '' }) }, 'Countdown entfernen')));
+  }
+
+  return {
+    /** Vor jedem Zeichnen: rechnet die Lage der Welt neu. */
+    rechne(liste, kalendertext, w) { if (w !== welt) { monat = gewaehlt = null; nur = ''; } welt = w; l = zeitlage(liste, kalendertext); return l; },
+    async zeige(was, liste) {
+      const kopf = leiste(was);
+      if (was === 'kalender') return [kopf, steht(), kalender(liste)].filter(Boolean);
+      if (was === 'ablauf') return [kopf, ablauf(liste)];
+      return [kopf, steht(), el('div', { className: 'uhrspalten' }, karte(liste), uhren(), kulissen(), await weiter())].filter(Boolean);
+    },
+    /** Für „Zum Jetzt“ am Tisch. */
+    alsNaechstes: () => { const n = l.kommt.filter((e) => e.allein).slice(0, 5); return [steht(), n.length ? el('h3', {}, 'Als Nächstes, wenn niemand eingreift') : null, ...n.map((e) => el('div', { className: 'kommt' }, el('small', {}, zeitText(l.k, e.tag, e.stufe)), ereignisKnopf(e)))].filter(Boolean); },
+    zeitblock, uhrblock,
+  };
+}

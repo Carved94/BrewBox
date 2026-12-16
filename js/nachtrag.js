@@ -3,6 +3,7 @@ import { hole, sichtbare, angabe, setzeAngabe } from './speicher.js';
 import { speichere } from './abgleich.js';
 import { ARTEN, artVon, lies, schreibe, symbol, el } from './eintrag.js';
 import { feldWert, setzeFeld, felderVon, VORLAGEN } from './akte.js';
+import { holeLage } from './zeit.js';
 import { dabeigewesen, neuerAbend, weltDesAbends } from './abend.js';
 
 export const ZUSTAENDE = ['verwundet', 'geflohen', 'gefangen', 'verstorben'];
@@ -57,7 +58,7 @@ export async function nachtrag(wurzel, { zu }) {
     let pfad = `${welt}/protokoll/${tag}.md`;
     for (let i = 2; await hole(pfad); i++) pfad = `${welt}/protokoll/${tag}-${i}.md`;
     const text = [entwurf.abend?.trim(), entwurf.spieler?.trim() && `## Für Spieler\n\n${entwurf.spieler.trim().replace(/^#{1,6} +(.+)$/gm, '**$1**')}`, (zeilen.length || karten.length) && entwurf.spieler?.trim() && '## Für dich', zeilen.length ? `### Was passiert ist\n\n${zeilen.join('\n')}` : '', karten.length ? `### Wer und was dabei war\n\n${karten.map((x) => `- ${x.felder.name}`).join('\n')}` : ''].filter(Boolean).join('\n\n');
-    await speichere(pfad, schreibe({ felder: { art: 'protokoll', name: `Abend vom ${datum}`, tag }, text }));
+    await speichere(pfad, schreibe({ felder: { art: 'protokoll', name: `Abend vom ${datum}`, tag, welttag: (await holeLage(welt)).k.tag }, text }));
     clearTimeout(uhr);
     await setzeAngabe('nachtrag', {});
     await neuerAbend();

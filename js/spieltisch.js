@@ -9,6 +9,8 @@ import { zug, stapelBei, markiere } from './ziehen.js';
 import { leiste } from './leiste.js';
 import { FURCHT_MAX, furcht, aendereFurcht, merkeLage, starteAbend } from './abend.js';
 import { nachtrag } from './nachtrag.js';
+import { weltDesAbends } from './abend.js';
+import { holeLage, zeitText, zeitVergeht } from './zeit.js';
 import { bildElement } from './bilder.js';
 
 const $ = (s) => document.querySelector(s);
@@ -38,6 +40,11 @@ async function zeigeFurcht() {
   $('#furcht').replaceChildren(el('span', {}, 'Furcht '), el('b', {}, String(f)), el('span', {}, ` / ${FURCHT_MAX}`));
   $('#furchtweg').disabled = f <= 0;
   $('#furchtdazu').disabled = f >= FURCHT_MAX;
+}
+$('#zeitknopf').addEventListener('click', async () => zeitVergeht(await weltDesAbends(), { oeffne: (p) => zeigeKasten(`akte/${p}`) }));
+async function zeigeZeit() {
+  const { k, steht } = await holeLage(await weltDesAbends());
+  $('#zeitknopf').replaceChildren(el('span', {}, zeitText(k, k.tag, k.stufe)), steht.length ? el('b', { className: 'zahl', title: 'steht an' }, String(steht.length)) : '');
 }
 $('#vollbild').hidden = !document.documentElement.requestFullscreen;
 $('#vollbild').addEventListener('click', () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen()));
@@ -289,6 +296,7 @@ async function zeige() {
   lag = reihe;
   merkeLage();
   zeigeFurcht();
+  zeigeZeit();
   if (fokus) { [...matte.querySelectorAll(fokus.was)].find((x) => x.closest(fokus.in)?.dataset[fokus.feld] === fokus.wert)?.focus(); fokus = null; }
 }
 

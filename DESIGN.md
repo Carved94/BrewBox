@@ -26,3 +26,11 @@ Alle Farben stehen als Variablen oben in `css/brewbox.css`.
 17. **Die Akte ist zum Lesen da, schreiben geht überall.** Ein Tipp auf den Text öffnet genau dieses Feld. Leere Felder stehen nicht als Kästen herum, sondern rechts unter „Fehlt noch“.
 18. **Die Linienart zeigt die Beziehung,** die Farbe hilft nur mit: Familie dick, Dienst dünn mit Pfeil, Feindschaft gestrichelt, Geheim gepunktet. Antippen macht den Rest blass.
 19. **Ein Kasten, zwei Orte.** Was am Tisch nachgeschlagen oder geändert wird, läuft im selben Kasten, nur schmal daneben.
+
+## Beziehungen und Zeit
+
+- **Ein Bild beantwortet eine Frage.** Überblick: Wer steht zu wem? Rund um: Was hängt an dieser Person? Eigenes Netz: Wer zählt bei diesem Anlass? Alles auf einmal ist nie der Anfang.
+- Verstorbene sind hohl, gestrichelt und durchgestrichen. Linien tragen Worte erst, wenn jemand ausgewählt ist.
+- Was passiert ist, ist ein gefüllter Punkt, was ansteht ein eckiger Ring. Ereignisse tragen ein Zeichen: ▸ läuft von allein, ◇ wartet auf die Gruppe, ✓ passiert, ✕ ausgefallen, ! prüfen.
+- Countdowns zeigen, was noch übrig ist. Im letzten Drittel wird der Balken gestreift.
+- Das Blatt für Spieler ist hell und in Vorleseschrift: Es sieht aus wie Papier, nicht wie das Programm.
