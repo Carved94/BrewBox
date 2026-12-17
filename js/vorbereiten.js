@@ -1,7 +1,7 @@
 // „Session vorbereiten“: links alle Einträge, rechts die Hände der Playmat als Spalten. Hier wird verteilt, am Tisch wird angeordnet.
 import { sichtbare } from './speicher.js';
 import { ARTEN, INTERN, artVon, lies, symbol, el } from './eintrag.js';
-import { ALLE, spaltenAus, reihum, karteInHand, nimmAusHand, neueHand, alleHaende, allePlaymats, playmat, waehlePlaymat, abschnitteAus } from './haende.js';
+import { ALLE, spaltenAus, reihum, karteInHand, nimmAusHand, neueHand, alleHaende, allePlaymats, playmat, waehlePlaymat, abschnitteAus, tischPlaymat, legeAuf, weltname } from './haende.js';
 import { tue } from './zurueck.js';
 import { zug, ziehbar } from './ziehen.js';
 import { istRegelwerk } from './regeln.js';
@@ -16,13 +16,13 @@ function rufnamen(eintraege) {
 const maskiere = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * auswahl: Set der links gewählten Pfade. f.geaendert() nach dem Verteilen, f.zeige(pfad) für die Vorschau.
+ * auswahl: Set der links gewählten Pfade. f.welt() ist die Welt, für die vorbereitet wird. f.geaendert() nach dem Verteilen, f.zeige(pfad) für die Vorschau.
  */
 export function vorbereiten(wurzel, auswahl, f) {
   const wahl = el('select', { 'aria-label': 'Playmat wählen', onchange: () => { const w = wahl.value; wahl.blur(); waehlePlaymat(w); } });
   const stand = el('span', { className: 'verteilt', role: 'status' });
   const zwecke = el('span', { className: 'verteilt zwecke' });
-  const brett = el('div', { className: 'brett' });
+  const brett = el('div', { className: 'brett' }), anderswo = el('p', { className: 'anderswo', hidden: true, role: 'status' });
   const feld = el('input', { placeholder: 'Neue Hand, z. B. Tag 3', 'aria-label': 'Name der neuen Hand', autocomplete: 'off' });
   const anlegen = el('button', { className: 'haupt' });
   const neu = el('form', { className: 'neuehand', onsubmit: async (e) => {
@@ -35,7 +35,7 @@ export function vorbereiten(wurzel, auswahl, f) {
     await tue(p ? [p.pfad] : [], () => neueHand(name, karten.reduce((s, k, i) => { (s[i % 3] ??= []).push(k); return s; }, [])));
     f.geaendert();
   } }, feld, anlegen);
-  wurzel.replaceChildren(el('div', { className: 'brettkopf' }, wahl, stand, zwecke, neu), brett);
+  wurzel.replaceChildren(el('div', { className: 'brettkopf' }, wahl, stand, zwecke, neu), anderswo, brett);
 
   async function lege(hand, karten) {
     auswahl.clear();
@@ -45,10 +45,12 @@ export function vorbereiten(wurzel, auswahl, f) {
 
   async function zeige() {
     if (zug.aktiv || wurzel.hidden) return;
-    const [liste, haende, playmats, p] = await Promise.all([sichtbare(), alleHaende(), allePlaymats(), playmat()]);
+    const [liste, haende, playmats, p] = await Promise.all([sichtbare(), alleHaende(), allePlaymats(), playmat()]), welt = f.welt(), amTisch = await tischPlaymat(), fremd = amTisch && amTisch.pfad.split('/')[0] !== welt ? await weltname(amTisch.pfad.split('/')[0]) : '';
     if (zug.aktiv) return;
+    anderswo.hidden = !fremd;
+    anderswo.replaceChildren(...(fremd ? [`Auf dem Spieltisch liegt gerade „${amTisch.felder.name || 'Playmat'}“ aus ${fremd}. Deine Vorbereitung hier stört das nicht.`, p ? el('button', { 'data-k': 'auflegen', onclick: () => tue([], () => legeAuf(p.pfad)) }, `„${p.felder.name || 'Playmat'}“ auf den Spieltisch`) : ''] : []));
     const da = new Map(liste.map((e) => { const { felder, text } = lies(e.text); return [e.pfad, { pfad: e.pfad, text, art: artVon(felder), name: felder.name || 'Ohne Namen' }]; }));
-    const karten = rufnamen([...da.values()].filter((e) => !INTERN.has(e.art) && !istRegelwerk(e.pfad) && (!p || e.pfad.split('/')[0] === p.pfad.split('/')[0]))), nachPfad = new Map(haende.map((h) => [h.pfad, h]));
+    const karten = rufnamen([...da.values()].filter((e) => !INTERN.has(e.art) && !istRegelwerk(e.pfad) && e.pfad.split('/')[0] === welt)), nachPfad = new Map(haende.map((h) => [h.pfad, h]));
     const abschnitte = (p ? abschnitteAus(liste.find((e) => e.pfad === p.pfad).text) : [{ name: '', haende: haende.map((h) => h.pfad) }])
       .map((a) => ({ ...a, haende: a.haende.filter((h) => nachPfad.has(h)) })).filter((a) => a.haende.length);
     wahl.replaceChildren(...playmats.map((x) => el('option', { value: x.pfad }, x.felder.name || 'Playmat')), el('option', { value: ALLE }, 'Alle Hände'));
@@ -81,7 +83,7 @@ export function vorbereiten(wurzel, auswahl, f) {
     };
     const oben = brett.scrollTop;
     brett.replaceChildren(...abschnitte.map((a) => el('div', { className: 'brettteil', 'data-zahl': String(Math.min(8, a.haende.length)) }, a.name ? el('h2', {}, a.name) : null, el('div', { className: 'brettreihe' }, ...a.haende.map(spalte)))),
-      ...(abschnitte.length ? [] : [el('p', { className: 'nichts' }, 'Diese Playmat hat noch keine Hände. Leg oben die erste an.')]));
+      ...(abschnitte.length ? [] : [el('p', { className: 'nichts' }, p ? 'Diese Playmat hat noch keine Hände. Leg oben die erste an.' : 'In dieser Welt gibt es noch keine Hände. Leg oben die erste an.')]));
     brett.scrollTop = oben;
   }
 

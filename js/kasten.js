@@ -1,6 +1,6 @@
 // Der Kasten hat zwei Arbeitsweisen: „Welt bauen“ ist die Werkstatt, „Session vorbereiten“ verteilt Karten auf Hände.
 import { alle, hole, imKorb, beiAenderung } from './speicher.js';
-import { tisch, alleHaende, spaltenAus, karteInHand, playmat } from './haende.js';
+import { tisch, alleHaende, spaltenAus, karteInHand, bindeWelt } from './haende.js';
 import { leiste } from './leiste.js';
 import { vorbereiten, verteilung } from './vorbereiten.js';
 import { werkstatt } from './werkstatt.js';
@@ -25,11 +25,11 @@ const modus = () => (!nur && localStorage.getItem('brewbox-modus') === 'session'
 async function zeigeListe() {
   if (zug.aktiv || modus() !== 'session') return;
   const suche = $('#suche').value.trim().toLocaleLowerCase('de');
-  const t = await tisch(), haende = await alleHaende(), p = await playmat(), wo = await verteilung();
+  const t = await tisch(), haende = await alleHaende(), welt = bau?.welt(), wo = await verteilung();
   const liegen = new Set([...t.reihe, ...t.lose.flat(), ...haende.filter((h) => t.reihe.includes(h.pfad)).flatMap((h) => spaltenAus(h.text).flat())]);
   // Treffer im Namen zuerst, bloße Erwähnungen danach.
   const rang = (e) => { const n = (e.felder.name ?? '').toLocaleLowerCase('de').indexOf(suche); return n === 0 ? 0 : n > 0 ? 1 : 2; };
-  const eintraege = (await alle()).filter((e) => !imKorb(e.text) && (!p || istRegelwerk(e.pfad) || e.pfad.split('/')[0] === p.pfad.split('/')[0])) // Welten bleiben getrennt
+  const eintraege = (await alle()).filter((e) => !imKorb(e.text) && (istRegelwerk(e.pfad) || e.pfad.split('/')[0] === welt)) // Welten bleiben getrennt
     .map((e) => ({ ...e, ...lies(e.text), roh: e.text, art: artVon(lies(e.text).felder) })).filter((e) => !INTERN.has(e.art));
   const treffer = eintraege
     .filter((e) => !suche || (istRegelwerk(e.pfad) ? e.felder.name ?? '' : e.roh).toLocaleLowerCase('de').includes(suche))
@@ -78,7 +78,7 @@ async function zeigeAlles() {
   // Die Suche gibt es nur einmal, sie zieht mit um. Alles andere bleibt in beiden Arbeitsweisen an seinem Platz.
   const platz = session ? $('.finden') : $('#suchplatz');
   if ($('#suche').parentElement !== platz) platz.prepend($('#suche'));
-  if (session) $('#mitte').replaceChildren();
+  if (session) { $('#mitte').replaceChildren(); await bau?.lade(); } // die Vorbereitung folgt der gewählten Welt
   await Promise.all(session ? [zeigeListe(), brett?.zeige(), zeigeVorschau()] : [bau?.zeige()]);
 }
 document.querySelectorAll('[data-modus]').forEach((b) => b.addEventListener('click', () => stelleModus(b.dataset.modus)));
@@ -114,8 +114,9 @@ let brett, bau;
 beiAenderung((w) => { if (w.art !== 'stand') zeigeAlles(); });
 if (await starte()) {
   rueckKnopf($('#rueck'));
-  brett = vorbereiten($('#vorbereitung'), auswahl, { geaendert: zeigeAlles, zeige: (p) => { vorschau = p; vorschauStand = {}; zeigeVorschau(); } });
-  bau = werkstatt($('#werkstatt'));
+  bau = werkstatt($('#werkstatt'), { weltNeu: () => { auswahl.clear(); vorschau = null; zeigeAlles(); haendeleiste?.zeige(); } });
+  if (!nur) bindeWelt(() => bau.welt());
+  brett = vorbereiten($('#vorbereitung'), auswahl, { welt: () => bau.welt(), geaendert: zeigeAlles, zeige: (p) => { vorschau = p; vorschauStand = {}; zeigeVorschau(); } });
   if (!nur) starteAbend();
   zeigeAlles();
 }

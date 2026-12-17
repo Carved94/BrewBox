@@ -3,7 +3,7 @@
 import { sichtbare, angabe, beiAenderung } from './speicher.js';
 import { ARTEN, artVon, lies, symbol, el } from './eintrag.js';
 import { pegelVon } from './karte.js';
-import { ALLE, tisch, spaltenAus, reihum, schalteHand, legeDazu, nimmLose, benenne, neueHand, alleHaende, allePlaymats, playmat, waehlePlaymat, neuePlaymat, abschnitteAus, setzeAbschnitte, inPlaymat, inKorb, dupliziere } from './haende.js';
+import { ALLE, tisch, spaltenAus, reihum, schalteHand, legeDazu, nimmLose, benenne, neueHand, alleHaende, allePlaymats, playmat, waehlePlaymat, neuePlaymat, abschnitteAus, setzeAbschnitte, inPlaymat, inKorb, dupliziere, weltname } from './haende.js';
 import { tue } from './zurueck.js';
 import { zug, ziehbar } from './ziehen.js';
 
@@ -35,7 +35,7 @@ export function leiste(wurzel, fenster, { klappbar = true, bearbeiten = false } 
     wahl.blur();
     ordnen = gewollt;
     if (wert !== 'neu') return waehlePlaymat(wert);
-    await neuePlaymat('Neue Playmat', fenster === 'kasten' ? localStorage.getItem('brewbox-welt') : null); // im Kasten gehört sie zur Welt, an der man baut
+    await neuePlaymat('Neue Playmat');
     ordnen = true;
     fokus = '.playmatname';
     zeige();
@@ -76,6 +76,7 @@ export function leiste(wurzel, fenster, { klappbar = true, bearbeiten = false } 
   async function zeige() {
     if (zug.aktiv) return;
     const [liste, t, abend, haende, playmats, p] = await Promise.all([sichtbare(), tisch(), angabe('abend'), alleHaende(), allePlaymats(), playmat()]);
+    const welten = [...new Set(playmats.map((x) => x.pfad.split('/')[0]))], namen = welten.length > 1 ? await Promise.all(welten.map(weltname)) : [];
     if (zug.aktiv) return;
     const aktiv = document.activeElement;
     // Wer gerade einen Namen tippt, verliert nichts. Beim Verlassen des Felds wird neu gezeichnet.
@@ -92,7 +93,9 @@ export function leiste(wurzel, fenster, { klappbar = true, bearbeiten = false } 
     klappe.textContent = `${klappbar ? (zu ? '▸ ' : '▾ ') : ''}${drin.length === 1 ? '1 Hand' : `${drin.length} Hände`}${auf ? `, ${auf} offen` : ''}`;
     klappe.setAttribute('aria-expanded', String(!zu));
     if (document.activeElement !== wahl) {
-      wahl.replaceChildren(...playmats.map((x) => el('option', { value: x.pfad }, x.felder.name || 'Playmat')), el('option', { value: ALLE }, 'Alle Hände'), el('option', { value: 'neu' }, 'Neue Playmat …'));
+      // Mehrere Welten: je Welt eine Gruppe, sonst stünde dort zweimal „Erster Abend“.
+      const eintrag = (x) => el('option', { value: x.pfad }, x.felder.name || 'Playmat');
+      wahl.replaceChildren(...(namen.length ? welten.map((w, i) => el('optgroup', { label: namen[i] }, ...playmats.filter((x) => x.pfad.startsWith(`${w}/`)).map(eintrag))) : playmats.map(eintrag)), el('option', { value: ALLE }, 'Alle Hände'), el('option', { value: 'neu' }, 'Neue Playmat …'));
       wahl.value = p?.pfad ?? ALLE;
     }
     ordner.textContent = ordnen ? 'Fertig' : 'Bearbeiten';

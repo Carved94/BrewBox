@@ -80,7 +80,7 @@ export const neuerPfad = (welt, art, name) => {
 export async function neueHand(name, spalten = [], welt = null) {
   let p = await playmat();
   if (p && welt && p.pfad.split('/')[0] !== welt) p = null; // Welten bleiben getrennt
-  const pfad = neuerPfad(welt ?? (p ? p.pfad.split('/')[0] : WELT), 'hand', name);
+  const pfad = neuerPfad(welt ?? (p ? weltVon(p.pfad) : gebunden() ?? WELT), 'hand', name);
   await speichere(pfad, schreibe({ felder: { art: 'hand', name }, text: alsText(spalten) }));
   if (p) await inPlaymat(p.pfad, pfad);
   return pfad;
@@ -122,20 +122,40 @@ export async function inPlaymat(pfad, hand) {
   a.at(-1).haende.push(hand);
   await setzeAbschnitte(pfad, a);
 }
+// Der Kasten bindet sich an die Welt, an der gerade gearbeitet wird. Dann kennt er nur deren Hände und Playmats. Der Spieltisch ist an nichts gebunden.
+let gebunden = () => null;
+export const bindeWelt = (f) => { gebunden = f; };
+const weltVon = (pfad) => pfad.split('/')[0];
 const nachArt = async (art) => {
   const da = await sichtbare(), ruhend = new Set(da.filter((e) => e.pfad.endsWith('/stimmung/stimmung.md') && lies(e.text).felder.ruht).map((e) => e.pfad.split('/')[0])); // weggelegte Welten bringen nichts mit
   return da.filter((e) => !ruhend.has(e.pfad.split('/')[0])).map((e) => ({ pfad: e.pfad, ...lies(e.text) })).filter((e) => e.felder.art === art)
     .sort((a, b) => (a.felder.name ?? '').localeCompare(b.felder.name ?? '', 'de', { numeric: true }));
 };
-export const alleHaende = () => nachArt('hand');
-export const allePlaymats = () => nachArt('playmat');
+const inWelt = (liste) => { const w = gebunden(); return w ? liste.filter((e) => weltVon(e.pfad) === w) : liste; };
+export const alleHaende = async () => inWelt(await nachArt('hand'));
+export const allePlaymats = async () => inWelt(await nachArt('playmat'));
+/** Angezeigter Name einer Welt. */
+export async function weltname(welt) {
+  const t = (await hole(`${welt}/stimmung/stimmung.md`))?.text;
+  return (t && lies(t).felder.weltname) || welt.charAt(0).toLocaleUpperCase('de') + welt.slice(1);
+}
 
 /** Die gewählte Playmat oder null für „Alle Hände“. Ohne Wahl gilt die erste. */
-export async function playmat() {
+export async function tischPlaymat() {
   const wahl = await angabe('playmat');
   if (wahl === ALLE) return null;
-  const da = await allePlaymats();
+  const da = await nachArt('playmat');
   return da.find((p) => p.pfad === wahl) ?? da[0] ?? null;
+}
+/** Dasselbe für dieses Fenster. Im Kasten: was in dieser Welt auf dem Tisch liegt, sonst was dort zuletzt gewählt war. */
+export async function playmat() {
+  const welt = gebunden();
+  if (!welt) return tischPlaymat();
+  const da = await allePlaymats(), [tisch_, hier] = await Promise.all([angabe('playmat'), angabe(`playmat:${welt}`)]);
+  const liegt = da.find((p) => p.pfad === tisch_);
+  if (liegt) return liegt;
+  if (hier === ALLE || (tisch_ === ALLE && !hier)) return null;
+  return da.find((p) => p.pfad === hier) ?? da[0] ?? null;
 }
 /** Legt einen Eintrag in den Papierkorb oder holt ihn zurück. Hände merken sich seinen Platz. */
 export async function inKorb(pfad, hinein = true) {
@@ -156,9 +176,16 @@ export async function nimmAusHand(hand, karte) {
   const e = await hole(hand);
   if (e) await setzeSpalten(hand, spaltenAus(e.text).map((s) => s.filter((p) => p !== karte)));
 }
-export async function waehlePlaymat(pfad) { await setzeAngabe('playmat', pfad); melden({ art: 'tisch' }); }
-export async function neuePlaymat(name, welt = null) {
-  const p = await playmat(), pfad = neuerPfad(welt || (p ? p.pfad.split('/')[0] : WELT), 'playmat', name);
+/** Am Tisch gilt die Wahl sofort. Im Kasten nur, solange dort dieselbe Welt liegt: Wer eine andere Welt vorbereitet, räumt keinen laufenden Abend ab. */
+export async function waehlePlaymat(pfad) {
+  const welt = gebunden(), liegt = welt ? await tischPlaymat() : null;
+  if (welt) await setzeAngabe(`playmat:${welt}`, pfad);
+  if (!welt || !liegt || weltVon(liegt.pfad) === welt) await setzeAngabe('playmat', pfad);
+  melden({ art: 'tisch' });
+}
+export async function legeAuf(pfad) { await setzeAngabe('playmat', pfad); melden({ art: 'tisch' }); }
+export async function neuePlaymat(name) {
+  const p = await playmat(), pfad = neuerPfad(gebunden() ?? (p ? weltVon(p.pfad) : WELT), 'playmat', name);
   await speichere(pfad, schreibe({ felder: { art: 'playmat', name }, text: '' }));
   await waehlePlaymat(pfad);
 }

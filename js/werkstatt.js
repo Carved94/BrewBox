@@ -2,7 +2,7 @@
 import { alle, hole, imKorb } from './speicher.js';
 import { speichere, schreibeStelle, entscheide } from './abgleich.js';
 import { ARTEN, INTERN, artVon, lies, schreibe, symbol, el } from './eintrag.js';
-import { LOSE, ortVon, legeDazu, nimmLose, spaltenAus, abschnitteAus, karteInHand, neueHand, inKorb, neuerPfad, playmat } from './haende.js';
+import { LOSE, ortVon, legeDazu, nimmLose, spaltenAus, abschnitteAus, karteInHand, neueHand, inKorb, neuerPfad, tischPlaymat } from './haende.js';
 import { netz } from './netz.js';
 import { weltenuhr, istUhr } from './uhr.js';
 import { geschichte } from './geschichte.js';
@@ -43,7 +43,7 @@ const kuerze = (s, n) => (s.length > n ? `${s.slice(0, n).replace(/\s+\S*$/, '')
 const ohneZeichen = (s) => s.replace(/\*\*|==|^#+ |^- /gm, '').replace(/\*([^*]+)\*/g, '$1').replace(/\s+/g, ' ').trim();
 
 /** Baut die drei Spalten in `wurzel`. Suche, Weltwahl, „+ Neu“ und Eingang stehen oben in der Leiste. */
-export function werkstatt(wurzel) {
+export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
   const $ = (s) => document.querySelector(s);
   const links = $('#welt'), mitte = $('#mitte'), rechts = $('#zusammen'), suche = $('#suche');
   let welten = new Map();      // alle Welten, auch weggelegte
@@ -262,7 +262,7 @@ export function werkstatt(wurzel) {
     planVon: (p) => lebende().find((y) => y.art === 'landkarte' && y.felder.ort === p)?.pfad ?? null,
     eingang: () => lebende().filter((x) => imEingang(x) && !x.felder.spaeter).length,
     zuletzt: () => { try { return JSON.parse(lager('brewbox-zuletzt') ?? '[]').map((p) => da.get(p)).find((x) => x && !x.tot && !INTERN.has(x.art)) ?? null; } catch { return null; } },
-    abend: async () => { const p = await playmat(); return p?.pfad.startsWith(`${welt}/`) ? lies(p.text).felder.name : ''; },
+    abend: async () => { const p = await tischPlaymat(); return p?.pfad.startsWith(`${welt}/`) ? lies(p.text).felder.name : ''; },
     vorbereiten: () => $('[data-modus=session]').click(),
   });
   const uhrkopf = el('div', {}), dieGeschichte = geschichte({
@@ -276,7 +276,7 @@ export function werkstatt(wurzel) {
       return pfad;
     },
   });
-  const dieStimmung = stimmung(mitte, { welt: () => welt, name: () => welten.get(welt)?.titel ?? '', felder: () => { const x = da.get(stimmungPfad(welt)); return x && !x.tot ? x.felder : null; }, bilder: () => [...new Set(lebende().filter((x) => x.art !== 'landkarte').map((x) => x.felder.bild).filter(Boolean))], zeige: () => zeige(), akte: () => (e && traegtBanner(e) ? e.felder : null) });
+  const dieStimmung = stimmung(mitte, { welt: () => welt, name: () => welten.get(welt)?.titel ?? '', felder: () => { const x = da.get(stimmungPfad(welt)); return x && !x.tot ? x.felder : null; }, bilder: () => [...new Set(lebende().filter((x) => x.art !== 'landkarte').map((x) => x.felder.bild).filter(Boolean))], zeige: () => frischZeigen(), akte: () => (e && traegtBanner(e) ? e.felder : null) });
   const traegtBanner = (x) => !eingebettet && !!x.felder.bild && x.art !== 'landkarte' && !istRegelwerk(x.pfad) && !INTERN.has(x.art);
   const regelwerk = regelakte({ da: () => da, welt: () => welt, oeffne: (p) => oeffne(p), gehe: (was, wert) => gehe(was, wert), zeige: () => zeige() });
   let zeitKurz = '', stehtAn = 0;
@@ -982,19 +982,22 @@ export function werkstatt(wurzel) {
   neu.addEventListener('click', () => { const auf = neuliste.hidden; neuliste.hidden = !auf; neu.setAttribute('aria-expanded', String(auf)); if (auf) neuliste.firstChild.focus(); });
   addEventListener('pointerdown', (ev) => { if (!ev.target.closest('.neuwahl')) neuZu(); });
   $('#eingang').addEventListener('click', () => gehe('sammlung', 'eingang'));
+  /** Zeichnet neu. Beim Vorbereiten ruht die Werkstatt, dann wird nur gelesen, damit Weltauswahl und Stimmung stimmen. */
+  async function frischZeigen() { if (document.body.classList.contains('session')) await lade(); else await zeige(); }
   async function wechsleWelt(w) {
     await sichere();
     waehleWelt(w); suche.value = '';
     for (const f of Object.keys(filter)) filter[f] = '';
     history.pushState({ tiefe: 0 }, '', '#uhr/');
-    await zeige();
+    await frischZeigen();
+    weltNeu();
   }
   $('#weltwahl').addEventListener('change', async (ev) => {
     const w = ev.target.value;
     ev.target.blur();
     if (w !== '+') return wechsleWelt(w);
     ev.target.value = welt ?? '';
-    weltenfenster({ welten: () => welten, jetzt: () => welt, wechsle: wechsleWelt, zeige: () => zeige(), stimmung: () => dieStimmung.oeffne() });
+    weltenfenster({ welten: () => welten, jetzt: () => welt, wechsle: wechsleWelt, zeige: () => frischZeigen(), stimmung: () => dieStimmung.oeffne() });
   });
   addEventListener('keydown', (ev) => {
     if (document.body.classList.contains('session')) return;
@@ -1003,5 +1006,5 @@ export function werkstatt(wurzel) {
     if (ev.key === 'Escape') { if (!neuliste.hidden) { neuZu(); neu.focus(); } else if (ev.target === suche && suche.value) { suche.value = ''; zeige(); } else klappeZu(); }
     if (ev.key === 'Enter' && ev.target === suche && suche.value.trim()) mitte.querySelector('.treffer')?.click();
   });
-  return { zeige, oeffne, sichere };
+  return { zeige, oeffne, sichere, lade, welt: () => welt };
 }

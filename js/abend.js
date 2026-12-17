@@ -4,7 +4,7 @@
 import { angabe, setzeAngabe, aendereAngabe, aendere, hole, alle, sichtbare, beiAenderung, melden } from './speicher.js';
 import { bald } from './abgleich.js';
 import { lies, schreibe } from './eintrag.js';
-import { tisch, playmat, spaltenAus, LOSE } from './haende.js';
+import { tisch, tischPlaymat, spaltenAus, LOSE } from './haende.js';
 import { istRegelwerk } from './regeln.js';
 
 export const istAbend = (pfad) => /\/abend\/jetzt\.md$/.test(pfad);
@@ -52,7 +52,7 @@ async function uebernimm(k, wert) {
 
 /** In welcher Welt wird gespielt? Nach ihr richtet sich die Datei. */
 export async function weltDesAbends() {
-  const p = await playmat();
+  const p = await tischPlaymat();
   if (p) return p.pfad.split('/')[0];
   const t = await tisch();
   return (t.reihe.find((x) => x !== LOSE) ?? t.lose.flat().find((x) => !istRegelwerk(x)) ?? (await sichtbare()).find((x) => !istRegelwerk(x.pfad))?.pfad ?? '').split('/')[0];

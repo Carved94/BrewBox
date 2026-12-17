@@ -267,7 +267,8 @@ div.gruppenkopf, .ordnezeile { display: flex; align-items: center; gap: 2px; min
 }
 @media (max-width: 1000px) {
   .kasten:not(.nur) > .leiste { column-gap: 8px; } .kasten:not(.nur) > .leiste > :not(.modus) { order: 2; } .kasten:not(.nur) > .leiste > .knopf { order: 1; margin-left: auto !important; }
-  .kasten:not(.nur, .session) > .leiste::after { content: ""; order: 1; flex: 0 0 100%; } /* bricht nach der ersten Zeile um, so steht der Weg zum Spieltisch immer rechts oben */
+  .kasten > .leiste > #weltwahl { align-self: flex-start; }
+  .kasten:not(.nur) > .leiste::after { content: ""; order: 1; flex: 0 0 100%; } /* bricht nach der ersten Zeile um, so steht der Weg zum Spieltisch immer rechts oben */
   .schublade svg { display: none; } .schublade span { display: inline; } .schublade { padding: 8px 16px; }
   #werkstatt#werkstatt { --l: 0px; --zl: 0px; padding: 8px 10px 4px; }
   #ziehlinks { display: none !important; }
@@ -793,6 +794,7 @@ li:is([data-haken="1"], .haken-voll)::before { content: "☑"; }
 .kasten main #vorbereitung { padding: 12px 16px 0; overflow: hidden; }
 .brettkopf { flex: none; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 8px; }
 .brettkopf select { background: var(--blatt); color: var(--tinte); border: 1px solid var(--linie); border-radius: 8px; font: inherit; font-size: 17px; font-weight: 600; min-height: 44px; padding: 4px 10px; }
+.anderswo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 10px; padding: 8px 14px; border: 1px solid var(--linie); border-radius: 8px; color: var(--leise); font-size: 16px; } .anderswo button { font-size: 16px; min-height: var(--knopf); padding: 3px 12px; }
 .verteilt { color: var(--leise); font-size: 16px; }
 .neuehand { display: flex; gap: 6px; margin-left: auto; }
 .neuehand input { width: 220px; }

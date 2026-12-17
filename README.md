@@ -17,7 +17,7 @@ Karteikasten für Spielleiter: Welten bauen im Kasten, Karten ausspielen auf dem
 | `js/abgleich.js` | Abgleich mit GitHub, zwei Fassungen bei gleichzeitiger Änderung |
 | `js/haende.js` | Hände: Dateien mit dem Raster der Karten, und was gerade auf dem Tisch liegt |
 | `js/leiste.js` | Die Playmat als Leiste geschlossener Hände: unten auf dem Spieltisch, im Kasten als Fenster „Hände bearbeiten“ |
-| `js/vorbereiten.js` | „Session vorbereiten“: Karten auf die Hände der Playmat verteilen |
+| `js/vorbereiten.js` | „Session vorbereiten“: Karten auf die Hände der Playmat verteilen. Folgt der gewählten Welt, der Spieltisch behält seine Playmat |
 | `js/werkstatt.js` | „Welt bauen“: links Orte und Sammlungen, Mitte die Akte, rechts die Zusammenhänge |
 | `js/akte.js` | Zerlegt eine Datei verlustfrei in Felder, Vorlagen mit Fragen je Art, Verbindungen |
 | `js/schreibfeld.js` | Schreiben ohne sichtbare Zeichen: Text der Datei hin und zurück |

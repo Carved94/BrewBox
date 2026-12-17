@@ -28,7 +28,7 @@ Alle Farben stehen als Variablen oben in `css/brewbox.css`.
 19. **Ein Kasten, zwei Orte.** Was am Tisch nachgeschlagen oder geändert wird, läuft im selben Kasten, nur schmal daneben.
 20. **Die Leiste gehört Daniel.** Breite, Reihenfolge, Seite und was ausgeblendet ist, bestimmt er je Gerät. Leeres steht nicht im Weg, bleibt aber einen Tipp entfernt. Mit der Maus sind Zeilen 30 px hoch, mit dem Finger 44.
 21. **Reicht die Breite nicht, weicht die Leiste, nicht die Akte.** Unter 1300 px wird die rechte Spalte zur Schublade, unter 1000 px auch die linke.
-22. **Nichts springt.** Was es in beiden Arbeitsweisen gibt, steht in beiden am selben Punkt: Umschalter oben links, Spieltisch oben rechts, Stand und Rückgängig unten links.
+22. **Nichts springt.** Was es in beiden Arbeitsweisen gibt, steht in beiden am selben Punkt: Umschalter und Welt oben links, Spieltisch oben rechts, Stand und Rückgängig unten links.
 
 ## Beziehungen und Zeit
 
