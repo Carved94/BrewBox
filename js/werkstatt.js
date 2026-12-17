@@ -20,6 +20,7 @@ import { tue } from './zurueck.js';
 import { zug } from './ziehen.js';
 import { REGELLISTEN, regelakte } from './regelakte.js';
 import { abdruck, druckansicht, gedruckt } from './druck.js';
+import { liesStile } from './kartenstil.js';
 import { review as reviewansicht } from './auftrag.js';
 import { menue, menuezeile, spalten } from './menue.js';
 import { stimmung, stimmungPfad } from './stimmung.js';
@@ -49,7 +50,7 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
   let welten = new Map();      // alle Welten, auch weggelegte
   const zerlegt = new Map();   // Zwischenspeicher: Pfad -> zerlegter Eintrag
   let gewaehlt = lager('brewbox-welt'), welt = gewaehlt, e = null, hier = { was: '', wert: '' }, // hier: was gerade zu sehen ist
-     da = new Map(), liste = [], regeln = []; // regeln: das Regelwerk, allen Welten gemeinsam
+     da = new Map(), liste = [], regeln = [], kartenstile = []; // regeln: das Regelwerk, allen Welten gemeinsam
   let schreibt = null;         // das offene Schreibfeld: { pfad, k, basis, uhr, stand }
   let sichert = Promise.resolve(); // läuft, solange gespeichert wird
   const frisch = new Map();    // eben Gespeichertes, das die Ansicht noch nicht gelesen hat: pfad|feld -> { wert, fertig }
@@ -110,6 +111,7 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
     };
     liste = roh.filter((x) => x.pfad.startsWith(`${welt}/`)).map(lege_);
     regeln = roh.filter((x) => istRegelwerk(x.pfad)).map(lege_);
+    kartenstile = liesStile(roh.filter((x) => x.pfad.split('/')[1] === 'kartenstil')); // eigene Entwürfe gelten in allen Welten
     da = new Map([...liste, ...regeln].map((x) => [x.pfad, x]));
   }
   const beides = () => [...liste, ...regeln];
@@ -283,7 +285,10 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
   const interne = (art) => liste.filter((x) => x.art === art && !x.tot).map((x) => ({ pfad: x.pfad, roh: x.roh, name: x.name }));
   const review = reviewansicht({ oeffne: (p) => oeffne(p), gehe: () => gehe('sammlung', 'review'), name: () => welten.get(welt)?.titel ?? '', eingang: () => lebende().filter(imEingang).length, zumEingang: () => gehe('sammlung', 'eingang'), zeige: () => zeige(), welt: () => welt, alle: () => [...lebende(), ...regeln.filter((x) => !x.tot)], da: (p) => (da.get(p)?.tot ? null : da.get(p) ?? null), vorschlaege: () => interne('vorschlag'), freie: () => interne('auftrag') });
   // Ein Vermerk in der Akte, damit sie später sagen kann: seit dem Druck geändert. Das Regelwerk bleibt, wie es ist.
-  const druck = druckansicht({ oeffne: (p) => oeffne(p), merke: async (xs) => { for (const x of xs) if (!istRegelwerk(x.pfad)) await schreibeStelle(x.pfad, (t) => setzeFeld(t, 'kopf:gedruckt', `${new Date().toLocaleDateString('sv')} | ${abdruck(x)}`), (t) => t); } });
+  const druck = druckansicht({ oeffne: (p) => oeffne(p), stile: () => kartenstile,
+    lege: async (alt, felder) => { const p = alt ?? neuerPfad(welt, 'kartenstil', felder.name), neu = schreibe({ felder: { art: 'kartenstil', ...felder }, text: '' }); await tue(alt ? [p] : [], () => speichere(p, neu), () => (alt ? [] : [p])); await frischZeigen(); return p; },
+    weg: async (p) => { await tue([p], () => inKorb(p)); await frischZeigen(); },
+     merke: async (xs) => { for (const x of xs) if (!istRegelwerk(x.pfad)) await schreibeStelle(x.pfad, (t) => setzeFeld(t, 'kopf:gedruckt', `${new Date().toLocaleDateString('sv')} | ${abdruck(x)}`), (t) => t); } });
   const spieler = fuerSpielerAnsicht({ oeffne, nenne: (p, w) => setzeKopf(da.get(p), { spielername: w }) });
   const dieKarte = landkarte({
     oeffne: (p) => oeffne(p),

@@ -106,6 +106,7 @@ export function review(f) {
       const luecken = (x) => { const l = felderVon(x.roh).filter((y) => y.fehlt && !y.wert).map((y) => y.fehltName ?? y.name ?? y.gruppe); return l.length ? `fehlt: ${l.slice(0, 3).join(', ')}${l.length > 3 ? ` und ${l.length - 3} mehr` : ''}` : 'alles ausgefüllt'; };
       const alsText = () => [`Review für ${f.name()}:`, ...o.map((x) => `- ${x.name}: ${x.felder.auftrag} (${x.pfad})`), ...fr.map((x) => `- ${x.name}`)].join('\n');
       kopf.replaceChildren(el('h1', { className: 'listentitel' }, 'Review'), el('p', { className: 'frage' }, 'Hier liegt alles, woran noch zu arbeiten ist. Vormerken kannst du in jeder Akte rechts unter „Zum Review …“.'));
+      const tippt = document.activeElement === frei && [frei.selectionStart, frei.selectionEnd]; // der Abgleich darf den Strich nicht aus dem Feld reißen
       liste.replaceChildren(...[ein ? el('button', { className: 'eingangzeile', 'data-k': 'zumeingang', onclick: f.zumEingang }, `${ein} ${ein === 1 ? 'Notiz wartet' : 'Notizen warten'} im Eingang aufs Einsortieren ›`) : null,
         vs.length ? el('h3', {}, `Vorschläge (${vs.length})`) : null, ...vs.map(vorschlag), el('h3', {}, `Zu bearbeiten (${o.length + fr.length})`),
         o.length + fr.length ? el('ul', { className: 'beuteliste' }, ...o.map((x) => punkt(x, x.felder.auftrag, el('button', { className: 'leise', 'data-k': `erledigt:${x.pfad}`, onclick: () => setzeAuftrag(x.pfad, '') }, 'Erledigt'))), ...fr.map((x) => el('li', {}, el('span', {}, x.name), el('button', { className: 'leise', 'data-k': `erledigt:${x.pfad}`, onclick: () => tue([x.pfad], () => inKorb(x.pfad)) }, 'Erledigt')))) : el('p', { className: 'frage' }, 'Nichts vorgemerkt.'),
@@ -113,6 +114,7 @@ export function review(f) {
         el('h3', {}, `Unfertig (${roh.length})`), roh.length ? el('p', { className: 'frage' }, 'Neue Akten gelten als Entwurf, bis du sie als fertig merkst.') : el('p', { className: 'frage' }, 'Keine Entwürfe.'),
         ...[...nachArt].sort((a, b) => b[1].length - a[1].length).map(([art, xs]) => el('details', { className: 'unfertig', open: auf.has(art), ontoggle: (ev) => (ev.target.open ? auf.add(art) : auf.delete(art)) }, el('summary', { 'data-k': `unfertig:${art}` }, MEHR[art] ?? ARTEN[art].name, el('small', {}, String(xs.length))),
           el('ul', { className: 'beuteliste' }, ...xs.sort((a, b) => a.name.localeCompare(b.name, 'de')).map((x) => punkt(x, luecken(x), el('button', { className: 'leise', 'data-k': `fertig:${x.pfad}`, onclick: () => setzeStatus(x.pfad, '') }, 'Fertig'))))))].filter(Boolean));
+      if (tippt) { frei.focus({ preventScroll: true }); frei.setSelectionRange(...tippt); }
     },
   };
 }

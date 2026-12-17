@@ -1,13 +1,14 @@
 // Druck: Kartenbogen, Karteikarten, Handouts und Landkarten als PDF in echten Millimetern.
 // Jede Seite wird auf eine Leinwand gesetzt und als Bild ins PDF gelegt. So sieht sie auf jedem Gerät gleich aus, egal was Browser und Druckertreiber mit Rändern machen.
 import { ARTEN, lies, symbol, el } from './eintrag.js';
-import { alsElemente } from './schreibfeld.js';
-import { holeBild } from './bilder.js';
+import { MM, PT, TINTE, LEISE, bildVon, brich, hoehe, legeBild, nimm, rahmen, satz, schriftart, setze, zeichen } from './satz.js';
 import { LANG } from './leitfragen.js';
 import { fuerSpieler, gibDatei, ueberschrift } from './fuerspieler.js';
+import { ENTWUERFE, ladeSchriften, randfarbe, setzeHandout, setzeKarte, setzeRuecken, stoffAus } from './kartenstil.js';
+import { kartenwerkstatt } from './kartenwerkstatt.js';
 import { encounterAus, gegenstandAus, schauplatzAus, schwellen, statblockAus, angriffZeile, werteZeile, einzelneSegmente } from './regeln.js';
 
-const MM = 300 / 25.4, PT = 300 / 72, TINTE = '#15191c', LEISE = '#59626a', HOECHSTENS = 16e6; // Safari verträgt höchstens 16 Millionen Bildpunkte
+const HOECHSTENS = 16e6; // Safari verträgt höchstens 16 Millionen Bildpunkte
 export const VORLAGEN = {
   bogen: { name: 'Spielkarten', satz: 'Neun Karten zu 63 × 88 mm auf A4, mit Schnittmarken. Nur was die Spieler wissen dürfen.', spieler: true },
   kartei: { name: 'Karteikarten', satz: 'Vier Karten in A6 auf A4, für dich am Tisch. Mit Geheimnissen!', spieler: false },
@@ -15,6 +16,9 @@ export const VORLAGEN = {
   landkarte: { name: 'Landkarte', satz: 'Ein Bild so groß wie das Papier.', spieler: true },
 };
 const FORMATE = { A4: [210, 297], A5: [148, 210], A3: [297, 420], 'A3+': [329, 483] };
+
+/** Die Auswahl neben den vier Entwürfen: wie BrewBox bis Dezember 2026 gedruckt hat. */
+const SCHLICHT = 'schlicht';
 
 // ---- PDF: ein Bild je Seite, sonst nichts ----
 /** seiten: [{ breit, hoch (mm), b, h (Pixel), jpeg: Uint8Array }] */
@@ -39,69 +43,6 @@ export function alsPdf(seiten, titel = 'BrewBox') {
   return new Blob(teile, { type: 'application/pdf' });
 }
 
-// ---- Satz: Text wird zu Zeilen, die sich auf Karten und Seiten verteilen lassen ----
-const mass = document.createElement('canvas').getContext('2d');
-const schriftart = (gr, fett, schraeg, familie) => `${schraeg ? 'italic ' : ''}${fett ? 650 : 400} ${gr}px ${familie === 'lesen' ? 'Literata, Georgia, serif' : '"Source Sans 3", system-ui, sans-serif'}`;
-/** Ein Element in Zeilen: [{ h, vor, male(g, x, y) }]. vor: Abstand davor, entfällt am Anfang einer Karte. */
-function brich(n, breit, { gr, familie, x = 0, fett = false, schraeg = false, farbe = TINTE, zeile = 1.35, vor = 0, mitte = false, marke = '' }) {
-  const woerter = [], aus = [];
-  (function gehe(k, f, s) { for (const m of k.childNodes) { if (m.nodeType === 3) for (const w of m.data.split(/(\s+)/)) { if (w) woerter.push({ w: /^\s+$/.test(w) ? ' ' : w, f, s }); } else if (m.tagName === 'BR') woerter.push({ um: true }); else gehe(m, f || /^(B|MARK)$/.test(m.tagName), s || m.tagName === 'I'); } })(n, fett, schraeg);
-  let jetzt = [], cx = 0;
-  const platz = breit - x, fertig = () => {
-    while (jetzt.at(-1)?.w === ' ') cx -= jetzt.pop().b;
-    const stuecke = jetzt, weg = mitte ? (platz - cx) / 2 : 0, erste = !aus.length;
-    aus.push({ h: gr * zeile, vor: erste ? vor : 0, male: (g, px, py) => { g.fillStyle = farbe; if (erste && marke) { g.font = schriftart(gr, false, false, familie); g.fillText(marke, px + x - gr * 1.05, py + gr); } for (const t of stuecke) { g.font = t.font; g.fillText(t.w, px + x + weg + t.x, py + gr); } } });
-    jetzt = []; cx = 0;
-  };
-  for (let { w, f, s, um } of woerter) {
-    if (um) { fertig(); continue; }
-    const font = schriftart(gr, f, s, familie);
-    mass.font = font;
-    let b = mass.measureText(w).width;
-    if (cx + b > platz && cx > 0 && w !== ' ') fertig();
-    if (w === ' ' && !cx) continue;
-    while (b > platz && w.length > 1) { let i = w.length - 1; while (i > 1 && mass.measureText(w.slice(0, i)).width > platz) i--; jetzt.push({ w: w.slice(0, i), x: cx, b: platz, font }); cx = platz; fertig(); w = w.slice(i); b = mass.measureText(w).width; }
-    jetzt.push({ w, x: cx, b, font }); cx += b;
-  }
-  if (jetzt.length || !aus.length) fertig();
-  aus[0].erste = true; aus.at(-1).letzte = true;
-  return aus;
-}
-function satz(text, breit, o) {
-  const aus = [], { gr } = o, ab = gr * 0.5;
-  for (const n of alsElemente(text)) {
-    if (/^(UL|OL)$/.test(n.tagName)) [...n.children].forEach((li, i) => aus.push(...brich(li, breit, { ...o, mitte: false, x: gr * 1.25, vor: i ? gr * 0.12 : ab, marke: li.dataset.haken ? (li.dataset.haken === '1' ? '☑' : '☐') : n.tagName === 'OL' ? `${i + 1}.` : '•' })));
-    else if (n.tagName === 'TABLE') [...n.rows].forEach((tr, i) => { const p = el('p'); [...tr.cells].forEach((z, j) => p.append(...(j ? ['  ·  '] : []), ...z.childNodes)); aus.push(...brich(p, breit, { ...o, fett: !i, vor: i ? gr * 0.1 : ab })); });
-    else if (n.tagName === 'BLOCKQUOTE') aus.push(...brich(n, breit, { ...o, x: gr * 0.9, schraeg: true, vor: ab }));
-    else if (n.tagName === 'H5') aus.push(...brich(n, breit, { ...o, gr: gr * 1.08, fett: true, vor: gr * 0.8 }).map((z) => ({ ...z, kopf: true })));
-    else aus.push(...brich(n, breit, { ...o, vor: ab }));
-  }
-  return aus;
-}
-const hoehe = (zeilen) => zeilen.reduce((s, z, i) => s + z.h + (i ? z.vor : 0), 0);
-function setze(g, zeilen, x, y) { zeilen.forEach((z, i) => { if (i) y += z.vor; z.male(g, x, y); y += z.h; }); return y; }
-/** Nimmt so viele Zeilen, wie passen. Eine Zwischenüberschrift bleibt nie allein unten stehen. */
-function nimm(zeilen, hoch) {
-  let h = 0, i = 0;
-  for (; i < zeilen.length; i++) { const z = zeilen[i].h + (i ? zeilen[i].vor : 0); if (h + z > hoch) break; h += z; }
-  if (i < zeilen.length && i > 3) {
-    // Keine einzelne Zeile bleibt allein: weder die erste eines Absatzes unten noch die letzte oben.
-    if (zeilen[i].letzte && !zeilen[i].erste && !zeilen[i - 1].erste) i--;
-    if (zeilen[i - 1].erste && !zeilen[i - 1].letzte) i--;
-  }
-  if (i < zeilen.length) while (i > 1 && zeilen[i - 1].kopf) i--;
-  return [zeilen.slice(0, Math.max(1, i)), zeilen.slice(Math.max(1, i))];
-}
-async function bildVon(pfad) { const b = pfad ? await holeBild(pfad).catch(() => null) : null; return b ? createImageBitmap(b.daten) : null; }
-/** fuellen: Bild deckt das Feld und wird beschnitten. Sonst ist es ganz zu sehen. Liefert die benutzte Höhe. */
-function legeBild(g, q, x, y, b, h, fuellen) {
-  const f = (fuellen ? Math.max : Math.min)(b / q.width, h / q.height), [w, hh] = [q.width * f, q.height * f];
-  g.save(); g.beginPath(); g.rect(x, y, b, fuellen ? h : hh); g.clip(); g.drawImage(q, x + (b - w) / 2, fuellen ? y + (h - hh) / 3 : y, w, hh); g.restore();
-  return fuellen ? h : hh;
-}
-const rahmen = (g, x, y, b, h, r, dick, farbe = TINTE) => { g.strokeStyle = farbe; g.lineWidth = dick; g.beginPath(); g.roundRect(x, y, b, h, r); g.stroke(); };
-function zeichen(g, art, x, y, gr) { g.save(); g.translate(x, y); g.scale(gr / 24, gr / 24); g.strokeStyle = TINTE; g.lineWidth = 2; g.lineCap = g.lineJoin = 'round'; g.stroke(new Path2D(ARTEN[art].bild)); g.restore(); }
-
 // ---- Was auf die Karte kommt ----
 /** Für die Spieler: nie Notizen, nie Geheimnisse. */
 export function spielertext(x) {
@@ -125,7 +66,14 @@ export function leitertext(x, holeX = () => null) {
 // ---- Die vier Vorlagen. Jede liefert Seiten: { breit, hoch, male(g) }, dazu Hinweise ----
 async function bogen(stuecke, o) {
   const B = 63, H = 88, X = (210 - 3 * B) / 2, Y = (297 - 3 * H) / 2, karten = [], hinweise = [];
-  for (const { x, n } of stuecke) {
+  for (const { x, n, c } of stuecke) {
+    if (c) {
+      const k = await setzeKarte(stoffAus(x), c, { bilder: o.bilder, zeichnungen: o.zeichnungen });
+      if (k.gekuerzt) hinweise.push(`„${x.name}“ ist zu lang für eine Spielkarte, der Rest fehlt. Als Handout oder Karteikarte passt es.`); else if (k.ohneBild) hinweise.push(`„${x.name}“: Für das Bild war neben dem Text kein Platz.`); else if (k.pt < 7) hinweise.push(`„${x.name}“ braucht sehr kleine Schrift (${k.pt.toLocaleString('de')} pt). Ein anderer Entwurf hat mehr Platz.`);
+      const ruecken = k.hinten ?? (o.rueckseite ? await setzeRuecken(c, o.welt) : null);
+      for (let i = 0; i < n; i++) karten.push({ vorn: k.vorn, hinten: ruecken, pflicht: !!k.hinten, rand: [randfarbe(c), k.hinten ? randfarbe(c) : randfarbe(c, true)] });
+      continue;
+    }
     const t = spielertext(x), q = o.bilder ? await bildVon(x.felder.bild) : null, innen = (B - 12) * MM;
     const kopf = t.name ? brich(el('p', {}, t.name), innen, { gr: 11.5 * PT, familie: 'lesen', fett: true, zeile: 1.15 }) : [], unter = t.unter ? brich(el('p', {}, t.unter), innen, { gr: 6.5 * PT, familie: 'sans', farbe: LEISE }) : [];
     const hk = hoehe(kopf) + hoehe(unter) + (kopf.length ? 1.5 * MM : 0);
@@ -134,15 +82,18 @@ async function bogen(stuecke, o) {
     for (const b of q ? [34 * MM, 22 * MM, 0] : [0]) { hb = b; for (gr = 10; gr >= 6.5; gr -= 0.25) { zeilen = satz(t.text, innen, { gr: gr * PT, familie: 'sans', zeile: 1.28 }); if (hoehe(zeilen) <= (H - 11) * MM - hk - (hb ? hb + 2 * MM : 0)) { passt = true; break; } } if (passt) break; }
     if (!passt) { hinweise.push(`„${x.name}“ ist zu lang für eine Spielkarte, der Rest fehlt. Als Handout oder Karteikarte passt es.`); const [erste] = nimm(zeilen, (H - 14) * MM - hk); zeilen = [...erste, ...brich(el('p', {}, '…'), innen, { gr: 6.5 * PT, familie: 'sans' })]; hb = 0; } else if (q && !hb) hinweise.push(`„${x.name}“: Für das Bild war neben dem Text kein Platz.`);
     const karte = (g, px, py) => { rahmen(g, px + 3 * MM, py + 3 * MM, (B - 6) * MM, (H - 6) * MM, 2.5 * MM, 0.35 * MM); let y = py + 5.5 * MM; const l = px + 6 * MM; y = setze(g, kopf, l, y); y = setze(g, unter, l, y); if (kopf.length) y += 1.5 * MM; if (hb) { y += legeBild(g, q, l, y, innen, hb, true) + 2 * MM; } setze(g, zeilen, l, y); };
-    for (let i = 0; i < n; i++) karten.push(karte);
+    for (let i = 0; i < n; i++) karten.push({ vorn: karte, hinten: o.rueckseite ? (g, px, py) => ruecken(g, px, py, B * MM, H * MM, o.welt) : null });
   }
+  if (!o.rueckseite && karten.some((k) => k.pflicht)) hinweise.push('Bei „Bild vorn, Text hinten“ kommt die Rückseite immer mit. Sonst fehlt der Text.');
   const marken = (g) => { g.strokeStyle = LEISE; g.lineWidth = 0.2 * MM; g.beginPath(); for (let i = 0; i < 4; i++) { const px = (X + i * B) * MM, py = (Y + i * H) * MM; for (const [a, b] of [[Y - 7, Y - 2], [Y + 3 * H + 2, Y + 3 * H + 7]]) { g.moveTo(px, a * MM); g.lineTo(px, b * MM); } for (const [a, b] of [[X - 7, X - 2], [X + 3 * B + 2, X + 3 * B + 7]]) { g.moveTo(a * MM, py); g.lineTo(b * MM, py); } } g.stroke(); };
   const seiten = [];
   for (let i = 0; i < karten.length; i += 9) {
-    const teil = karten.slice(i, i + 9);
-    seiten.push({ breit: 210, hoch: 297, name: `Bogen ${i / 9 + 1}`, male: (g) => { marken(g); teil.forEach((k, j) => k(g, (X + (j % 3) * B) * MM, (Y + Math.floor(j / 3) * H) * MM)); } });
+    const teil = karten.slice(i, i + 9), ort = (j, hinten) => [(X + (hinten ? 2 - (j % 3) : j % 3) * B) * MM, (Y + Math.floor(j / 3) * H) * MM];
+    // Farbige Karten laufen außen 1,5 mm über, dann bleibt beim Schneiden kein weißer Strich.
+    const male = (hinten) => (g) => { marken(g); teil.forEach((k, j) => { if (k.rand && k[hinten ? 'hinten' : 'vorn']) { const [x, y] = ort(j, hinten); g.fillStyle = k.rand[hinten ? 1 : 0]; g.fillRect(x - 1.5 * MM, y - 1.5 * MM, (B + 3) * MM, (H + 3) * MM); } }); teil.forEach((k, j) => k[hinten ? 'hinten' : 'vorn']?.(g, ...ort(j, hinten))); };
+    seiten.push({ breit: 210, hoch: 297, name: `Bogen ${i / 9 + 1}`, male: male(false) });
     // Die Rückseite ist gespiegelt: Beim Wenden über die lange Kante liegt Spalte 1 hinter Spalte 3.
-    if (o.rueckseite) seiten.push({ breit: 210, hoch: 297, name: `Rückseite ${i / 9 + 1}`, male: (g) => teil.forEach((_, j) => ruecken(g, (X + (2 - (j % 3)) * B) * MM, (Y + Math.floor(j / 3) * H) * MM, B * MM, H * MM, o.welt)) });
+    if (teil.some((k) => k.hinten)) seiten.push({ breit: 210, hoch: 297, name: `Rückseite ${i / 9 + 1}`, male: male(true) });
   }
   return { seiten, hinweise };
 }
@@ -174,7 +125,13 @@ async function kartei(stuecke, o) {
 const STILE = { Plakat: { gr: 19, titel: 38, mitte: true }, Brief: { gr: 13, titel: 18, schraeg: true }, Tagebuch: { gr: 12.5, titel: 17, schraeg: true } };
 async function handout(stuecke, o) {
   const doppelt = o.format === 'A5 doppelt', [B, H] = FORMATE[doppelt ? 'A5' : o.format] ?? FORMATE.A4, R = Number(o.rand) || 15, blaetter = [], klein = B < 200 ? 0.85 : 1;
-  for (const { x, n } of stuecke) {
+  for (const { x, n, c } of stuecke) {
+    if (c) {
+      // Der Rand bleibt weiß, der Entwurf füllt den Rest. So geht auch Fine-Art-Papier.
+      const r = Number(o.srand) || 0, { seiten: s } = await setzeHandout(stoffAus(x), c, B - 2 * r, H - 2 * r, { bilder: o.bilder, zeichnungen: o.zeichnungen, titel: o.titel });
+      for (let i = 0; i < n; i++) blaetter.push(...s.map((m) => (g, px, py) => m(g, px + r * MM, py + r * MM)));
+      continue;
+    }
     const t = spielertext(x), s = STILE[x.felder.unterart] ?? { gr: 12, titel: 22 }, innen = (B - 2 * R) * MM, basis = { familie: 'lesen', mitte: s.mitte, schraeg: s.schraeg }, q = o.bilder ? await bildVon(x.felder.bild) : null, eigene = [];
     const kopf = t.name && o.titel ? brich(el('p', {}, t.name), innen, { ...basis, gr: s.titel * klein * PT, fett: true, schraeg: false, zeile: 1.2 }) : [];
     let rest = t.text ? satz(t.text, innen, { ...basis, gr: s.gr * klein * PT, zeile: 1.5 }) : [], erste = true;
@@ -219,13 +176,19 @@ export const gedruckt = (x) => { const [tag, a] = (x.felder.gedruckt ?? '').spli
 const lager = (k, w) => { try { if (w === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(w)); } catch { /* geht auch ohne */ } return null; };
 /** f: oeffne(pfad), merke(pfade) vermerkt den Druck in den Akten. */
 export function druckansicht(f) {
-  const stand = { vorlage: 'bogen', stuecke: [], format: 'A5', karte: 'A3', rand: '15', bilder: true, rueckseite: false, titel: true, ...lager('brewbox-druck') };
-  const wurzel = el('div', { className: 'spielerexport druckansicht' }), links = el('div', { className: 'exportliste druckwahl' }), blatt = el('div', { className: 'druckseiten' }), meldung = el('p', { className: 'frage', role: 'status' }), knoepfe = el('div', { className: 'chips exportknoepfe' });
+  const stand = { vorlage: 'bogen', stuecke: [], format: 'A5', karte: 'A3', rand: '15', srand: '5', stil: 'nachtpapier', bilder: true, zeichnungen: true, rueckseite: false, titel: true, ...lager('brewbox-druck') };
+  const inhalt = el('div', { className: 'spielerexport druckansicht' }), wurzel = el('div', {}, inhalt), links = el('div', { className: 'exportliste druckwahl' }), blatt = el('div', { className: 'druckseiten' }), meldung = el('p', { className: 'frage', role: 'status' }), knoepfe = el('div', { className: 'chips exportknoepfe' });
   const suche = el('input', { type: 'search', placeholder: 'Dazu: Name tippen', 'aria-label': 'Eintrag zum Drucken suchen', autocomplete: 'off', 'data-k': 'drucksuche', oninput: () => treffer() }), ergebnis = el('div', { className: 'chips' });
   let alle = [], haende = [], welt = '', lauf = 0, fertig = null, zuletzt = '';
   const darf = (x) => ({ bogen: () => x.art === 'gegenstand' || !!fuerSpieler(x.roh), kartei: () => true, handout: () => !!fuerSpieler(x.roh), landkarte: () => !!x.felder.bild })[stand.vorlage]();
   const da = (p) => alle.find((x) => x.pfad === p), gewaehlt = () => stand.stuecke.map((s) => ({ ...s, x: da(s.pfad) })).filter((s) => s.x);
   const dabei = () => gewaehlt().filter((s) => darf(s.x));
+  // Entwürfe gelten für Spielkarten und Handouts. Jedes Stück darf vom gemeinsamen abweichen.
+  const stile = () => [...ENTWUERFE, ...f.stile()], mitStil = () => ['bogen', 'handout'].includes(stand.vorlage), stilVon = (id) => stile().find((s) => s.id === id) ?? null;
+  const gemeinsam = () => (stand.stil === SCHLICHT ? null : stilVon(stand.stil) ?? ENTWUERFE[0]), fuerStueck = (s) => (!mitStil() ? null : s.stil === SCHLICHT ? null : stilVon(s.stil) ?? gemeinsam());
+  const werkstatt = kartenwerkstatt({ stile, liste: () => gewaehlt().map((s) => s.x).filter((x) => x.art === 'gegenstand' || !!fuerSpieler(x.roh)), welt: () => weltname(), lege: f.lege, weg: f.weg, zurueck: (id) => { if (id) stand.stil = id; sichere(); wurzel.replaceChildren(inhalt); zuletzt = ''; male(); } });
+  const weltname = () => welt.charAt(0).toLocaleUpperCase('de') + welt.slice(1);
+  const gestalte = () => { wurzel.replaceChildren(werkstatt.wurzel); werkstatt.oeffne(stand.stil === SCHLICHT ? null : gemeinsam().id); wurzel.parentElement?.scrollTo?.(0, 0); };
   const sichere = () => lager('brewbox-druck', stand);
   const aendere = (neu) => { Object.assign(stand, neu); sichere(); male(); };
   const dazu = (pfade) => { for (const p of pfade) if (!stand.stuecke.some((s) => s.pfad === p)) stand.stuecke.push({ pfad: p, n: 1 }); sichere(); };
@@ -241,23 +204,25 @@ export function druckansicht(f) {
     const anzahl = (s, um) => () => { const y = stand.stuecke.find((z) => z.pfad === s.pfad); y.n = Math.min(99, Math.max(1, y.n + um)); sichere(); male(); };
     links.replaceChildren(...[
       el('div', { className: 'chips', role: 'group', 'aria-label': 'Vorlage' }, ...Object.entries(VORLAGEN).map(([k, t]) => el('button', { 'aria-pressed': String(k === stand.vorlage), 'data-k': `vorlage:${k}`, onclick: () => aendere({ vorlage: k }) }, t.name))), el('p', { className: 'frage' }, v.satz),
+      mitStil() ? el('div', { className: 'chips', role: 'group', 'aria-label': 'Entwurf' }, el('span', {}, 'Entwurf'), ...[...stile(), { id: SCHLICHT, name: 'Schlicht' }].map((s) => el('button', { 'aria-pressed': String((gemeinsam()?.id ?? SCHLICHT) === s.id), 'data-k': `druck:stil:${s.id}`, onclick: () => aendere({ stil: s.id }) }, s.name)), el('button', { 'data-k': 'gestalten', onclick: gestalte }, 'Gestalten …')) : null,
       stand.vorlage === 'handout' ? chips('Papier', 'format', [['A5'], ['A4'], ['A5 doppelt', '2 × A5 auf A4']]) : null, stand.vorlage === 'landkarte' ? chips('Papier', 'karte', [['A4'], ['A3'], ['A3+']]) : null,
-      ['handout', 'landkarte'].includes(stand.vorlage) ? chips('Rand', 'rand', [['10', '10 mm'], ['15', '15 mm'], ['25', '25 mm, Fine Art']]) : null,
-      stand.vorlage === 'landkarte' ? null : el('div', { className: 'chips' }, schalter('bilder', 'Mit Bildern'), stand.vorlage === 'bogen' ? schalter('rueckseite', 'Mit Rückseiten') : null, stand.vorlage === 'handout' ? schalter('titel', 'Mit Überschrift') : null),
+      stand.vorlage === 'handout' && dabei().some(fuerStueck) ? chips('Rand', 'srand', [['0', 'Randlos'], ['5', '5 mm'], ['25', '25 mm, Fine Art']]) : null,
+      stand.vorlage === 'landkarte' || (stand.vorlage === 'handout' && dabei().some((s) => !fuerStueck(s))) ? chips(stand.vorlage === 'handout' && dabei().some(fuerStueck) ? 'Schlicht' : 'Rand', 'rand', [['10', '10 mm'], ['15', '15 mm'], ['25', '25 mm, Fine Art']]) : null,
+      stand.vorlage === 'landkarte' ? null : el('div', { className: 'chips' }, schalter('bilder', 'Mit Bildern'), mitStil() && stand.bilder && dabei().some(fuerStueck) ? schalter('zeichnungen', 'Zeichnung, wo ein Bild fehlt') : null, stand.vorlage === 'bogen' ? schalter('rueckseite', 'Mit Rückseiten') : null, stand.vorlage === 'handout' ? schalter('titel', 'Mit Überschrift') : null),
       suche, ergebnis,
       haende.length && stand.vorlage !== 'landkarte' ? el('select', { 'aria-label': 'Ganzen Stapel dazu', 'data-k': 'druckstapel', onchange: (ev) => { const h = haende.find((y) => y.pfad === ev.target.value); ev.target.blur(); if (h) { dazu(h.karten); male(); } } }, el('option', { value: '' }, 'Ganzen Stapel dazu …'), ...haende.map((h) => el('option', { value: h.pfad }, `${h.name} (${h.karten.length})`))) : null,
-      dabei().length ? el('ul', { className: 'druckliste' }, ...dabei().map((s) => el('li', {}, el('button', { className: 'bezug', 'data-art': s.x.art, onclick: () => f.oeffne(s.pfad) }, symbol(s.x.art), el('span', {}, s.x.name)), el('div', { className: 'zaehler' }, el('button', { 'aria-label': `${s.x.name} weniger`, 'data-k': `d-:${s.pfad}`, disabled: s.n < 2, onclick: anzahl(s, -1) }, '−'), el('b', {}, String(s.n)), el('button', { 'aria-label': `${s.x.name} mehr`, 'data-k': `d+:${s.pfad}`, onclick: anzahl(s, 1) }, '+')), el('button', { className: 'leise', 'aria-label': `${s.x.name} herausnehmen`, onclick: () => { stand.stuecke = stand.stuecke.filter((z) => z.pfad !== s.pfad); sichere(); male(); } }, '✕')))) : el('p', { className: 'nichts' }, 'Noch nichts ausgewählt.'),
+      dabei().length ? el('ul', { className: 'druckliste' }, ...dabei().map((s) => el('li', {}, el('button', { className: 'bezug', 'data-art': s.x.art, onclick: () => f.oeffne(s.pfad) }, symbol(s.x.art), el('span', {}, s.x.name)), mitStil() && dabei().length > 1 ? el('select', { className: 'stueckstil', 'aria-label': `Entwurf für ${s.x.name}`, 'data-k': `ds:${s.pfad}`, onchange: (ev) => { const y = stand.stuecke.find((q) => q.pfad === s.pfad); if (ev.target.value) y.stil = ev.target.value; else delete y.stil; sichere(); male(); } }, ...[{ id: '', name: 'wie oben' }, ...stile(), { id: SCHLICHT, name: 'Schlicht' }].map((q) => el('option', { value: q.id, selected: (s.stil === SCHLICHT || stilVon(s.stil) ? s.stil : '') === q.id }, q.name))) : null, el('div', { className: 'zaehler' }, el('button', { 'aria-label': `${s.x.name} weniger`, 'data-k': `d-:${s.pfad}`, disabled: s.n < 2, onclick: anzahl(s, -1) }, '−'), el('b', {}, String(s.n)), el('button', { 'aria-label': `${s.x.name} mehr`, 'data-k': `d+:${s.pfad}`, onclick: anzahl(s, 1) }, '+')), el('button', { className: 'leise', 'aria-label': `${s.x.name} herausnehmen`, onclick: () => { stand.stuecke = stand.stuecke.filter((z) => z.pfad !== s.pfad); sichere(); male(); } }, '✕')))) : el('p', { className: 'nichts' }, 'Noch nichts ausgewählt.'),
       raus.length ? el('p', { className: 'frage' }, `${raus.length === 1 ? `„${raus[0].x.name}“ passt` : `${raus.length} Einträge passen`} nicht zu dieser Vorlage${v.spieler && stand.vorlage !== 'landkarte' ? ', dort fehlt der Text „Für Spieler“' : ''}.`) : null,
       stand.stuecke.length ? el('button', { className: 'leise', 'data-k': 'druckleer', onclick: () => { stand.stuecke = []; sichere(); male(); } }, 'Liste leeren') : null].filter(Boolean));
     if (fokus && !links.contains(document.activeElement)) links.querySelector(`[data-k="${CSS.escape(fokus)}"]`)?.focus({ preventScroll: true });
   }
   async function male() {
     maleLinks(); treffer();
-    const s = dabei(), nr = ++lauf, kennung = JSON.stringify([stand, s.map((y) => y.x.roh)]);
+    const s = dabei().map((y) => ({ ...y, c: fuerStueck(y) })), nr = ++lauf, kennung = JSON.stringify([stand, s.map((y) => [y.x.roh, y.c])]);
     if (kennung === zuletzt) return;
     if (!s.length) { fertig = null; zuletzt = kennung; blatt.replaceChildren(el('p', { className: 'frage' }, 'Hier erscheint die Vorschau.')); knoepfe.replaceChildren(); meldung.textContent = ''; return; }
-    await Promise.all(['650 40px Literata', 'italic 400 30px Literata', '400 30px Literata', '400 30px "Source Sans 3"', '650 30px "Source Sans 3"'].map((x) => document.fonts.load(x)));
-    const bau = await BAU[stand.vorlage](s, { ...stand, format: stand.vorlage === 'landkarte' ? stand.karte : stand.format, welt: welt.charAt(0).toLocaleUpperCase('de') + welt.slice(1), hole: da });
+    await Promise.all(['650 40px Literata', 'italic 400 30px Literata', '400 30px Literata', '400 30px "Source Sans 3"', '650 30px "Source Sans 3"'].map((x) => document.fonts.load(x)).concat([...new Set(s.map((y) => y.c).filter(Boolean))].map(ladeSchriften)));
+    const bau = await BAU[stand.vorlage](s, { ...stand, format: stand.vorlage === 'landkarte' ? stand.karte : stand.format, welt: weltname(), hole: da });
     if (nr !== lauf) return; // inzwischen wurde weiter getippt
     fertig = { ...bau, stuecke: s, vorlage: stand.vorlage }; zuletzt = kennung;
     const z = bau.seiten.length, papier = bau.seiten[0] ? `${bau.seiten[0].breit} × ${bau.seiten[0].hoch} mm` : '';
@@ -283,11 +248,11 @@ export function druckansicht(f) {
     } catch (x) { meldung.textContent = x?.name === 'AbortError' ? '' : x?.message || 'Das hat nicht geklappt.'; }
     b.disabled = false;
   }
-  wurzel.append(el('h1', {}, 'Drucken'), el('div', { className: 'exportspalten' }, links, el('div', { className: 'druckrechts' }, knoepfe, meldung, blatt)));
+  inhalt.append(el('h1', {}, 'Drucken'), el('div', { className: 'exportspalten' }, links, el('div', { className: 'druckrechts' }, knoepfe, meldung, blatt)));
   return {
     wurzel,
-    zeige(eintraege, stapel, w) { alle = eintraege; haende = stapel; welt = w; if (document.activeElement === suche) return treffer(); male(); },
+    zeige(eintraege, stapel, w) { alle = eintraege; haende = stapel; welt = w; werkstatt.frisch(); if (!wurzel.contains(inhalt)) return; if (document.activeElement === suche) return treffer(); male(); },
     /** Aus einer Akte heraus: genau dieser Eintrag, in der Vorlage, die zu ihm passt. */
-    waehle(x) { stand.stuecke = [{ pfad: x.pfad, n: 1 }]; stand.vorlage = x.art === 'landkarte' ? 'landkarte' : x.art === 'handout' ? 'handout' : x.art === 'gegenstand' || (fuerSpieler(x.roh) && x.art !== 'protokoll') ? 'bogen' : fuerSpieler(x.roh) ? 'handout' : 'kartei'; sichere(); },
+    waehle(x) { wurzel.replaceChildren(inhalt); stand.stuecke = [{ pfad: x.pfad, n: 1 }]; stand.vorlage = x.art === 'landkarte' ? 'landkarte' : x.art === 'handout' ? 'handout' : x.art === 'gegenstand' || (fuerSpieler(x.roh) && x.art !== 'protokoll') ? 'bogen' : fuerSpieler(x.roh) ? 'handout' : 'kartei'; sichere(); },
   };
 }

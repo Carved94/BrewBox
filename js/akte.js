@@ -72,7 +72,7 @@ export const VORLAGEN = {
     { k: 'seite:Ausgang', gruppe: 'Ausgang', frage: 'Was folgt daraus?', fehlt: true },
   ],
   handout: [
-    { k: 'kopf:unterart', name: 'Sorte', gruppe: BLICK, auswahl: ['Brief', 'Plakat', 'Tagebuch', 'Zusammenfassung', 'Bild'], frage: 'Was halten die Spieler in der Hand?', fehlt: true },
+    { k: 'kopf:unterart', name: 'Sorte', gruppe: BLICK, auswahl: ['Brief', 'Plakat', 'Tagebuch', 'Inschrift', 'Zusammenfassung', 'Bild'], frage: 'Was halten die Spieler in der Hand?', fehlt: true },
     { k: `seite:${BLICK}`, gruppe: BLICK, frage: 'Wann bekommen sie es, und wohin soll es führen? Nur für dich.' },
     { ...spieler, frage: 'Was steht darauf? Genau das bekommen die Spieler.', fehlt: true, fehltName: 'Text' }, geheim,
   ],

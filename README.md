@@ -33,6 +33,10 @@ Karteikasten für Spielleiter: Welten bauen im Kasten, Karten ausspielen auf dem
 | `js/kampf.js` | Gegner, Kolosse, Schauplätze und Gegenstände auf der Karte, das Kampfbrett, der Stand eines Kampfs |
 | `js/regelakte.js` | Das Regelwerk im Kasten: Listen, Formulare, Fähigkeiten übernehmen, Encounter bauen, Loot ziehen, Beute |
 | `js/druck.js` | Spielkarten, Karteikarten, Handouts und Landkarten als PDF in echten Millimetern |
+| `js/satz.js` | Text in Zeilen auf die Leinwand setzen |
+| `js/kartenstil.js` | Entwürfe für Spielkarten und Handouts: vier feste, eigene aus dem Baukasten, Satz und Bildstile |
+| `js/kartenbilder.js` | Zeichnungen, Rahmen und Rückseiten, alle selbst gezeichnet. `js/svgmalen.js` malt sie auf die Leinwand |
+| `js/kartenwerkstatt.js` | Der Baukasten „Karten gestalten“ |
 | `js/auftrag.js` | Review: vormerken, Entwürfe sammeln, Vorschläge vergleichen und Feld für Feld übernehmen |
 | `js/menue.js` | Linke Leiste ordnen, Spalten breiter ziehen, einklappen und tauschen. Gilt je Gerät |
 | `js/stimmung.js` | Farbe und Bild einer Welt: Kopf der Weltenuhr und Hintergrund |
@@ -113,6 +117,7 @@ Handouts, Druck, Review und Stimmung:
 | `status: entwurf` | Steht unter „Review“ bei „Unfertig“, bis die Akte als fertig gemerkt ist |
 | `auftrag: Kürzen` | Fürs Review vorgemerkt. Punkte ohne Akte sind Dateien unter `welt/auftrag/` |
 | `welt/vorschlag/name.md` | Eine überarbeitete Fassung: im Kopf `ziel`, `auftrag`, `begruendung`, darunter die alte Fassung, `=== NEU ===`, die neue. Übernommen wird nur, was Daniel antippt |
+| `welt/kartenstil/name.md` | Eigener Entwurf, nutzbar in allen Welten: `basis:` (nachtpapier, buehne, nachtbild, arkana), `aufbau:`, `rahmen:`, `bild:`, `ruecken:`, `satz:`, `extra:`, `titel:`, `text:`, `hand:` und die Farben `grund:`, `tinte:`, `akzent:`, `zweit:`. Unbekanntes fällt auf die Basis zurück |
 | `welt/stimmung/stimmung.md` | `farbe:` (wein, kupfer, moos, tiefsee, daemmerung, asche), `bild:`, `kraft:` (dezent, mittel, kraeftig, kopf), `banner:` (an, grund), `weltname:` (angezeigter Name, der Ordner bleibt), `ruht:` (archiv, korb) |
 | `ausschnitt: 0.1 \| 0.3 \| 0.6` | Bereich des Bilds fürs Banner: links, oben, Breite als Anteil. Das Maß ist immer 6 zu 1 |
 | `herkunft: Buch` oder `Homebrew` | Woher eine Person kommt. Ohne Angabe gilt eine Seite in `quelle:` als Buch |

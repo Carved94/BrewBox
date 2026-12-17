@@ -57,7 +57,9 @@ Alle Farben stehen als Variablen oben in `css/brewbox.css`.
 
 ## Druck und Review
 
-- **Papier ist weiß, Tinte ist schwarz.** Keine Flächen, keine Farben außer in Bildern. Überschriften der Spielkarten und Handouts in Literata, Nachgeschlagenes in Source Sans.
-- **Abgeschnitten wird nie still.** Erst wird die Schrift kleiner, dann weicht das Bild, dann sagt ein Hinweis, was nicht passt.
+- **Papier ist weiß, Tinte ist schwarz,** solange etwas nur für Daniel ist: Karteikarten, Landkarten und der Entwurf „Schlicht“. Keine Flächen, keine Farben außer in Bildern.
+- **Was die Spieler in die Hand bekommen, darf Schmuck tragen** (Daniels Wahl vom 17.12.2026): Farbflächen, Rahmen und Zierschriften auf Spielkarten und Handouts. Das gilt nur für Papier, nie für die Oberfläche. Eigene Zeichnungen und freie Schriften, nie Rahmen, Zeichen oder Grafiken aus Daggerheart oder anderen Spielen.
+- **Die Vorschau ist der Druck.** Baukasten, Vorschau und PDF malen mit derselben Funktion. Der Baukasten rät ab, er verbietet nichts.
+- **Abgeschnitten wird nie still.** Erst wird die Schrift kleiner, dann weicht das Bild, dann sagt ein Hinweis, was nicht passt. Ist dagegen Platz übrig, wächst das Bild.
 - Was den Spielern gehört und was nur Daniel sehen darf, sind verschiedene Vorlagen. Auf jeder Karteikarte steht „nur für die Spielleitung“.
 - **Vergleich alt und neu:** Wegfallendes ist durchgestrichen, Neues unterstrichen. Was Daniel inzwischen selbst geändert hat, ist nie vorausgewählt.

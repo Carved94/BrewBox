@@ -1117,6 +1117,57 @@ button.gname { border: 0; background: none; padding: 4px 0; min-height: 44px; te
 .lootwarnung li::before { content: "! "; font-weight: 700; }
 .wertekasten { display: grid; gap: 8px; margin-bottom: 10px; }
 
+/* Karten gestalten. Die Schriften lädt der Browser erst, wenn ein Entwurf sie braucht. */
+@font-face{font-family:Marcellus;src:url(../schrift/marcellus.woff2);font-display:swap}
+
+@font-face{font-family:"Alegreya Sans";src:url(../schrift/asans.woff2);font-display:swap}
+
+@font-face{font-family:"Alegreya Sans";src:url(../schrift/asans7.woff2);font-weight:700;font-display:swap}
+
+@font-face{font-family:"Alegreya Sans";src:url(../schrift/asansi.woff2);font-style:italic;font-display:swap}
+
+@font-face{font-family:Spectral;src:url(../schrift/spectral.woff2);font-display:swap}
+
+@font-face{font-family:Spectral;src:url(../schrift/spectral7.woff2);font-weight:700;font-display:swap}
+
+@font-face{font-family:Spectral;src:url(../schrift/spectrali.woff2);font-style:italic;font-display:swap}
+
+@font-face{font-family:Unifraktur;src:url(../schrift/fraktur.woff2);font-display:swap}
+
+@font-face{font-family:"EB Garamond";src:url(../schrift/garamond.woff2);font-display:swap}
+
+@font-face{font-family:"EB Garamond";src:url(../schrift/garamond7.woff2);font-weight:700;font-display:swap}
+
+@font-face{font-family:"EB Garamond";src:url(../schrift/garamondi.woff2);font-style:italic;font-display:swap}
+
+@font-face{font-family:Fell;src:url(../schrift/fell.woff2);font-display:swap}
+
+@font-face{font-family:Fell;src:url(../schrift/felli.woff2);font-style:italic;font-display:swap}
+
+@font-face{font-family:Federo;src:url(../schrift/federo.woff2);font-display:swap}
+
+@font-face{font-family:Elite;src:url(../schrift/elite.woff2);font-display:swap}
+
+@font-face{font-family:Kalam;src:url(../schrift/kalam.woff2);font-display:swap}
+
+@font-face{font-family:Kalam;src:url(../schrift/kalam7.woff2);font-weight:700;font-display:swap}
+
+@font-face{font-family:Grenze;src:url(../schrift/grenze.woff2);font-display:swap}
+
+@font-face{font-family:Barlow;src:url(../schrift/barlow.woff2);font-display:swap}
+
+@font-face{font-family:Petit;src:url(../schrift/petit.woff2);font-display:swap}
+
+.druckliste li { flex-wrap: wrap; } .druckliste li:has(.stueckstil) .bezug { flex: 1 1 100%; } .druckwahl .stueckstil { flex: 1 1 150px; font-size: 15px; padding: 4px 6px; }
+.kskopf { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.ksspalten { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 26px; align-items: start; }
+.ksschau { position: sticky; top: 12px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; } .ksschau canvas { display: block; width: 100%; height: auto; background: #fff; box-shadow: 0 3px 14px rgb(0 0 0 / .35); }
+.ksregler { display: grid; gap: 14px; } .ksregler h2 { font-size: 16px; margin: 0; } .ksregler .chips { margin: 5px 0 0; }
+.ksfelder { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; } .ksfelder label { display: grid; gap: 4px; margin: 4px 0 0; font-weight: 400; } .ksfelder select { font: inherit; font-size: 16px; min-height: 44px; width: 100%; background: var(--feld); color: var(--tinte); border: 1px solid var(--linie); border-radius: 8px; padding: 6px 8px; } .ksfelder input[type=color] { padding: 3px; height: 44px; cursor: pointer; }
+.ksurteil { background: var(--feld); border-radius: 8px; padding: 10px 12px; } #ksname { margin-top: 5px; }
+@container (max-width: 720px) { .ksspalten { grid-template-columns: minmax(0, 1fr); } .ksschau { position: static; } }
+.kartenwerkstatt { container-type: inline-size; }
+
 /* Drucken. Das Papier ist immer weiß, auch nachts. */
 .druckwahl select { font: inherit; min-height: 44px; background: var(--feld); color: var(--tinte); border: 1px solid var(--linie); border-radius: 8px; padding: 6px 10px; }
 .druckwahl .chips > span { flex: 0 0 52px; }

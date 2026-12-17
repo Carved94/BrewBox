@@ -1,7 +1,8 @@
 // Hält das Programm offline verfügbar. Mit Netz gilt immer die neueste Fassung.
 const LAGER = 'brewbox-programm';
 const DATEIEN = ['./', 'spieltisch.html', 'kasten.html', 'css/brewbox.css', 'manifest.webmanifest', 'bild/symbol-180.png', 'bild/symbol-512.png', 'schrift/literata.woff2', 'schrift/source-sans.woff2',
-  ...['config', 'speicher', 'eintrag', 'haende', 'leiste', 'vorbereiten', 'ziehen', 'zurueck', 'karte', 'abgleich', 'rahmen', 'start', 'akte', 'bilder', 'jetzt', 'zoomen', 'netz', 'landkarte', 'abend', 'nachtrag', 'fuerspieler', 'notablage', 'zeit', 'uhr', 'leitfragen', 'geschichte', 'regeln', 'kampf', 'regelakte', 'druck', 'auftrag', 'menue', 'stimmung', 'banner', 'welten', 'skriptfeld', 'schreibfeld', 'werkstatt', 'kasten', 'spieltisch'].map((n) => `js/${n}.js`)];
+  ...['asans', 'asans7', 'asansi', 'barlow', 'elite', 'federo', 'fell', 'felli', 'fraktur', 'garamond', 'garamond7', 'garamondi', 'grenze', 'kalam', 'kalam7', 'marcellus', 'petit', 'spectral', 'spectral7', 'spectrali'].map((n) => `schrift/${n}.woff2`),
+  ...['config', 'speicher', 'eintrag', 'haende', 'leiste', 'vorbereiten', 'ziehen', 'zurueck', 'karte', 'abgleich', 'rahmen', 'start', 'akte', 'bilder', 'jetzt', 'zoomen', 'netz', 'landkarte', 'abend', 'nachtrag', 'fuerspieler', 'notablage', 'zeit', 'uhr', 'leitfragen', 'geschichte', 'regeln', 'kampf', 'regelakte', 'druck', 'satz', 'kartenbilder', 'svgmalen', 'kartenstil', 'kartenwerkstatt', 'auftrag', 'menue', 'stimmung', 'banner', 'welten', 'skriptfeld', 'schreibfeld', 'werkstatt', 'kasten', 'spieltisch'].map((n) => `js/${n}.js`)];
 self.addEventListener('install', (e) => {
   self.skipWaiting();
   e.waitUntil(caches.open(LAGER).then((l) => l.addAll(DATEIEN.map((d) => new Request(d, { cache: 'reload' })))));
