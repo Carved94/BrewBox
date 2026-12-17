@@ -19,17 +19,20 @@ import { bildAdresse, verkleinere, legeBild } from './bilder.js';
 import { tue } from './zurueck.js';
 import { zug } from './ziehen.js';
 import { REGELLISTEN, regelakte } from './regelakte.js';
+import { abdruck, druckansicht, gedruckt } from './druck.js';
+import { auftraege } from './auftrag.js';
+import { karten } from './jetzt.js';
 import { istRegelwerk } from './regeln.js';
 import { ANREDEN } from './vorbereiten.js';
 
 const SAMMLUNGEN = [
   ['person', 'Personen', ['person']], ['fraktion', 'Fraktionen', ['fraktion']], ['plot', 'Plots und Geheimnisse', ['plot']], ['lore', 'Lore', ['lore']],
-  ['szene', 'Szenen und Skripte', ['szene', 'skript']], ['notiz', 'Notizen', ['notiz']], ['landkarte', 'Landkarten', ['landkarte']], ['ereignis', 'Ereignisse', ['ereignis']], ['protokoll', 'Abende', ['protokoll']],
+  ['szene', 'Szenen und Skripte', ['szene', 'skript']], ['handout', 'Handouts', ['handout']], ['notiz', 'Notizen', ['notiz']], ['landkarte', 'Landkarten', ['landkarte']], ['ereignis', 'Ereignisse', ['ereignis']], ['protokoll', 'Abende', ['protokoll']],
 ];
 const REGELNAMEN = { encounter: 'Encounter', beute: 'Beute', ...Object.fromEntries(REGELLISTEN.map(([k, n]) => [k, n])) };
-const ANLEGEN = ['person', 'ort', 'fraktion', 'plot', 'lore', 'geschichte', 'szene', 'skript', 'ereignis', 'notiz', 'landkarte', 'encounter', 'statblock', 'gegenstand'];
-const NEU = { encounter: 'Neuer Encounter', statblock: 'Neuer Gegner', gegenstand: 'Neuer Gegenstand', lore: 'Neue Lore', geschichte: 'Neues aus der Vergangenheit', ereignis: 'Neues Ereignis', landkarte: 'Neue Landkarte', person: 'Neue Person', ort: 'Neuer Ort', fraktion: 'Neue Fraktion', plot: 'Neuer Plot', szene: 'Neue Szene', skript: 'Neues Skript', notiz: 'Neue Notiz' };
-const MEHRZAHL = { lore: 'Lore', geschichte: 'Vergangenes', ereignis: 'Ereignisse', protokoll: 'Protokolle', landkarte: 'Landkarten', person: 'Personen', ort: 'Orte', fraktion: 'Fraktionen', plot: 'Plots', szene: 'Szenen', skript: 'Skripte', notiz: 'Notizen', statblock: 'Gegner', schauplatz: 'Schauplätze', gegenstand: 'Gegenstände', loot: 'Loot-Tabellen', encounter: 'Encounter' };
+const ANLEGEN = ['person', 'ort', 'fraktion', 'plot', 'lore', 'geschichte', 'szene', 'skript', 'handout', 'ereignis', 'notiz', 'landkarte', 'encounter', 'statblock', 'gegenstand'];
+const NEU = { handout: 'Neues Handout', encounter: 'Neuer Encounter', statblock: 'Neuer Gegner', gegenstand: 'Neuer Gegenstand', lore: 'Neue Lore', geschichte: 'Neues aus der Vergangenheit', ereignis: 'Neues Ereignis', landkarte: 'Neue Landkarte', person: 'Neue Person', ort: 'Neuer Ort', fraktion: 'Neue Fraktion', plot: 'Neuer Plot', szene: 'Neue Szene', skript: 'Neues Skript', notiz: 'Neue Notiz' };
+const MEHRZAHL = { handout: 'Handouts', lore: 'Lore', geschichte: 'Vergangenes', ereignis: 'Ereignisse', protokoll: 'Protokolle', landkarte: 'Landkarten', person: 'Personen', ort: 'Orte', fraktion: 'Fraktionen', plot: 'Plots', szene: 'Szenen', skript: 'Skripte', notiz: 'Notizen', statblock: 'Gegner', schauplatz: 'Schauplätze', gegenstand: 'Gegenstände', loot: 'Loot-Tabellen', encounter: 'Encounter' };
 const deutsch = (a, b) => a.localeCompare(b, 'de', { numeric: true });
 const lager = (k, w) => { try { if (w === undefined) return localStorage.getItem(k); localStorage.setItem(k, w); } catch { /* ohne Speicher geht es auch */ } return null; };
 const gross = (s) => s.charAt(0).toLocaleUpperCase('de') + s.slice(1);
@@ -75,7 +78,7 @@ export function werkstatt(wurzel) {
     if (w !== welt && !istRegelwerk(pfad)) waehleWelt(w);
     return gehe('akte', pfad);
   };
-  const titelVon = (z) => (z.was === 'geschichte' ? 'Geschichte' : istUhr(z.was) ? 'Weltenuhr' : z.was === 'netz' ? (da.get(z.wert)?.art === 'netz' ? da.get(z.wert).name : 'Beziehungsnetz') : z.was === 'akte' ? da.get(z.wert)?.name ?? 'Akte' : SAMMLUNGEN.find(([k]) => k === z.wert)?.[1] ?? REGELNAMEN[z.wert] ?? { netz: 'Beziehungsnetz', alle: 'Alle Einträge', jetzt: 'Zum Jetzt', spieler: 'Für Spieler', eingang: 'Eingang', korb: 'Papierkorb', zwei: 'Zwei Fassungen' }[z.wert] ?? 'Zurück');
+  const titelVon = (z) => (z.was === 'geschichte' ? 'Geschichte' : istUhr(z.was) ? 'Weltenuhr' : z.was === 'netz' ? (da.get(z.wert)?.art === 'netz' ? da.get(z.wert).name : 'Beziehungsnetz') : z.was === 'akte' ? da.get(z.wert)?.name ?? 'Akte' : SAMMLUNGEN.find(([k]) => k === z.wert)?.[1] ?? REGELNAMEN[z.wert] ?? { netz: 'Beziehungsnetz', alle: 'Alle Einträge', jetzt: 'Zum Jetzt', spieler: 'Für Spieler', druck: 'Drucken', claude: 'Für Claude', eingang: 'Eingang', korb: 'Papierkorb', zwei: 'Zwei Fassungen' }[z.wert] ?? 'Zurück');
   addEventListener('popstate', async () => { await sichere(); verbindet = null; aendert = false; stapelName = false; suche.value = ''; zeige(); });
 
   // ---- Bestand lesen ----
@@ -175,6 +178,11 @@ export function werkstatt(wurzel) {
       mitte.dataset.art = '';
       if (!mitte.contains(spieler.wurzel)) { mitte.replaceChildren(spieler.wurzel); mitte.scrollTop = 0; }
       spieler.zeige(lebende().filter(darfHinaus).sort(nachName), welt);
+    } else if (!sucht && z.was === 'sammlung' && (z.wert === 'druck' || z.wert === 'claude')) {
+      const was = z.wert === 'druck' ? druck : claude;
+      mitte.dataset.art = '';
+      if (!mitte.contains(was.wurzel)) { mitte.replaceChildren(was.wurzel); mitte.scrollTop = 0; }
+      if (z.wert === 'claude') claude.zeige(); else druck.zeige([...lebende().filter(darfHinaus), ...regeln.filter((x) => !x.tot)], liste.filter((h) => h.art === 'hand' && !h.tot).sort(nachName).map((h) => ({ pfad: h.pfad, name: h.name, karten: spaltenAus(h.roh).flat().filter((p) => da.has(p) && !da.get(p).tot) })), welt);
     } else if (!schreibt || schreibt.pfad !== e?.pfad) {
       const oben = mitte.scrollTop;
       mitte.dataset.art = e?.art ?? '';
@@ -263,6 +271,10 @@ export function werkstatt(wurzel) {
   });
   const regelwerk = regelakte({ da: () => da, welt: () => welt, oeffne: (p) => oeffne(p), gehe: (was, wert) => gehe(was, wert), zeige: () => zeige() });
   let zeitKurz = '', stehtAn = 0;
+  const interne = (art) => liste.filter((x) => x.art === art && !x.tot).map((x) => ({ pfad: x.pfad, roh: x.roh, name: x.name }));
+  const claude = auftraege({ oeffne: (p) => oeffne(p), gehe: () => gehe('sammlung', 'claude'), zeige: () => zeige(), welt: () => welt, alle: () => [...lebende(), ...regeln.filter((x) => !x.tot)], da: (p) => (da.get(p)?.tot ? null : da.get(p) ?? null), vorschlaege: () => interne('vorschlag'), freie: () => interne('auftrag') });
+  // Ein Vermerk in der Akte, damit sie später sagen kann: seit dem Druck geändert. Das Regelwerk bleibt, wie es ist.
+  const druck = druckansicht({ oeffne: (p) => oeffne(p), merke: async (xs) => { for (const x of xs) if (!istRegelwerk(x.pfad)) await schreibeStelle(x.pfad, (t) => setzeFeld(t, 'kopf:gedruckt', `${new Date().toLocaleDateString('sv')} | ${abdruck(x)}`), (t) => t); } });
   const spieler = fuerSpielerAnsicht({ oeffne, nenne: (p, w) => setzeKopf(da.get(p), { spielername: w }) });
   const dieKarte = landkarte({
     oeffne: (p) => oeffne(p),
@@ -300,6 +312,8 @@ export function werkstatt(wurzel) {
       ...eigeneNetze().map((n) => el('button', { className: 'sammlung unter', 'data-k': `netz:${n.pfad}`, 'aria-current': String(z.was === 'netz' && z.wert === n.pfad), onclick: () => gehe('netz', n.pfad) }, n.name)),
       el('button', { className: 'sammlung', 'data-k': 'sammlung:jetzt', 'aria-current': String(z.was === 'sammlung' && z.wert === 'jetzt'), onclick: () => gehe('sammlung', 'jetzt') }, 'Zum Jetzt'),
       sammlung('spieler', 'Für Spieler', lebende().filter((x) => darfHinaus(x) && fuerSpieler(x.roh)).length),
+      el('button', { className: 'sammlung', 'data-k': 'sammlung:druck', 'aria-current': String(z.was === 'sammlung' && z.wert === 'druck'), onclick: () => gehe('sammlung', 'druck') }, 'Drucken'),
+      el('button', { className: 'sammlung', 'data-k': 'sammlung:claude', 'aria-current': String(z.was === 'sammlung' && z.wert === 'claude'), onclick: () => gehe('sammlung', 'claude') }, el('span', {}, 'Für Claude'), ' ', claude.vorschlaege() ? el('b', { className: 'stehtzahl', title: 'Vorschläge warten' }, String(claude.vorschlaege())) : el('small', {}, String(claude.zahl()))),
       sammlung('encounter', 'Encounter', regelwerk.zahl('encounter')), sammlung('beute', 'Beute', regelwerk.beutezahl()),
       el('hr'), el('h2', {}, 'Regelwerk'), ...REGELLISTEN.map(([k, name, art]) => sammlung(k, name, regelwerk.zahl(art))), el('hr'),
       beides().some((x) => x.konflikt) ? sammlung('zwei', 'Zwei Fassungen', beides().filter((x) => x.konflikt).length) : null,
@@ -447,7 +461,8 @@ export function werkstatt(wurzel) {
     const { nah, zuletzt } = await jetztVerbunden(lebende(), welt), um = await umDasJetzt(lebende());
     // Was die Gruppe hier über die Welt entdecken kann: offene Häppchen, die mit den Karten oder ihrem Ort zu tun haben.
     const stuecke = um.filter((x) => istThema(x.art)).flatMap((x) => geheimnisse(feldWert(x.roh, 'seite:Geheimnisse')).filter((g) => !g.enthuellt).map((g) => ({ x, g })));
-    return [el('h1', { className: 'listentitel' }, 'Zum Jetzt'), ...dieUhr.alsNaechstes(), stuecke.length ? el('h3', {}, 'Lore, die hier passt') : null, stuecke.length ? el('ul', { className: 'geheim lorejetzt' }, ...stuecke.slice(0, 8).map(({ x, g }) => el('li', {}, el('div', {}, ...alsElemente(g.text), el('button', { className: 'leise', 'data-k': `lj:${x.pfad}`, onclick: () => oeffne(x.pfad) }, x.name)), el('button', { className: 'zustand', 'aria-pressed': 'false', title: 'Antippen, sobald die Spieler es wissen', onclick: () => enthuelle(x.pfad, g.text) }, 'offen')))) : null, el('p', { className: 'frage' }, nah.length ? 'Hängt mit den Karten zusammen, die gerade auf dem Tisch liegen.' : 'Auf dem Tisch liegt nichts, womit etwas verbunden ist.'),
+    const liegt = [...await karten()], kampf = regelwerk.kaempfer(liegt);
+    return [el('h1', { className: 'listentitel' }, 'Zum Jetzt'), kampf.length && !liegt.some((p) => da.get(p)?.art === 'encounter') ? el('div', { className: 'chips' }, el('button', { className: 'haupt', 'data-k': 'kampfausjetzt', title: kampf.map((p) => da.get(p).name).join(', '), onclick: () => regelwerk.kampfAus(liegt) }, `Kampf starten (${kampf.length})`)) : null, ...dieUhr.alsNaechstes(), stuecke.length ? el('h3', {}, 'Lore, die hier passt') : null, stuecke.length ? el('ul', { className: 'geheim lorejetzt' }, ...stuecke.slice(0, 8).map(({ x, g }) => el('li', {}, el('div', {}, ...alsElemente(g.text), el('button', { className: 'leise', 'data-k': `lj:${x.pfad}`, onclick: () => oeffne(x.pfad) }, x.name)), el('button', { className: 'zustand', 'aria-pressed': 'false', title: 'Antippen, sobald die Spieler es wissen', onclick: () => enthuelle(x.pfad, g.text) }, 'offen')))) : null, el('p', { className: 'frage' }, nah.length ? 'Hängt mit den Karten zusammen, die gerade auf dem Tisch liegen.' : 'Auf dem Tisch liegt nichts, womit etwas verbunden ist.'),
       el('div', { className: 'listen' }, ...nah.map((x) => treffer(x))), zuletzt.length ? el('h3', {}, 'Zuletzt geöffnet') : null, el('div', { className: 'listen' }, ...zuletzt.map((x) => treffer(x)))].filter(Boolean);
   }
 
@@ -818,7 +833,7 @@ export function werkstatt(wurzel) {
     if (x.art !== 'ort') for (const [k, w] of [['fraktion', 'gehört dazu'], ['ort', x.art === 'person' ? 'ist dort' : '']]) if (da.has(x.felder[k]) && !da.get(x.felder[k]).tot) aus.unshift({ y: da.get(x.felder[k]), worte: w, von: x.pfad, k });
     if (x.art === 'ort' && da.has(x.felder.fraktion)) aus.unshift({ y: da.get(x.felder.fraktion), worte: 'ihr Ort', von: x.pfad, k: 'fraktion' });
     for (const y of lebende()) if (y.art === 'landkarte' && y.pfad !== x.pfad) for (const p of pinsAus(y.felder)) if (p.ziel === x.pfad) aus.push({ y, worte: 'eingezeichnet', von: y.pfad, k: p.k });
-    const reihe = ['person', 'ort', 'fraktion', 'plot', 'lore', 'geschichte', 'szene', 'skript', 'landkarte', 'notiz'];
+    const reihe = ['person', 'ort', 'fraktion', 'plot', 'lore', 'geschichte', 'szene', 'skript', 'handout', 'landkarte', 'notiz'];
     return aus.map((b, i) => [b, i]).sort(([a, i], [b, j]) => reihe.indexOf(a.y.art) - reihe.indexOf(b.y.art) || i - j).map(([b]) => b);
   }
 
@@ -834,6 +849,7 @@ export function werkstatt(wurzel) {
     const haende = liste.filter((h) => h.art === 'hand' && !h.tot), matten = liste.filter((h) => h.art === 'playmat' && !h.tot);
     const stapel = haende.filter((h) => spaltenAus(h.roh).flat().includes(x.pfad));
     const bereit = stapel.flatMap((h) => { const m = matten.filter((p) => abschnitteAus(p.roh).some((a) => a.haende.includes(h.pfad))); return m.length ? m.map((p) => `${p.name}, ${h.name}`) : [h.name]; });
+    const druckstand = gedruckt(x);
     const fehlt = felderVon(x.roh).filter((f) => f.fehlt && !f.wert).map((f) => [f.fehltName ?? f.name ?? f.gruppe, () => schreibe_(f.k)]);
     if (x.art === 'ort' && !lebende().some((y) => y.art === 'skript' && (y.felder.ort === x.pfad || haengt(x, y)))) fehlt.unshift(['Vorlesetext', () => lege('skript', '', { ort: x.pfad })]);
     if (!x.felder.bild && ['person', 'ort', 'fraktion'].includes(x.art)) fehlt.push(['Bild', () => { klappeZu(); waehleBild(); }]);
@@ -857,6 +873,8 @@ export function werkstatt(wurzel) {
     // Ein fertiger Text schreibt sich nie von selbst um. Er bekommt nur den Hinweis.
     const pruefen = ['szene', 'skript'].includes(x.art) ? lebende().filter((y) => y.art === 'person' && y.felder.zustand && [...y.rufe, ...vornamen().filter(([, z]) => z === y).map(([n]) => n)].some((n) => new RegExp(`(?<!\\p{L})${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}s?(?!\\p{L})`, 'u').test(x.text))) : [];
     rechts.replaceChildren(...[
+      druckstand ? el('p', { className: druckstand.geaendert ? 'pruefen' : 'frage' }, druckstand.geaendert ? el('b', {}, 'Seit dem Druck geändert. ') : '', `Gedruckt am ${druckstand.tag.split('-').reverse().join('.')}.`) : null,
+      x.art === 'handout' ? el('button', { className: 'austeilen', 'data-k': 'austeilen', 'aria-pressed': String(!!x.felder.ausgeteilt), onclick: () => setzeKopf(x, { ausgeteilt: x.felder.ausgeteilt ? '' : new Date().toLocaleDateString('sv') }) }, x.felder.ausgeteilt ? `Ausgeteilt am ${x.felder.ausgeteilt.split('-').reverse().join('.')} ✓` : 'Als ausgeteilt merken') : null,
       ...pruefen.map((y) => el('p', { className: 'pruefen' }, el('b', {}, 'Prüfen: '), verweis(y, y.kurz), ` ist ${y.felder.zustand}.`)),
       el('div', { className: 'rechtskopf' }, el('h2', {}, 'Hängt zusammen mit'), b.length ? el('button', { className: 'leise', 'data-k': 'aendern', 'aria-pressed': String(aendert), onclick: () => { aendert = !aendert; zeigeRechts(); } }, aendert ? 'Fertig' : 'Ändern') : null),
       b.length ? null : el('p', { className: 'frage' }, 'Noch mit nichts verbunden.'),
@@ -880,7 +898,7 @@ export function werkstatt(wurzel) {
       el('div', { className: 'tun' },
         stapelName ? stapelform() : wahl,
         el('button', { id: 'tisch', 'data-k': 'tisch', disabled: !!inHand, onclick: () => tue([], () => (platz === LOSE ? nimmLose : legeDazu)(x.pfad)) }, inHand ? `Liegt in „${da.get(platz)?.name ?? 'Hand'}“` : platz ? 'Zurücklegen' : 'Auf den Tisch'),
-        el('button', { disabled: true, title: 'Kommt mit Etappe 6' }, 'Claude fragen')),
+        el('button', { 'data-k': 'drucken', onclick: () => { druck.waehle(x); gehe('sammlung', 'druck'); } }, 'Drucken'), claude.block(x)),
     ].filter(Boolean));
   }
 

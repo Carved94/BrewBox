@@ -9,6 +9,7 @@ export const ARTEN = {
   geschichte: { name: 'Vergangenes', familie: 'akte', bild: 'M6 3h12M6 21h12M7 3q0 5 5 9 5-4 5-9M7 21q0-5 5-9 5 4 5 9' },
   szene: { name: 'Szene', familie: 'spiel', bild: 'M6 4l13 8-13 8z' },
   skript: { name: 'Skript', familie: 'spiel', bild: 'M4 6h16M4 12h16M4 18h9' },
+  handout: { name: 'Handout', familie: 'spiel', bild: 'M3 6h18v12H3zM3 6l9 7 9-7' },
   landkarte: { name: 'Landkarte', familie: 'akte', bild: 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15' },
   hand: { name: 'Hand', familie: 'spiel', bild: 'M4 7h9v13H4zM8 7V4h12v13h-7' },
   playmat: { name: 'Playmat', familie: 'spiel', bild: 'M3 5h18v14H3zM3 13h18M9 13v6M15 13v6' },
@@ -23,10 +24,12 @@ export const ARTEN = {
   zeit: { name: 'Kalender', familie: 'spiel', bild: 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4' },
   netz: { name: 'Plätze im Netz', familie: 'spiel', bild: 'M6 6h.1M18 6h.1M12 18h.1M6 6l6 12 6-12z' },
   beute: { name: 'Beute', familie: 'spiel', bild: 'M3 10h18v10H3zM5 10V7q0-3 3-3h8q3 0 3 3v3M12 13v3' },
+  auftrag: { name: 'Auftrag', familie: 'spiel', bild: 'M4 5h16v11H9l-5 4z' },
+  vorschlag: { name: 'Vorschlag', familie: 'spiel', bild: 'M4 5h16v11H9l-5 4z' },
   abend: { name: 'Abend', familie: 'spiel', bild: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9' },
 };
 /** Arbeitsdateien des Programms. Sie stehen in keiner Liste und keiner Suche. */
-export const INTERN = new Set(['hand', 'playmat', 'netz', 'abend', 'zeit', 'beute']);
+export const INTERN = new Set(['hand', 'playmat', 'netz', 'abend', 'zeit', 'beute', 'auftrag', 'vorschlag']);
 
 export function lies(text) {
   const t = text.replace(/\r\n/g, '\n');

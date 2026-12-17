@@ -2,7 +2,7 @@
 
 Karteikasten für Spielleiter: Welten bauen im Kasten, Karten ausspielen auf dem Spieltisch.
 
-**Stand:** Kasten, Spieltisch, Weltenuhr, Beziehungsnetz, Ausgabe für Spieler und Regelwerk mit Kampf am Tisch. Druck von Karten fehlt noch.
+**Stand:** Kasten, Spieltisch, Weltenuhr, Beziehungsnetz, Ausgabe für Spieler und Regelwerk mit Kampf am Tisch, Druck als PDF und Aufträge an Claude.
 
 - Läuft komplett im Browser, ohne eigenen Server: <https://carved94.github.io/BrewBox/>
 - Die Inhalte liegen im privaten Repo `BrewBox-Daten`. **Dieses Repo ist öffentlich:** keine Schlüssel, keine Kampagnentexte, keine Regelwerksinhalte.
@@ -32,6 +32,8 @@ Karteikasten für Spielleiter: Welten bauen im Kasten, Karten ausspielen auf dem
 | `js/regeln.js` | Regelkern ohne Oberfläche: Regeldateien lesen und schreiben, Kampfpunkte, Phasen, Würfel, Loot. Enthält keine Regelwerksinhalte |
 | `js/kampf.js` | Gegner, Kolosse, Schauplätze und Gegenstände auf der Karte, das Kampfbrett, der Stand eines Kampfs |
 | `js/regelakte.js` | Das Regelwerk im Kasten: Listen, Formulare, Fähigkeiten übernehmen, Encounter bauen, Loot ziehen, Beute |
+| `js/druck.js` | Spielkarten, Karteikarten, Handouts und Landkarten als PDF in echten Millimetern |
+| `js/auftrag.js` | Wünsche an Claude vormerken, Vorschläge vergleichen und Feld für Feld übernehmen |
 | `js/fuerspieler.js` | Freigegebene Texte für Discord, als Bild oder auf Papier |
 | `js/notablage.js` | Getipptes überlebt auch das Schließen mitten im Wort |
 | `js/skriptfeld.js` | Skripte als Bausteine bearbeiten |
@@ -51,7 +53,7 @@ Das ist die Ablage in der Datei. In der Werkstatt sind es Felder.
 
 | Im Text | Auf der Karte |
 |---|---|
-| `art:` und `unterart:` im Kopf der Datei | Form, Symbol und Beschriftung. Arten: person, ort, fraktion, plot, lore, geschichte, szene, skript, notiz, statblock, encounter, schauplatz, gegenstand, loot |
+| `art:` und `unterart:` im Kopf der Datei | Form, Symbol und Beschriftung. Arten: person, ort, fraktion, plot, lore, geschichte, szene, skript, notiz, statblock, encounter, schauplatz, gegenstand, loot, handout |
 | `Stimme: …`, `Geste: …`, `Will: …`, `Anker: …`, `Wer: …`, `Angriff: …` am Anfang | Immer sichtbar |
 | `SG: …`, `Schwellen: …`, `Treffer: …`, `Stress: …` | Kacheln |
 | `Pegel: 1` | Drei Punkte im Kopf, antippbar. `Tabubruch: …` erscheint erst bei Pegel 3 |
@@ -96,6 +98,16 @@ Regelwerk und Kampf. `regelwerk/` ist keine Welt, alle Welten teilen es sich:
 | `welt/beute/verteilt.md` | Je Zeile `- Datum \| an \| Anzahl \| Pfad \| Name \| woher` |
 
 Treffer, Stress, Phasen und Countdowns stehen in `welt/abend/jetzt.md`, nie im Encounter. Sie bleiben bis „Neu beginnen“.
+
+Handouts, Druck und Claude:
+
+| Zeile | Bedeutung |
+|---|---|
+| `art: handout`, `unterart: Brief`, `Plakat`, `Tagebuch` … | Was die Spieler in der Hand halten. Gedruckt wird nur `## Für Spieler`, die Sorte bestimmt den Satz |
+| `ausgeteilt: JJJJ-MM-TT` | Die Spieler haben es |
+| `gedruckt: JJJJ-MM-TT \| Fingerabdruck` | Weicht der Text inzwischen ab, steht in der Akte „Seit dem Druck geändert“ |
+| `auftrag: Kürzen` | Wunsch an Claude. Freie Aufträge sind Dateien unter `welt/auftrag/` |
+| `welt/vorschlag/name.md` | Claudes Antwort: im Kopf `ziel`, `auftrag`, `begruendung`, darunter die alte Fassung, `=== NEU ===`, die neue. Übernommen wird nur, was Daniel antippt |
 
 Nur in Skripten:
 

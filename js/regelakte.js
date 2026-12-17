@@ -4,7 +4,7 @@ import { hole } from './speicher.js';
 import { schreibeStelle, speichere } from './abgleich.js';
 import { schreibe, symbol, el } from './eintrag.js';
 import { setzeFeld } from './akte.js';
-import { alsBild } from './fuerspieler.js';
+import { alsBild, gibDatei } from './fuerspieler.js';
 import { legeDazu, neueHand, neuerPfad } from './haende.js';
 import { faehigkeit, gegenstand, gegner, liesRegel, nachschlagen, punkteVon, schauplatz } from './kampf.js';
 import { ATTRIBUTE, BEUTE_MAX, DISTANZEN, FAEHIGKEITSARTEN, KATEGORIEN, ORTSTYPEN, REGELWERK, TYPEN, ZUSTAENDE, aendereRegel, beuteAus, beuteText, istAusruestung, istRegelwerk, istWaffe, neueRegel, pruefeLoot, standAus, werteZeile, wuerfelAus, ziehe } from './regeln.js';
@@ -155,11 +155,7 @@ export function regelakte(f) {
   }
   async function bildVon(o) {
     const daten = await alsBild(o.name, [{ name: '', bild: o.bild, text: [`*${[o.kategorie, o.rang ? `Rang ${o.rang}` : ''].filter(Boolean).join(', ')}*`, werteZeile(o) && `**${werteZeile(o)}**`, o.merkmaltext && `**${o.merkmal || 'Merkmal'}:** ${o.merkmaltext}`, o.beschreibung].filter(Boolean).join('\n\n') }]);
-    const datei = new File([daten], `${o.name.replace(/[^\p{L}\p{N} _-]/gu, '').trim() || 'Gegenstand'}.png`, { type: 'image/png' });
-    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [datei] })) return navigator.share({ files: [datei] }).catch(() => {});
-    const a = el('a', { href: URL.createObjectURL(datei), download: datei.name });
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+    await gibDatei(daten, o.name, 'png').catch(() => {});
   }
   function gegenstandSeite(x) {
     const o = o_(x), p = x.pfad, hat = liesBeute().zeilen.filter((z) => z.ziel === p);
@@ -264,6 +260,14 @@ export function regelakte(f) {
       el('div', { className: 'chips' }, knopf(`wa${p}`, 'Anpassen', async () => { let neu = null; const eigen = klein(nach.name(p)).startsWith(klein(x.name)); if (eigen) { bearbeitet = p; return f.oeffne(p); } await tue([x.pfad], async () => { neu = await kopie(p, x.name); await speichere(x.pfad, setzeFeld((await hole(x.pfad)).text, 'kopf:werte', w.map((y) => (y === p ? neu : y)).join(' | '))); }, () => [neu]); bearbeitet = neu; f.oeffne(neu); }, { title: 'Eigene Kopie für diese Person, das Original bleibt' }), knopf(`wo${p}`, 'Öffnen', () => f.oeffne(p)), knopf(`wx${p}`, 'Entfernen', () => schreibeWerte(w.filter((y) => y !== p)))))), el('div', { className: 'chips' }, knopf('wertemehr', '+ Weitere Werte', () => nimm('Weitere Werte, etwa eine andere Gestalt'), { className: 'plus' })));
   }
 
+  // ---- Kampf aus dem Jetzt: wer Werte hat und gerade auf dem Tisch liegt ----
+  const kaempfer = (pfade) => pfade.filter((p) => lebt(p) && ((lebt(p).art === 'person' && n().werteVon(p).length) || lebt(p).art === 'statblock'));
+  async function kampfAus(pfade) {
+    const name = `Kampf ${new Date().toLocaleDateString('de-DE', { day: 'numeric', month: 'numeric' })}`, p = neuerPfad(f.welt(), 'encounter', name);
+    await tue([], async () => { await speichere(p, aendereRegel(neueRegel('encounter', name), (o) => { o.gruppen.push({ name: 'Auf dem Tisch', gegner: kaempfer(pfade).map((z) => ({ pfad: z, name: '', gerufen: false, start: [], id: kennung() })) }); })); await legeDazu(p); }, () => [p]);
+    f.oeffne(p);
+  }
+
   // ---- Listen ----
   async function lege(art, name) {
     const pfad = neuerPfad(art === 'encounter' ? f.welt() : REGELWERK, art, name);
@@ -299,7 +303,7 @@ export function regelakte(f) {
   const SEITEN = { statblock: statblockSeite, schauplatz: schauplatzSeite, gegenstand: gegenstandSeite, loot: lootSeite, encounter: encounterSeite };
   const gut = (l) => l.filter(Boolean);
   return {
-    kennt: (art) => art in SEITEN, lege, unterzeile, werteblock,
+    kennt: (art) => art in SEITEN, lege, unterzeile, werteblock, kaempfer, kampfAus,
     seite: (x) => (x.tot ? gut([el('p', { className: 'nichts' }, 'Liegt im Papierkorb.')]) : gut(SEITEN[x.art](x))),
     liste: (k) => gut(k === 'encounter' ? encounterListe() : k === 'beute' ? beuteSeite() : liste(k)),
     /** Wer tippt gerade in einem Formular? Dann bleibt die Mitte stehen. */

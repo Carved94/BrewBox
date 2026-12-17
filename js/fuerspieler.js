@@ -7,7 +7,7 @@ import { bildElement, holeBild } from './bilder.js';
 const SEITE = /(?:^|\n)## Für Spieler[ \t]*\n([\s\S]*?)(?=\n## |$)/;
 export const fuerSpieler = (text) => (lies(text).text.match(SEITE)?.[1] ?? '').trim();
 /** Ein Name mit Klammer verrät oft mehr, als die Spieler wissen („Graf (als Händler)“). Dann schlägt das Programm keine Überschrift vor. */
-const ueberschrift = (x) => (x.felder.spielername === '-' ? '' : x.felder.spielername ?? (/[()]/.test(x.name) ? '' : x.name)); // „-“: ausdrücklich ohne
+export const ueberschrift = (x) => (x.felder.spielername === '-' ? '' : x.felder.spielername ?? (/[()]/.test(x.name) ? '' : x.name)); // „-“: ausdrücklich ohne
 const HOECHSTENS = 1900; // Discord nimmt ohne Abo 2000 Zeichen je Nachricht
 
 /** Markdown der Akte so, wie Discord es versteht. */
@@ -26,6 +26,16 @@ export function inTeile(text, hoechstens = HOECHSTENS) {
   }
   if (rest) aus.push(rest);
   return aus;
+}
+
+/** Gibt eine Datei heraus: am iPad über das Teilen-Menü (dort stehen auch Drucken und Discord), sonst in die Downloads. Wahr, wenn sie in den Downloads liegt. */
+export async function gibDatei(daten, name, endung) {
+  const datei = new File([daten], `${name.replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 60) || 'BrewBox'}.${endung}`, { type: daten.type });
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [datei] })) { await navigator.share({ files: [datei] }); return false; }
+  const a = el('a', { href: URL.createObjectURL(datei), download: datei.name });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+  return true;
 }
 
 // ---- Als Bild: dieselben Absätze wie in der Vorschau, auf eine Leinwand gesetzt ----

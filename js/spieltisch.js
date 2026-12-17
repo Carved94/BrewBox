@@ -12,6 +12,7 @@ import { nachtrag } from './nachtrag.js';
 import { weltDesAbends } from './abend.js';
 import { holeLage, zeitText, zeitVergeht } from './zeit.js';
 import { bildElement } from './bilder.js';
+import { setzeFeld } from './akte.js';
 import { liesRegel, regelzugang, setzeZurueck } from './kampf.js';
 import { istRegelwerk } from './regeln.js';
 
@@ -150,13 +151,14 @@ function lege(pfad, eintrag, gruppe, abend) {
     stift: () => zeigeKasten(`akte/${pfad}`),
     knoepfe: [
       el('button', { className: 'auf', 'data-k': 'auf', onclick: () => schlageAuf({ hand: gruppe, pfad }) }, artVon(felder) === 'skript' ? 'Vorlesen' : 'Aufschlagen'),
+      artVon(felder) === 'handout' ? el('button', { 'data-k': 'austeilen', 'aria-pressed': String(!!felder.ausgeteilt), onclick: () => tue([pfad], async () => speichere(pfad, setzeFeld((await hole(pfad)).text, 'kopf:ausgeteilt', felder.ausgeteilt ? '' : new Date().toLocaleDateString('sv')))) }, felder.ausgeteilt ? 'Doch nicht ausgeteilt' : 'Austeilen') : null,
       gruppe === LOSE
         ? el('button', { 'data-k': 'weg', onclick: () => tue([], () => nimmLose(pfad)) }, 'Zurücklegen')
         : el('button', { 'data-k': 'raus', onclick: () => tue([gruppe], async () => {
           await setzeSpalten(gruppe, spaltenAus((await hole(gruppe)).text).map((s) => s.filter((p) => p !== pfad)));
           await legeDazu(pfad);
         }) }, 'Aus der Hand'),
-    ],
+    ].filter(Boolean),
   });
   k.dataset.pfad = pfad;
   if (felder.bild && !abend[pfad]?.zu) k.querySelector('.titelzeile').prepend(bildElement(felder.bild, 'kartenbild', ''));

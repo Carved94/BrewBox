@@ -1052,3 +1052,24 @@ button.gname { border: 0; background: none; padding: 4px 0; min-height: 44px; te
 #werkstatt .lootwarnung { background: var(--warnung); border: 1px solid var(--warnung-linie); border-radius: 8px; padding: 8px 14px; }
 .lootwarnung li::before { content: "! "; font-weight: 700; }
 .wertekasten { display: grid; gap: 8px; margin-bottom: 10px; }
+
+/* Drucken. Das Papier ist immer weiß, auch nachts. */
+.druckwahl select { font: inherit; min-height: 44px; background: var(--feld); color: var(--tinte); border: 1px solid var(--linie); border-radius: 8px; padding: 6px 10px; }
+.druckwahl .chips > span { flex: 0 0 52px; }
+.druckwahl .chips button[aria-pressed=true], .aenderungskopf button[aria-pressed=true] { background: var(--haupt); color: var(--auf-haupt); border-color: var(--haupt); font-weight: 600; }
+.druckliste li { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid var(--linie); padding: 4px 0; }
+.druckliste .bezug { flex: 1; text-align: left; justify-content: flex-start; } .druckliste .leise { text-decoration: none; min-width: 44px; }
+.druckrechts { display: grid; gap: 10px; align-content: start; }
+.druckseiten { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 16px; align-items: start; }
+.druckseiten > :is(.hinweis, .frage) { grid-column: 1 / -1; }
+.druckseiten figure { margin: 0; } .druckseiten canvas { display: block; width: 100%; height: auto; background: #fff; box-shadow: 0 3px 14px rgb(0 0 0 / .35); } .druckseiten figcaption { font-size: 14px; color: var(--leise); padding-top: 5px; }
+.austeilen { width: 100%; margin-bottom: 12px; }
+/* Claude: was wegfällt ist durchgestrichen, was dazukommt unterstrichen. Das gilt auch ohne Farbe. */
+.wunsch { border: 1px dashed var(--linie); border-radius: 8px; padding: 8px 12px; } .wunschform { display: grid; gap: 8px; }
+.tun > :is(.wunsch, .wunschform) { grid-column: 1 / -1; width: 100%; }
+.vorschlag { border: 1px solid var(--linie); border-radius: 10px; background: var(--blatt); padding: 12px 16px; margin: 10px 0 16px; display: grid; gap: 8px; }
+.vorschlag h3 .bezug { border: 0; background: none; padding: 0; } .vorschlag small { display: block; font-weight: 400; color: var(--leise); }
+.aenderung { border-top: 1px solid var(--linie); padding-top: 8px; } .aenderung.aus .vergleich { opacity: .5; }
+.aenderungskopf { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; justify-content: space-between; } .aenderungskopf h4 { margin: 0; } .aenderungskopf button[aria-pressed=true]::before { content: "✓"; }
+.vergleich { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 0; } .vergleich del { color: var(--leise); text-decoration-thickness: 2px; } .vergleich ins { background: color-mix(in srgb, var(--haupt) 24%, transparent); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; border-radius: 3px; }
+.neufassung { overflow-wrap: anywhere; font: inherit; background: var(--feld); border-radius: 8px; padding: 10px 14px; margin: 0; max-height: 50vh; overflow-y: auto; }

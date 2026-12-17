@@ -50,3 +50,10 @@ Alle Farben stehen als Variablen oben in `css/brewbox.css`.
 - **Gelb meldet sich nur, wenn etwas zu tun ist:** Countdown ausgelöst, nächste Phase bereit, Zustand aktiv.
 - Eine Regelkarte ist zum Lesen da. Das Formular erscheint erst nach „Bearbeiten“. Nur der Encounter ist immer ein Formular, denn im Kasten wird er gebaut.
 - Das Regelwerk ist groß und drängt sich nicht auf: In Suche und Vorbereitung zählt nur der Name, und es erscheint nur auf Nachfrage.
+
+## Druck und Claude
+
+- **Papier ist weiß, Tinte ist schwarz.** Keine Flächen, keine Farben außer in Bildern. Überschriften der Spielkarten und Handouts in Literata, Nachgeschlagenes in Source Sans.
+- **Abgeschnitten wird nie still.** Erst wird die Schrift kleiner, dann weicht das Bild, dann sagt ein Hinweis, was nicht passt.
+- Was den Spielern gehört und was nur Daniel sehen darf, sind verschiedene Vorlagen. Auf jeder Karteikarte steht „nur für die Spielleitung“.
+- **Vergleich alt und neu:** Wegfallendes ist durchgestrichen, Neues unterstrichen. Was Daniel inzwischen selbst geändert hat, ist nie vorausgewählt.

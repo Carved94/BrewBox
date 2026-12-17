@@ -71,6 +71,11 @@ export const VORLAGEN = {
     { k: 'zeile:Tabubruch', name: 'Tabubruch', gruppe: 'Spielen', frage: 'Was bricht bei Pegel 3?', seite: 'Spielen' },
     { k: 'seite:Ausgang', gruppe: 'Ausgang', frage: 'Was folgt daraus?', fehlt: true },
   ],
+  handout: [
+    { k: 'kopf:unterart', name: 'Sorte', gruppe: BLICK, auswahl: ['Brief', 'Plakat', 'Tagebuch', 'Zusammenfassung', 'Bild'], frage: 'Was halten die Spieler in der Hand?', fehlt: true },
+    { k: `seite:${BLICK}`, gruppe: BLICK, frage: 'Wann bekommen sie es, und wohin soll es führen? Nur für dich.' },
+    { ...spieler, frage: 'Was steht darauf? Genau das bekommen die Spieler.', fehlt: true, fehltName: 'Text' }, geheim,
+  ],
   lore: [
     { k: 'kopf:unterart', name: 'Sorte', gruppe: BLICK, auswahl: Object.keys(SORTEN), frage: 'Worum geht es?', fehlt: true },
     { k: `seite:${BLICK}`, gruppe: BLICK, frage: 'Das Wichtigste in zwei Sätzen.' },

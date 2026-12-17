@@ -122,7 +122,7 @@ export function karte(text, { abend = {}, merke = () => {}, knoepfe = [], stift 
   const k = zerlege(text, abend, merke, regel), titel = k.felder.name || 'Ohne Namen', zu = !!abend.zu;
   const klappe = el('button', { className: 'einklappen', 'data-k': 'zu', 'aria-expanded': String(!zu), 'aria-label': `${titel} ${zu ? 'ausklappen' : 'einklappen'}`, title: zu ? 'Ausklappen' : 'Einklappen', onclick: () => merke({ zu: !zu }) }, zu ? '▸' : '▾');
   const huelle = (...leib) => el('article', { className: `karte ${k.familie}${zu ? ' zu' : ''}`, 'data-art': k.art },
-    el('header', {}, symbol(k.art), el('span', { className: 'was' }, el('b', {}, k.artname), k.felder.unterart ? ` · ${k.felder.unterart}` : ''), k.felder.zustand ? el('span', { className: 'zustandsmarke' }, k.felder.zustand) : null, k.pegelknopf),
+    el('header', {}, symbol(k.art), el('span', { className: 'was' }, el('b', {}, k.artname), k.felder.unterart ? ` · ${k.felder.unterart}` : ''), k.felder.zustand ? el('span', { className: 'zustandsmarke' }, k.felder.zustand) : null, k.art === 'handout' ? el('span', { className: 'zustandsmarke' }, k.felder.ausgeteilt ? 'ausgeteilt' : 'noch nicht ausgeteilt') : null, k.pegelknopf),
     el('div', { className: 'leib' }, el('div', { className: 'titelzeile' }, el('h2', {}, titel), stift ? el('button', { className: 'kartenstift', 'data-k': 'stift', 'aria-label': `${titel} bearbeiten`, title: 'Felder bearbeiten', onclick: stift }, '✎') : null, klappe), ...leib));
   if (zu) {
     // Eine Zeile reicht zum Wiedererkennen: Anker der Szene, Stimme der Person, sonst das erste Feld.
