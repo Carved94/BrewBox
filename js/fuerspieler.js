@@ -30,7 +30,7 @@ export function inTeile(text, hoechstens = HOECHSTENS) {
 
 // ---- Als Bild: dieselben Absätze wie in der Vorschau, auf eine Leinwand gesetzt ----
 const BREIT = 1080, RAND = 76, PAPIER = '#f6f0e2', TINTE = '#1d2327', LEISE = '#6b5f4c';
-async function alsBild(titel, stuecke) {
+export async function alsBild(titel, stuecke) {
   await Promise.all(['600 40px Literata', 'italic 400 30px Literata', '400 30px Literata'].map((f) => document.fonts.load(f)));
   const c = document.createElement('canvas'), g = c.getContext('2d'), breit = BREIT - 2 * RAND, schritte = [];
   let y = RAND;

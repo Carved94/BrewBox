@@ -76,7 +76,7 @@ svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; s
 [data-art=ort] > svg { background: var(--ort) !important; color: var(--auf-ort) !important; }
 [data-art=szene] > svg { background: var(--szene) !important; color: var(--auf-szene) !important; }
 [data-art=skript] > svg { background: var(--skript) !important; color: var(--auf-skript) !important; }
-:is([data-art=statblock], [data-art=encounter]) > svg { background: var(--statblock) !important; color: var(--auf-statblock) !important; }
+:is([data-art=statblock], [data-art=encounter], [data-art=schauplatz], [data-art=gegenstand], [data-art=loot]) > svg { background: var(--statblock) !important; color: var(--auf-statblock) !important; }
 .treffer small { color: var(--leise); font-size: 14px; }
 #konflikt { background: var(--warnung); border: 1px solid var(--warnung-linie); border-radius: 10px; padding: 14px; margin-top: 12px; }
 .fassungen { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
@@ -922,3 +922,133 @@ li:is([data-haken="1"], .haken-voll)::before { content: "☑"; }
 .zlleer { max-width: 74ch; padding: 4px 0 14px; } #mitte .zlleer ol { list-style: decimal; padding-left: 1.4em; } .zlleer li { margin: 8px 0; } .zlleer .plus { margin-left: 6px; }
 .uhrleiste .modus { flex-wrap: wrap; }
 .lang > h3 .leise { font-size: 16px; font-weight: 400; min-height: var(--knopf, 44px); }
+
+/* ---- Regelwerk: Gegner, Encounter, Gegenstände ---- */
+.gegner { border: 1px solid var(--linie); border-radius: 4px; background: var(--blatt); padding: 8px 10px; display: grid; gap: 6px; align-content: start; }
+.karte .gegner, .bogen .werte .gegner { border: 0; padding: 0; background: none; }
+.gkopf, .segkopf { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.gname { font-weight: 650; font-size: 1.08em; line-height: 1.25; }
+button.gname { border: 0; background: none; padding: 4px 0; min-height: 44px; text-align: left; justify-content: flex-start; flex: 1 1 auto; }
+.gunter { color: var(--leise); font-size: .9em; margin: 0; }
+.gmarke { font-size: 14px; font-weight: 600; line-height: 1.3; border: 1px solid currentColor; border-radius: 5px; padding: 1px 7px; }
+.gmarke.tot { background: var(--tinte); color: var(--grund); border-color: var(--tinte); }
+.gmarke.phase { border-style: double; border-width: 3px; }
+.rwerte { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.rwert { display: grid; }
+.rwert b { font-size: 1.25em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.rwert span { font-size: 13px; color: var(--leise); }
+.gangriff { font-weight: 600; margin: 0; }
+.spur { display: flex; gap: 10px; align-items: center; }
+.spur > span { flex: 0 0 54px; font-size: 14px; color: var(--leise); }
+.spur > div { display: flex; flex-wrap: wrap; }
+/* Das Kästchen ist klein, die Tippfläche drumherum nicht. */
+.spur button { border: 0; background: none; padding: 0; min-height: 44px; width: 34px; }
+.spur button::before { content: ""; width: 24px; height: 24px; border: 2px solid var(--tinte); border-radius: 5px; opacity: .8; }
+.spur.st button::before { border-radius: 50%; }
+.spur button.voll::before { background: var(--statblock); border-color: var(--statblock); opacity: 1; box-shadow: inset 0 0 0 3px var(--blatt); }
+.spur.st button.voll::before { background: var(--haupt); border-color: var(--haupt); }
+.gzustaende { display: flex; flex-wrap: wrap; gap: 6px; }
+.gzustand { min-height: 44px; padding: 4px 10px; font-size: 15px; border-style: dashed; color: var(--leise); }
+.gzustand[aria-pressed=true] { border-style: solid; border-color: var(--warnung-linie); background: var(--warnung); color: var(--tinte); font-weight: 600; }
+.phasenknopf, .ausgeloest { background: var(--warnung); border: 2px solid var(--warnung-linie); font-weight: 650; }
+.kuhr { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; border-left: 4px solid var(--linie); padding-left: 8px; }
+.kuhr b { min-width: 1.6em; text-align: center; font-size: 1.3em; font-variant-numeric: tabular-nums; }
+.kuhr button { min-width: 44px; padding: 4px 10px; }
+.kuhr .kname { flex: 1 1 110px; line-height: 1.25; }
+.kuhr.aus { border-left-color: var(--warnung-linie); }
+.gegner.besiegt, .gzeile.besiegt { background: none; border-style: dashed; }
+.gegner.besiegt .gname, .gzeile.besiegt b { text-decoration: line-through; }
+.gegner.besiegt .rwerte, .gegner.besiegt .gangriff, .gegner.besiegt .gunter { opacity: .55; }
+.faehigkeit { margin: 10px 0 0; line-height: 1.45; }
+.faehigkeit > :is(p, ul, ol) { margin: 3px 0 0; }
+.faehigkeit .fname { display: block; color: var(--leise); font-size: .94em; }
+.faehigkeit .fname b { color: var(--tinte); font-size: 1.07em; }
+.faehigkeit .fname em { font-style: normal; font-weight: 600; color: var(--tinte); }
+.faehigkeit.aktion { border-left: 3px solid var(--statblock); padding-left: 9px; }
+.faehigkeit.reaktion { border-left: 3px dashed var(--statblock); padding-left: 9px; }
+.faehigkeit.passiv { border-left: 3px dotted var(--linie); padding-left: 9px; }
+.fragen { color: var(--leise); font-style: italic; }
+.fragen > p { margin: 4px 0 0; }
+.gmehr > p, .ortswerte > p, .dingwerte > p, .gbeschreibung > p { margin: 6px 0 0; }
+.segmente { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 8px; }
+.segment { border: 1px solid var(--linie); border-radius: 4px; padding: 6px 9px; display: grid; gap: 3px; align-content: start; }
+.segment.beschaedigt { border: 2px dashed var(--warnung-linie); }
+.segment.zerstoert { border-style: dashed; }
+.segment.zerstoert .segkopf > b { text-decoration: line-through; }
+.dingzeile { font-weight: 600; }
+.egruppen { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 6px; }
+.egruppen li { display: grid; grid-template-columns: 1fr auto; gap: 0 10px; }
+.egruppen small { grid-column: 1 / -1; color: var(--leise); font-size: .88em; }
+.kampfauf { width: 100%; }
+.regelbogen { max-width: 900px; margin: 0 auto; padding: 16px 20px 28px; }
+
+/* Kampfbrett */
+.kampfbrett { display: grid; gap: 12px; align-content: start; padding: 0 20px 24px; }
+.kampfleiste { position: sticky; top: 0; z-index: 3; background: var(--blatt); display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; padding: 6px 0; border-bottom: 1px solid var(--linie); }
+.kampfleiste .modus { display: inline-flex; }
+.kampfleiste .modus button { border-radius: 0; margin-left: -1px; }
+.kampfleiste .modus button:first-child { border-radius: 8px 0 0 8px; }
+.kampfleiste .modus button:last-child { border-radius: 0 8px 8px 0; }
+.kampfleiste .modus button[aria-pressed=true], .kampfleiste .an { background: var(--haupt); color: var(--auf-haupt); border-color: var(--haupt); font-weight: 600; }
+.kampfleiste > button:last-child { margin-left: auto; }
+.warnt { background: var(--warnung); border: 2px solid var(--warnung-linie); font-weight: 650; }
+.kpunkte b { font-size: 1.15em; font-variant-numeric: tabular-nums; }
+.kpunkte.drueber b { text-decoration: underline wavy var(--warnung-linie); text-underline-offset: 4px; }
+.kpunkte.drueber b::after { content: " (mehr als vorgesehen)"; font-size: 14px; font-weight: 600; display: inline-block; text-decoration: none; margin-left: 4px; }
+.kampfuhren { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 8px 16px; }
+.kampfflaeche.mitort { display: grid; grid-template-columns: minmax(0, 1fr) minmax(260px, 340px); gap: 16px; align-items: start; }
+.kampfort { border-left: 1px solid var(--linie); padding-left: 14px; position: sticky; top: 72px; max-height: calc(100vh - 260px); overflow-y: auto; }
+.kampfgruppen { display: grid; gap: 14px; }
+.kampfgruppe { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 10px; align-items: start; }
+.kampfgruppe > h3 { grid-column: 1 / -1; font-size: 1.1em; display: flex; gap: 10px; align-items: baseline; border-bottom: 1px solid var(--linie); }
+.kampfgruppe > h3 small { color: var(--leise); font-weight: 400; }
+.gzeile { justify-content: space-between; text-align: left; border-radius: 4px; }
+@media (max-width: 900px) { .kampfflaeche.mitort { grid-template-columns: minmax(0, 1fr); } .kampfort { border-left: 0; padding-left: 0; order: -1; position: static; max-height: none; } }
+
+/* Regelwerk im Kasten */
+.regeltun { margin: 10px 0 14px; }
+.regelform { display: grid; gap: 12px; }
+.regelform .aktenteil { margin: 4px 0 0; display: grid; gap: 10px; }
+.rreihe { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-end; }
+.rfeld { margin: 0; flex: 1 1 130px; font-size: 14px; font-weight: 600; color: var(--leise); }
+.rfeld.zahl { flex: 0 1 92px; }
+.rfeld.breit { flex: 3 1 240px; }
+.rfeld :is(input, textarea, select) { font-size: 17px; font-weight: 400; color: var(--tinte); margin-top: 2px; width: 100%; }
+.rfeld select, .auswahlfilter select, .gegnermehr select { font: inherit; font-size: 16px; min-height: 44px; background: var(--feld); color: var(--tinte); border: 1px solid var(--linie); border-radius: 8px; padding: 6px 8px; }
+.rfeld textarea { resize: vertical; line-height: 1.45; }
+.faehigkeitform, .segmentkasten { border: 1px solid var(--linie); border-radius: 6px; padding: 10px 12px; display: grid; gap: 8px; }
+.segmentform { display: grid; gap: 14px; }
+.zaehler { display: flex; gap: 8px; align-items: center; font-weight: 600; }
+.zaehler b { min-width: 1.6em; text-align: center; font-variant-numeric: tabular-nums; }
+.zaehler button { min-width: 44px; padding: 4px 10px; }
+.kpkasten { border: 3px double var(--linie); border-radius: 4px; padding: 10px 14px; display: grid; gap: 8px; }
+.kpkasten .kpunkte { font-size: 1.15em; }
+.gegnerzeile { border-bottom: 1px solid var(--linie); }
+.gegnerkopf { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; }
+.gegnerkopf .gname { flex: 0 1 auto; }
+.gegnerkopf small { flex: 1 1 160px; color: var(--leise); }
+.gegnerkopf .leise { text-decoration: none; min-width: 44px; }
+.gegnermehr { display: grid; gap: 8px; padding: 2px 0 12px 18px; }
+.regelform .chips button[aria-pressed=true], .regeltun button[aria-pressed=true] { background: var(--haupt); color: var(--auf-haupt); border-color: var(--haupt); }
+.regelform button[aria-pressed=true]::before, .regeltun button[aria-pressed=true]::before { content: "✓"; font-weight: 700; }
+.auswahlfenster { display: grid; gap: 10px; align-content: start; }
+.auswahlfilter { display: flex; flex-wrap: wrap; gap: 8px; }
+.auswahlfilter button[aria-pressed=true] { background: var(--haupt); color: var(--auf-haupt); }
+.auswahlliste { display: grid; max-height: 56vh; overflow-y: auto; overscroll-behavior: contain; }
+.auswahlzeile { display: flex; gap: 10px; align-items: flex-start; justify-content: space-between; padding: 7px 4px; border-bottom: 1px solid var(--linie); }
+.auswahlzeile > div:first-child { flex: 1; }
+.auswahlzeile .chips { flex: none; margin: 0; }
+.auswahlzeile small { display: block; color: var(--leise); font-size: 14px; }
+.auswahlzeile summary { cursor: pointer; color: var(--haupt); min-height: 32px; display: flex; align-items: center; font-size: 15px; }
+.listentitel small { font-size: .6em; font-weight: 400; color: var(--leise); margin-left: 10px; }
+.beuteliste li, .gezogen li { display: flex; gap: 10px; align-items: center; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid var(--linie) !important; }
+.beuteliste small, .gezogen small { display: block; color: var(--leise); }
+.gezogen li > span:nth-child(2) { flex: 1; }
+.gezogen .chips { margin: 0; }
+.wurf { font-weight: 650; font-variant-numeric: tabular-nums; flex: none; min-width: 3.4em; }
+.lootliste { list-style: none; margin: 0; padding: 0; columns: 260px; }
+.lootliste li { display: flex; gap: 8px; padding: 3px 0; break-inside: avoid; }
+.lootzeile b { flex: 2 1 160px; align-self: center; }
+#werkstatt .lootwarnung { background: var(--warnung); border: 1px solid var(--warnung-linie); border-radius: 8px; padding: 8px 14px; }
+.lootwarnung li::before { content: "! "; font-weight: 700; }
+.wertekasten { display: grid; gap: 8px; margin-bottom: 10px; }

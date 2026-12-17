@@ -3,6 +3,7 @@ import { hole, sichtbare, angabe, setzeAngabe } from './speicher.js';
 import { speichere } from './abgleich.js';
 import { ARTEN, artVon, lies, schreibe, symbol, el } from './eintrag.js';
 import { feldWert, setzeFeld, felderVon, VORLAGEN } from './akte.js';
+import { gefallenePersonen } from './kampf.js';
 import { holeLage } from './zeit.js';
 import { dabeigewesen, neuerAbend, weltDesAbends } from './abend.js';
 
@@ -16,6 +17,7 @@ export async function nachtrag(wurzel, { zu }) {
   const da = new Map((await sichtbare()).map((e) => [e.pfad, { pfad: e.pfad, felder: lies(e.text).felder, text: e.text }]));
   const reihe = ['szene', 'person', 'ort', 'fraktion', 'plot', 'lore', 'geschichte', 'notiz', 'landkarte'];
   const karten = (await dabeigewesen()).map((p) => da.get(p)).filter((x) => x && reihe.includes(artVon(x.felder))).map((x) => ({ ...x, art: artVon(x.felder) })).sort((a, b) => reihe.indexOf(a.art) - reihe.indexOf(b.art) || a.felder.name.localeCompare(b.felder.name, 'de'));
+  const gefallen = new Set(await gefallenePersonen((p) => da.get(p)?.text));
   let uhr = null;
   const merke = () => { clearTimeout(uhr); uhr = setTimeout(() => setzeAngabe('nachtrag', entwurf), 300); };
   const e = (p) => (entwurf[p] ??= { text: '', zustand: null, enthuellt: [] });
@@ -27,7 +29,7 @@ export async function nachtrag(wurzel, { zu }) {
     const male = () => zustaende.replaceChildren(...['', ...ZUSTAENDE].map((z) => el('button', { 'aria-pressed': String((entwurf[x.pfad]?.zustand ?? bisher) === z), onclick: () => { e(x.pfad).zustand = z; merke(); male(); } }, z || 'wohlauf')));
     if (x.art === 'person') male();
     const offen = geheimnisse(feldWert(x.text, 'seite:Geheimnisse')).filter((g) => !g.enthuellt);
-    return el('section', { className: 'nachkarte', 'data-pfad': x.pfad }, el('h3', { 'data-art': x.art }, symbol(x.art), x.felder.name), feld, x.art === 'person' ? zustaende : null,
+    return el('section', { className: 'nachkarte', 'data-pfad': x.pfad }, el('h3', { 'data-art': x.art }, symbol(x.art), x.felder.name, gefallen.has(x.pfad) ? el('span', { className: 'gmarke tot' }, 'im Kampf besiegt') : null), feld, x.art === 'person' ? zustaende : null,
       ...offen.map((g) => { const b = el('button', { className: 'geheimwahl', 'aria-pressed': String(!!entwurf[x.pfad]?.enthuellt?.includes(g.text)), onclick: () => { const l = e(x.pfad).enthuellt, i = l.indexOf(g.text); i < 0 ? l.push(g.text) : l.splice(i, 1); b.setAttribute('aria-pressed', String(i < 0)); merke(); } }, el('span', { className: 'haken', 'aria-hidden': 'true' }), el('span', {}, `Die Spieler wissen jetzt: ${g.text.replace(/\*+|==/g, '')}`)); return b; }));
   };
   const meldung = el('p', { className: 'frage', role: 'status' });

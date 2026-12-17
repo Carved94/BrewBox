@@ -16,13 +16,17 @@ export const ARTEN = {
   protokoll: { name: 'Protokoll', familie: 'spiel', bild: 'M6 3h12v18H6zM9 8h6M9 12h6M9 16h3' },
   statblock: { name: 'Statblock', familie: 'regel', bild: 'M12 3l8 3v6q0 6-8 9-8-3-8-9V6z' },
   encounter: { name: 'Encounter', familie: 'regel', bild: 'M5 4l14 16M19 4L5 20' },
+  schauplatz: { name: 'Schauplatz', familie: 'regel', bild: 'M3 20l6-11 4 6 3-4 5 9zM17 5a2 2 0 1 0 .1 0' },
+  gegenstand: { name: 'Gegenstand', familie: 'regel', bild: 'M6 9h12l1 12H5zM9 9V6a3 3 0 0 1 6 0v3' },
+  loot: { name: 'Loot-Tabelle', familie: 'regel', bild: 'M4 4h16v16H4zM8.500 8.500h.1M15.500 8.500h.1M12 12h.1M8.500 15.500h.1M15.500 15.500h.1' },
   ereignis: { name: 'Ereignis', familie: 'spiel', bild: 'M12 3a9 9 0 1 0 .1 0M12 7v5l4 2' },
   zeit: { name: 'Kalender', familie: 'spiel', bild: 'M4 5h16v15H4zM4 10h16M8 3v4M16 3v4' },
   netz: { name: 'Plätze im Netz', familie: 'spiel', bild: 'M6 6h.1M18 6h.1M12 18h.1M6 6l6 12 6-12z' },
+  beute: { name: 'Beute', familie: 'spiel', bild: 'M3 10h18v10H3zM5 10V7q0-3 3-3h8q3 0 3 3v3M12 13v3' },
   abend: { name: 'Abend', familie: 'spiel', bild: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9' },
 };
 /** Arbeitsdateien des Programms. Sie stehen in keiner Liste und keiner Suche. */
-export const INTERN = new Set(['hand', 'playmat', 'netz', 'abend', 'zeit']);
+export const INTERN = new Set(['hand', 'playmat', 'netz', 'abend', 'zeit', 'beute']);
 
 export function lies(text) {
   const t = text.replace(/\r\n/g, '\n');

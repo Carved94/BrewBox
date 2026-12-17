@@ -12,10 +12,13 @@ import { nachtrag } from './nachtrag.js';
 import { weltDesAbends } from './abend.js';
 import { holeLage, zeitText, zeitVergeht } from './zeit.js';
 import { bildElement } from './bilder.js';
+import { liesRegel, regelzugang, setzeZurueck } from './kampf.js';
+import { istRegelwerk } from './regeln.js';
 
 const $ = (s) => document.querySelector(s);
 const matte = $('#matte');
 let bogen = null, zieht = false, fokus = null; // bogen: die aufgeschlagene Karte als { hand, pfad }
+let regel = null; // Zugang zu Werten und Kampfstand, bei jedem Zeichnen neu
 let lag = null; // was beim letzten Zeichnen offen war, um Neues ins Bild zu holen
 
 // ---- Größe: gilt je Gerät ----
@@ -124,7 +127,7 @@ $('#kastenknopf').addEventListener('click', () => (seite.hidden ? zeigeKasten() 
 $('#seitenzu').addEventListener('click', () => { kastenZu(); $('#kastenknopf').focus(); });
 /** Neue Karte, lose oder gleich in eine Hand. Der Name wird daneben im Kasten getippt. */
 async function neueKarte(hand = null) {
-  const p = await playmat(), welt = (hand ?? p?.pfad ?? (await sichtbare())[0]?.pfad ?? 'welt').split('/')[0], pfad = neuerPfad(welt, 'notiz', 'neue-karte');
+  const p = await playmat(), welt = (hand ?? p?.pfad ?? (await sichtbare()).find((e) => !istRegelwerk(e.pfad))?.pfad ?? 'welt').split('/')[0], pfad = neuerPfad(welt, 'notiz', 'neue-karte');
   await speichere(pfad, schreibe({ felder: { art: 'notiz', name: 'Neue Karte', status: 'entwurf' }, text: '' }));
   await tue(hand ? [hand] : [], () => (hand ? karteInHand(hand, pfad) : legeDazu(pfad)));
   zeigeKasten(`neu/${pfad}`);
@@ -143,6 +146,7 @@ function lege(pfad, eintrag, gruppe, abend) {
   const k = karte(eintrag.text, {
     abend: abend[pfad],
     merke: merker(pfad),
+    regel: regel(pfad, { oeffne: () => schlageAuf({ hand: gruppe, pfad }) }),
     stift: () => zeigeKasten(`akte/${pfad}`),
     knoepfe: [
       el('button', { className: 'auf', 'data-k': 'auf', onclick: () => schlageAuf({ hand: gruppe, pfad }) }, artVon(felder) === 'skript' ? 'Vorlesen' : 'Aufschlagen'),
@@ -188,10 +192,11 @@ function zeigeBogen(da, gruppen, abend) {
   const alt = feld.querySelector('.bogen'), oben = alt?.dataset.pfad === bogen.pfad ? feld.querySelector('.rolle').scrollTop : 0;
   const randOben = feld.querySelector('.tischrand')?.scrollTop ?? 0, k = feld.contains(document.activeElement) ? document.activeElement.dataset.k ?? 'rolle' : null;
   const name = (p) => lies(da.get(p).text).felder.name || 'Ohne Namen';
-  const text = da.get(bogen.pfad).text, buehne = ['szene', 'encounter'].includes(artVon(lies(text).felder));
+  const text = da.get(bogen.pfad).text, buehne = artVon(lies(text).felder) === 'szene';
   const b = aufgeschlagen(text, {
     abend: abend[bogen.pfad],
     merke: merker(bogen.pfad),
+    regel: regel(bogen.pfad, { zurueck: () => { const p = bogen.pfad; tue([], () => setzeZurueck(p, liesRegel(p, da.get(p).text), regel(p).n)); } }),
     leser: leser(),
     // Zur Szene gehören die Personen, die mit ihr in derselben Hand liegen.
     dabei: buehne ? reihe.filter((x) => x.hand === bogen.hand && artVon(lies(da.get(x.pfad).text).felder) === 'person').map((x) => ({ text: da.get(x.pfad).text, oeffne: () => schlageAuf(x) })) : [],
@@ -260,12 +265,20 @@ function weiter(k, inhalt) {
   pruefe();
 }
 
-async function zeige() {
+// Solange ein Finger oder die Maus unten ist, wartet jede Meldung von außen. Sonst ginge der nächste schnelle Tipp ins Leere.
+let gedrueckt = false, wartend = false;
+addEventListener('pointerdown', () => { gedrueckt = true; }, true);
+for (const was of ['pointerup', 'pointercancel']) addEventListener(was, () => setTimeout(() => { gedrueckt = false; if (wartend) { wartend = false; zeige(true); } }, 0), true);
+async function zeige(nebenbei = false) {
   if (zieht || zug.aktiv) return;
+  if (nebenbei === true && gedrueckt) { wartend = true; return; }
   const [liste, t, abend = {}] = await Promise.all([sichtbare(), tisch(), angabe('abend')]);
   const aktiv = document.activeElement;
   if (zieht || (aktiv?.classList.contains('name') && aktiv.value !== aktiv.defaultValue)) return;
   const da = new Map(liste.map((e) => [e.pfad, e]));
+  regel = await regelzugang(new Map(liste.map((e) => [e.pfad, e.text])));
+  if (zieht) return;
+  if (nebenbei === true && gedrueckt) { wartend = true; return; }
   const reihe = t.reihe.filter((id) => id === LOSE || da.has(id));
   $('#leer').hidden = reihe.length > 0;
   $('#raeumen').disabled = !reihe.length;
@@ -451,10 +464,10 @@ matte.addEventListener('keydown', async (e) => {
 const unten = $('#leiste');
 new ResizeObserver(() => document.documentElement.style.setProperty('--unten', `${unten.offsetHeight}px`)).observe(unten);
 
-beiAenderung((w) => w.art !== 'stand' && zeige());
+beiAenderung((w) => w.art !== 'stand' && zeige(true));
 if (await starte()) {
   leiste(unten, 'spieltisch');
   starteAbend();
   await zeige();
-  document.fonts.ready.then(zeige); // mit der echten Schrift passt anders viel auf eine Karte
+  document.fonts.ready.then(() => zeige()); // mit der echten Schrift passt anders viel auf eine Karte
 }

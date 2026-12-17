@@ -5,6 +5,7 @@ import { angabe, setzeAngabe, aendereAngabe, aendere, hole, alle, sichtbare, bei
 import { bald } from './abgleich.js';
 import { lies, schreibe } from './eintrag.js';
 import { tisch, playmat, spaltenAus, LOSE } from './haende.js';
+import { istRegelwerk } from './regeln.js';
 
 export const istAbend = (pfad) => /\/abend\/jetzt\.md$/.test(pfad);
 const stuecke = (text) => {
@@ -31,6 +32,7 @@ async function hier() {
   s.set('tisch', `${t.reihe.join(', ')} ; ${t.lose.map((x) => x.join(', ')).join(' / ')}`.trim());
   for (const [k, w] of Object.entries(abend)) { const x = GETEILT.filter((g) => w?.[g] != null).map((g) => `${g}=${w[g]}`).join(', '); if (x) s.set(`karte:${k}`, x); }
   for (const k of Object.keys(lag)) if (lag[k]) s.set(`lag:${k}`, 'ja');
+  for (const [k, w] of Object.entries((await angabe('kampf')) ?? {})) if (w) s.set(`kampf:${k}`, w);
   return s;
 }
 const LEER = { furcht: '0', beginn: '', tisch: ';', playmat: '' };
@@ -40,6 +42,7 @@ async function uebernimm(k, wert) {
   if (k === 'beginn') return setzeAngabe('beginn', wert);
   if (k === 'playmat') return wert ? setzeAngabe('playmat', wert) : null;
   if (k === 'tisch') { const i = wert.indexOf(';'); return setzeAngabe('tisch', { reihe: liste(wert.slice(0, i)), lose: wert.slice(i + 1).split(' / ').map(liste).filter((x) => x.length) }); }
+  if (k.startsWith('kampf:')) return aendereAngabe('kampf', (l = {}) => { const n = { ...l }; if (wert) n[k.slice(6)] = wert; else delete n[k.slice(6)]; return n; });
   if (k.startsWith('lag:')) return aendereAngabe('lag', (l = {}) => { const n = { ...l }; if (wert) n[k.slice(4)] = true; else delete n[k.slice(4)]; return n; });
   if (k.startsWith('karte:')) {
     const neu = Object.fromEntries(wert.split(', ').filter(Boolean).map((x) => [x.slice(0, x.indexOf('=')), x.slice(x.indexOf('=') + 1)]));
@@ -52,7 +55,7 @@ export async function weltDesAbends() {
   const p = await playmat();
   if (p) return p.pfad.split('/')[0];
   const t = await tisch();
-  return (t.reihe.find((x) => x !== LOSE) ?? t.lose.flat()[0] ?? (await sichtbare())[0]?.pfad ?? '').split('/')[0];
+  return (t.reihe.find((x) => x !== LOSE) ?? t.lose.flat().find((x) => !istRegelwerk(x)) ?? (await sichtbare()).find((x) => !istRegelwerk(x.pfad))?.pfad ?? '').split('/')[0];
 }
 
 /** Gleicht dieses Gerät und die Datei ab, in beide Richtungen. Läuft immer nur in einem Fenster gleichzeitig. */

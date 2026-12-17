@@ -18,16 +18,18 @@ import { alsElemente, schreibfeld } from './schreibfeld.js';
 import { bildAdresse, verkleinere, legeBild } from './bilder.js';
 import { tue } from './zurueck.js';
 import { zug } from './ziehen.js';
+import { REGELLISTEN, regelakte } from './regelakte.js';
+import { istRegelwerk } from './regeln.js';
 import { ANREDEN } from './vorbereiten.js';
 
 const SAMMLUNGEN = [
   ['person', 'Personen', ['person']], ['fraktion', 'Fraktionen', ['fraktion']], ['plot', 'Plots und Geheimnisse', ['plot']], ['lore', 'Lore', ['lore']],
   ['szene', 'Szenen und Skripte', ['szene', 'skript']], ['notiz', 'Notizen', ['notiz']], ['landkarte', 'Landkarten', ['landkarte']], ['ereignis', 'Ereignisse', ['ereignis']], ['protokoll', 'Abende', ['protokoll']],
 ];
-const SPAETER = [['Regelwerk', '5']];
-const ANLEGEN = ['person', 'ort', 'fraktion', 'plot', 'lore', 'geschichte', 'szene', 'skript', 'ereignis', 'notiz', 'landkarte'];
-const NEU = { lore: 'Neue Lore', geschichte: 'Neues aus der Vergangenheit', ereignis: 'Neues Ereignis', landkarte: 'Neue Landkarte', person: 'Neue Person', ort: 'Neuer Ort', fraktion: 'Neue Fraktion', plot: 'Neuer Plot', szene: 'Neue Szene', skript: 'Neues Skript', notiz: 'Neue Notiz' };
-const MEHRZAHL = { lore: 'Lore', geschichte: 'Vergangenes', ereignis: 'Ereignisse', protokoll: 'Protokolle', landkarte: 'Landkarten', person: 'Personen', ort: 'Orte', fraktion: 'Fraktionen', plot: 'Plots', szene: 'Szenen', skript: 'Skripte', notiz: 'Notizen', statblock: 'Statblöcke', encounter: 'Encounter' };
+const REGELNAMEN = { encounter: 'Encounter', beute: 'Beute', ...Object.fromEntries(REGELLISTEN.map(([k, n]) => [k, n])) };
+const ANLEGEN = ['person', 'ort', 'fraktion', 'plot', 'lore', 'geschichte', 'szene', 'skript', 'ereignis', 'notiz', 'landkarte', 'encounter', 'statblock', 'gegenstand'];
+const NEU = { encounter: 'Neuer Encounter', statblock: 'Neuer Gegner', gegenstand: 'Neuer Gegenstand', lore: 'Neue Lore', geschichte: 'Neues aus der Vergangenheit', ereignis: 'Neues Ereignis', landkarte: 'Neue Landkarte', person: 'Neue Person', ort: 'Neuer Ort', fraktion: 'Neue Fraktion', plot: 'Neuer Plot', szene: 'Neue Szene', skript: 'Neues Skript', notiz: 'Neue Notiz' };
+const MEHRZAHL = { lore: 'Lore', geschichte: 'Vergangenes', ereignis: 'Ereignisse', protokoll: 'Protokolle', landkarte: 'Landkarten', person: 'Personen', ort: 'Orte', fraktion: 'Fraktionen', plot: 'Plots', szene: 'Szenen', skript: 'Skripte', notiz: 'Notizen', statblock: 'Gegner', schauplatz: 'Schauplätze', gegenstand: 'Gegenstände', loot: 'Loot-Tabellen', encounter: 'Encounter' };
 const deutsch = (a, b) => a.localeCompare(b, 'de', { numeric: true });
 const lager = (k, w) => { try { if (w === undefined) return localStorage.getItem(k); localStorage.setItem(k, w); } catch { /* ohne Speicher geht es auch */ } return null; };
 const gross = (s) => s.charAt(0).toLocaleUpperCase('de') + s.slice(1);
@@ -40,7 +42,7 @@ export function werkstatt(wurzel) {
   const links = $('#welt'), mitte = $('#mitte'), rechts = $('#zusammen'), suche = $('#suche');
   const zerlegt = new Map();   // Zwischenspeicher: Pfad -> zerlegter Eintrag
   let gewaehlt = lager('brewbox-welt'), welt = gewaehlt, e = null, hier = { was: '', wert: '' }, // hier: was gerade zu sehen ist
-     da = new Map(), liste = [];
+     da = new Map(), liste = [], regeln = []; // regeln: das Regelwerk, allen Welten gemeinsam
   let schreibt = null;         // das offene Schreibfeld: { pfad, k, basis, uhr, stand }
   let sichert = Promise.resolve(); // läuft, solange gespeichert wird
   const frisch = new Map();    // eben Gespeichertes, das die Ansicht noch nicht gelesen hat: pfad|feld -> { wert, fertig }
@@ -70,10 +72,10 @@ export function werkstatt(wurzel) {
   const waehleWelt = (w) => { gewaehlt = welt = w; lager('brewbox-welt', w); };
   const oeffne = (pfad) => {
     const w = pfad.split('/')[0];
-    if (w !== welt) waehleWelt(w);
+    if (w !== welt && !istRegelwerk(pfad)) waehleWelt(w);
     return gehe('akte', pfad);
   };
-  const titelVon = (z) => (z.was === 'geschichte' ? 'Geschichte' : istUhr(z.was) ? 'Weltenuhr' : z.was === 'netz' ? (da.get(z.wert)?.art === 'netz' ? da.get(z.wert).name : 'Beziehungsnetz') : z.was === 'akte' ? da.get(z.wert)?.name ?? 'Akte' : SAMMLUNGEN.find(([k]) => k === z.wert)?.[1] ?? { netz: 'Beziehungsnetz', alle: 'Alle Einträge', jetzt: 'Zum Jetzt', spieler: 'Für Spieler', eingang: 'Eingang', korb: 'Papierkorb', zwei: 'Zwei Fassungen' }[z.wert] ?? 'Zurück');
+  const titelVon = (z) => (z.was === 'geschichte' ? 'Geschichte' : istUhr(z.was) ? 'Weltenuhr' : z.was === 'netz' ? (da.get(z.wert)?.art === 'netz' ? da.get(z.wert).name : 'Beziehungsnetz') : z.was === 'akte' ? da.get(z.wert)?.name ?? 'Akte' : SAMMLUNGEN.find(([k]) => k === z.wert)?.[1] ?? REGELNAMEN[z.wert] ?? { netz: 'Beziehungsnetz', alle: 'Alle Einträge', jetzt: 'Zum Jetzt', spieler: 'Für Spieler', eingang: 'Eingang', korb: 'Papierkorb', zwei: 'Zwei Fassungen' }[z.wert] ?? 'Zurück');
   addEventListener('popstate', async () => { await sichere(); verbindet = null; aendert = false; stapelName = false; suche.value = ''; zeige(); });
 
   // ---- Bestand lesen ----
@@ -82,13 +84,13 @@ export function werkstatt(wurzel) {
     let gelesen, roh, bis;
     do { bis = sichert; await bis.catch(() => {}); gelesen = [...frisch].filter(([, m]) => m.fertig); roh = await alle(); } while (bis !== sichert);
     const welten = new Map();
-    for (const x of roh) { const w = x.pfad.split('/')[0]; welten.set(w, (welten.get(w) ?? 0) + 1); }
+    for (const x of roh) if (!istRegelwerk(x.pfad)) { const w = x.pfad.split('/')[0]; welten.set(w, (welten.get(w) ?? 0) + 1); }
     welt = gewaehlt;
     if (!welten.has(welt)) welt = [...welten].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
     $('#weltwahl').replaceChildren(...[...welten.keys()].sort(deutsch).map((w) => el('option', { value: w }, gross(w))));
     $('#weltwahl').value = welt ?? '';
     for (const [k, m] of gelesen) if (frisch.get(k) === m) frisch.delete(k);
-    liste = roh.filter((x) => x.pfad.startsWith(`${welt}/`)).map((x) => {
+    const lege_ = (x) => {
       const alt = zerlegt.get(x.pfad);
       if (alt?.roh === x.text) { alt.konflikt = x.konflikt; return alt; }
       const { felder, text } = lies(x.text);
@@ -97,9 +99,12 @@ export function werkstatt(wurzel) {
       neu.kurz = (neu.art === 'ort' && (felder.alias ?? '').split(',')[0].trim()) || neu.name;
       zerlegt.set(x.pfad, neu);
       return neu;
-    });
-    da = new Map(liste.map((x) => [x.pfad, x]));
+    };
+    liste = roh.filter((x) => x.pfad.startsWith(`${welt}/`)).map(lege_);
+    regeln = roh.filter((x) => istRegelwerk(x.pfad)).map(lege_);
+    da = new Map([...liste, ...regeln].map((x) => [x.pfad, x]));
   }
+  const beides = () => [...liste, ...regeln];
   const lebende = () => liste.filter((x) => !x.tot && !INTERN.has(x.art));
   const nachName = (a, b) => deutsch(a.felder.nummer ?? '', b.felder.nummer ?? '') || deutsch(a.name, b.name);
   const darfHinaus = (x) => x.art !== 'ereignis' || x.felder.wissen === 'bekannt'; // von verborgenen Ereignissen erfahren die Spieler nichts
@@ -135,7 +140,7 @@ export function werkstatt(wurzel) {
       const erster = lebende().filter((x) => x.art === 'ort' && !da.has(x.felder.ort)).sort((a, b) => bereich(b.pfad).size - bereich(a.pfad).size)[0];
       z = erster ? (eingebettet ? { was: 'akte', wert: erster.pfad } : { was: 'uhr', wert: '' }) : { was: 'sammlung', wert: 'alle' };
     }
-    if (z.was === 'akte' && !da.has(z.wert) && z.wert.split('/')[0] !== welt && await hole(z.wert)) {
+    if (z.was === 'akte' && !da.has(z.wert) && !istRegelwerk(z.wert) && z.wert.split('/')[0] !== welt && await hole(z.wert)) {
       waehleWelt(z.wert.split('/')[0]); await lade();
     }
     hier = z;
@@ -174,10 +179,10 @@ export function werkstatt(wurzel) {
       const oben = mitte.scrollTop;
       mitte.dataset.art = e?.art ?? '';
       mitte.id = 'mitte';
-      const inhalt = akte ? await zeigeAkte() : sucht ? zeigeTreffer(sucht) : istUhr(z.was) ? await dieUhr.zeige(z.was, lebende()) : z.wert === 'eingang' ? zeigeEingang() : z.wert === 'jetzt' ? await zeigeJetzt() : zeigeSammlung(z.wert);
+      const inhalt = akte ? await zeigeAkte() : sucht ? zeigeTreffer(sucht) : istUhr(z.was) ? await dieUhr.zeige(z.was, lebende()) : z.wert === 'eingang' ? zeigeEingang() : z.wert === 'jetzt' ? await zeigeJetzt() : z.wert in REGELNAMEN ? regelwerk.liste(z.wert) : zeigeSammlung(z.wert);
       // Im Eingang bleibt das Schreibfeld stehen, nur die Liste darunter wird neu. Sonst risse jeder Abgleich den Strich heraus.
       // Dasselbe gilt für den Namen eines neuen Pins auf der Karte.
-      const tippt = document.activeElement, gleicheKarte = (mitte.contains(tippt) && tippt.closest('.titelfeld')?.dataset.pfad === (e?.pfad ?? '')) || tippt?.closest?.('.neuerpin') && inhalt?.some((n) => n.contains(tippt));
+      const tippt = document.activeElement, gleicheKarte = (mitte.contains(tippt) && tippt.closest('.titelfeld')?.dataset.pfad === (e?.pfad ?? '')) || (akte && regelwerk.tippt(e.pfad)) || tippt?.closest?.('.neuerpin') && inhalt?.some((n) => n.contains(tippt));
       if (inhalt && !gleicheKarte && (!schreibt || schreibt.pfad !== e?.pfad)) mitte.replaceChildren(...inhalt);
       mitte.scrollTop = oben;
     } else if (e.konflikt) zeigeKonflikt();
@@ -256,6 +261,7 @@ export function werkstatt(wurzel) {
       return pfad;
     },
   });
+  const regelwerk = regelakte({ da: () => da, welt: () => welt, oeffne: (p) => oeffne(p), gehe: (was, wert) => gehe(was, wert), zeige: () => zeige() });
   let zeitKurz = '', stehtAn = 0;
   const spieler = fuerSpielerAnsicht({ oeffne, nenne: (p, w) => setzeKopf(da.get(p), { spielername: w }) });
   const dieKarte = landkarte({
@@ -280,7 +286,7 @@ export function werkstatt(wurzel) {
       kinder.length && offen ? el('ul', {}, ...kinder.map((k) => knoten(k, stufe + 1, new Set([...weg, o.pfad])))) : null);
     };
     const alleOrte = lebende().filter((x) => x.art === 'ort'), wurzeln = alleOrte.filter((x) => !da.has(x.felder.ort) || da.get(x.felder.ort).tot || x.felder.ort === x.pfad).sort(nachName);
-    const tote = liste.filter((x) => x.tot).length;
+    const tote = beides().filter((x) => x.tot).length;
     const sammlung = (k, name, zahl, id) => el('button', { className: 'sammlung', 'data-k': `sammlung:${k}`, 'aria-current': String(z.was === 'sammlung' && z.wert === k), ...(id ? { id } : {}), onclick: () => gehe('sammlung', k) }, el('span', {}, name), ' ', el('small', {}, String(zahl)));
     links.replaceChildren(...[
       el('button', { className: 'sammlung uhrknopf', 'data-k': 'uhr', 'aria-current': String(istUhr(z.was) && z.was !== 'geschichte'), onclick: () => gehe('uhr', '') }, el('span', {}, 'Weltenuhr'), ' ', el('small', {}, zeitKurz), stehtAn ? el('b', { className: 'stehtzahl', title: 'steht an' }, String(stehtAn)) : null),
@@ -294,13 +300,14 @@ export function werkstatt(wurzel) {
       ...eigeneNetze().map((n) => el('button', { className: 'sammlung unter', 'data-k': `netz:${n.pfad}`, 'aria-current': String(z.was === 'netz' && z.wert === n.pfad), onclick: () => gehe('netz', n.pfad) }, n.name)),
       el('button', { className: 'sammlung', 'data-k': 'sammlung:jetzt', 'aria-current': String(z.was === 'sammlung' && z.wert === 'jetzt'), onclick: () => gehe('sammlung', 'jetzt') }, 'Zum Jetzt'),
       sammlung('spieler', 'Für Spieler', lebende().filter((x) => darfHinaus(x) && fuerSpieler(x.roh)).length),
-      ...SPAETER.map(([name, etappe]) => el('p', { className: 'spaeter' }, name, el('small', {}, `Etappe ${etappe}`))),
-      liste.some((x) => x.konflikt) ? sammlung('zwei', 'Zwei Fassungen', liste.filter((x) => x.konflikt).length) : null,
+      sammlung('encounter', 'Encounter', regelwerk.zahl('encounter')), sammlung('beute', 'Beute', regelwerk.beutezahl()),
+      el('hr'), el('h2', {}, 'Regelwerk'), ...REGELLISTEN.map(([k, name, art]) => sammlung(k, name, regelwerk.zahl(art))), el('hr'),
+      beides().some((x) => x.konflikt) ? sammlung('zwei', 'Zwei Fassungen', beides().filter((x) => x.konflikt).length) : null,
       tote ? sammlung('korb', 'Papierkorb', tote, 'korb') : null].filter(Boolean));
   }
 
   // ---- Mitte: Listen ----
-  const unterzeile = (x) => [ARTEN[x.art].name, x.felder.rolle, x.art === 'lore' ? x.felder.unterart : x.art === 'geschichte' ? dieGeschichte.wann(x.pfad) : '', x.art === 'ort' ? da.get(x.felder.ort)?.kurz : x.art === 'person' ? da.get(x.felder.fraktion)?.name : '', x.art === 'plot' ? x.felder.ab : '', x.art === 'ereignis' && x.felder.tag ? `Tag ${x.felder.tag}` : '', x.art === 'ereignis' ? { passiert: 'passiert', verhindert: 'ausgefallen' }[x.felder.stand] : '', x.konflikt && 'zwei Fassungen', x.tot && `gelöscht am ${x.felder.papierkorb.split('-').reverse().join('.')}`].filter(Boolean).join(' · ');
+  const unterzeile = (x) => [ARTEN[x.art].name, regelwerk.kennt(x.art) && !x.tot ? regelwerk.unterzeile(x) : '', x.felder.rolle, x.art === 'lore' ? x.felder.unterart : x.art === 'geschichte' ? dieGeschichte.wann(x.pfad) : '', x.art === 'ort' ? da.get(x.felder.ort)?.kurz : x.art === 'person' ? da.get(x.felder.fraktion)?.name : '', x.art === 'plot' ? x.felder.ab : '', x.art === 'ereignis' && x.felder.tag ? `Tag ${x.felder.tag}` : '', x.art === 'ereignis' ? { passiert: 'passiert', verhindert: 'ausgefallen' }[x.felder.stand] : '', x.konflikt && 'zwei Fassungen', x.tot && `gelöscht am ${x.felder.papierkorb.split('-').reverse().join('.')}`].filter(Boolean).join(' · ');
   const eingebettet = document.body.classList.contains('nur');
   const treffer = (x, satz) => (eingebettet ? el('div', { className: 'mitknopf' }, trefferKnopf(x, satz), el('button', { className: 'hin', 'data-k': `hin:${x.pfad}`, title: 'Auf den Tisch', 'aria-label': `${x.name} auf den Tisch`, onclick: () => tue([], () => legeDazu(x.pfad)) }, 'Hinlegen')) : trefferKnopf(x, satz));
   const trefferKnopf = (x, satz) => el('button', { className: 'treffer', 'data-art': x.art, 'data-pfad': x.pfad, 'data-k': `t:${x.pfad}`, onclick: () => oeffne(x.pfad) },
@@ -309,7 +316,8 @@ export function werkstatt(wurzel) {
   function zeigeTreffer(text) {
     const s = text.toLocaleLowerCase('de');
     const rang = (x) => { const namen = [x.name, ...x.rufe].map((n) => n.toLocaleLowerCase('de')); return namen.some((n) => n.startsWith(s)) ? 0 : namen.some((n) => n.split(/[\s·&-]+/).some((w) => w.startsWith(s))) ? 1 : namen.some((n) => n.includes(s)) ? 2 : 3; };
-    const t = lebende().filter((x) => x.roh.toLocaleLowerCase('de').includes(s)).map((x) => [rang(x), x]).sort((a, b) => a[0] - b[0] || deutsch(a[1].name, b[1].name));
+    const t = [...lebende(), ...regeln.filter((x) => !x.tot)].filter((x) => x.roh.toLocaleLowerCase('de').includes(s)).map((x) => [rang(x), x]).filter(([r, x]) => r < 3 || !istRegelwerk(x.pfad)) // im Regelwerk zählt nur der Name
+      .sort((a, b) => a[0] - b[0] || deutsch(a[1].name, b[1].name));
     const im = t.filter(([r]) => r < 3).map(([, x]) => x), nur = t.filter(([r]) => r === 3).map(([, x]) => x);
     const stelle = (x) => { const roh = ohneZeichen(x.text), i = roh.toLocaleLowerCase('de').indexOf(s); return i < 0 ? unterzeile(x) : `${i > 30 ? '… ' : ''}${roh.slice(Math.max(0, i - 30), i + 60)} …`; };
     return [el('h1', { className: 'listentitel' }, t.length ? `${t.length} Treffer` : `Nichts zu „${text}“ gefunden`),
@@ -320,7 +328,7 @@ export function werkstatt(wurzel) {
 
   function zeigeSammlung(k) {
     const [, name, arten] = SAMMLUNGEN.find(([x]) => x === k) ?? [k, titelVon({ was: 'sammlung', wert: k }), null];
-    let hier = (k === 'zwei' ? liste.filter((x) => x.konflikt) : k === 'korb' ? liste.filter((x) => x.tot) : lebende().filter((x) => (k === 'eingang' ? imEingang(x) : !arten || arten.includes(x.art)))).sort((a, b) => deutsch(a.name, b.name));
+    let hier = (k === 'zwei' ? beides().filter((x) => x.konflikt) : k === 'korb' ? beides().filter((x) => x.tot) : lebende().filter((x) => (k === 'eingang' ? imEingang(x) : !arten || arten.includes(x.art)))).sort((a, b) => deutsch(a.name, b.name));
     const gesamt = hier.length, werte = (f) => [...new Set(hier.map((x) => (f === 'art' ? x.art : x.felder[f])).filter(Boolean))];
     const name_ = (f, w) => (f === 'art' ? MEHRZAHL[w] ?? ARTEN[w].name : f === 'ab' || f === 'unterart' ? w : da.get(w)?.kurz ?? w);
     const reihe = { person: ['fraktion', 'ort'], plot: ['ab'], alle: ['art'], szene: ['art', 'ort'], lore: ['unterart'] }[k] ?? [];
@@ -512,6 +520,7 @@ export function werkstatt(wurzel) {
       if (x.konflikt) fuelleKonflikt(konflikt, x);
       return [zurueck, kopf, konflikt, dieKarte.wurzel, el('div', { className: 'chips' }, el('button', { 'data-k': 'bildneu', onclick: waehleBild }, 'Kartenbild tauschen')), bildMeldung?.pfad === x.pfad ? el('p', { className: 'bildmeldung', role: 'status' }, bildMeldung.text) : null, el('section', { className: 'aktenteil', 'data-gruppe': 'Text' }, feld_(f0, nenne())), fuss(x)].filter(Boolean);
     }
+    if (regelwerk.kennt(x.art)) { if (x.konflikt) fuelleKonflikt(konflikt, x); return [zurueck, kopf, konflikt, x.tot ? null : x.art === 'statblock' || x.art === 'gegenstand' ? await zeigeBild(x) : null, ...regelwerk.seite(x), fuss(x)].filter(Boolean); }
     const gruppen = new Map();
     for (const feld of felderVon(x.roh)) gruppen.set(feld.gruppe, [...(gruppen.get(feld.gruppe) ?? []), feld]);
     if (VORLAGEN[x.art] && !gruppen.has(LANG) && !x.tot) gruppen.set(LANG, []);
@@ -535,7 +544,7 @@ export function werkstatt(wurzel) {
     const bild = await zeigeBild(x);
     const haupt = [...bauten].filter(([t]) => !neben.includes(t)).map(([, b]) => b);
     return [zurueck, kopf, konflikt, el('div', { className: 'bogenfelder' },
-      el('div', { className: 'aktenspalte' }, x.art === 'ereignis' && !x.tot ? dieUhr.zeitblock(x) : null, x.art === 'geschichte' && !x.tot ? dieGeschichte.zeitblock(x) : null, bild, ...haupt, !x.tot && ['plot', 'fraktion'].includes(x.art) ? dieUhr.uhrblock(x) : null, x.art === 'ort' && !x.tot ? zeigeSzenen(x) : null, x.art === 'ort' ? zeigeDarin(x) : null, !x.tot && ['ort', 'person', 'fraktion', 'plot', 'lore'].includes(x.art) ? dieGeschichte.block(x) : null),
+      el('div', { className: 'aktenspalte' }, x.art === 'ereignis' && !x.tot ? dieUhr.zeitblock(x) : null, x.art === 'geschichte' && !x.tot ? dieGeschichte.zeitblock(x) : null, bild, ...haupt, x.art === 'person' && !x.tot ? regelwerk.werteblock(x) : null, !x.tot && ['plot', 'fraktion'].includes(x.art) ? dieUhr.uhrblock(x) : null, x.art === 'ort' && !x.tot ? zeigeSzenen(x) : null, x.art === 'ort' ? zeigeDarin(x) : null, !x.tot && ['ort', 'person', 'fraktion', 'plot', 'lore'].includes(x.art) ? dieGeschichte.block(x) : null),
       neben.some((t) => bauten.get(t)) ? el('div', { className: 'aktenspalte' }, ...neben.map((t) => bauten.get(t))) : null),
     fuss(x)].filter(Boolean).map((n) => { if (n === konflikt && x.konflikt) fuelleKonflikt(n, x); return n; });
   }
@@ -782,6 +791,7 @@ export function werkstatt(wurzel) {
   async function lege(art, name = '', felder = {}) {
     await sichere();
     schreibt = null;
+    if (regelwerk.kennt(art)) { const p = await regelwerk.lege(art, name || NEU[art]); await gehe('akte', p); if (!name) { $('#name').focus(); $('#name').select(); } return p; }
     const pfad = neuerPfad(welt ?? 'welt', art, name || NEU[art]);
     await speichere(pfad, schreibe({ felder: { art, name: name || NEU[art], status: 'entwurf', ...felder }, text: '' }));
     if (name && art === 'notiz') oeffneGleich = 'ganz';
@@ -802,6 +812,9 @@ export function werkstatt(wurzel) {
       if (y.felder.ort === x.pfad && !(darin && ['ort', 'person', 'plot'].includes(y.art)) && !['szene', 'skript'].includes(y.art)) aus.push({ y, worte: y.art === 'person' ? 'ist hier' : y.art === 'landkarte' ? 'Karte davon' : '', von: y.pfad, k: 'ort' });
       if (y.felder.fraktion === x.pfad) aus.push({ y, worte: y.art === 'ort' ? 'ihr Ort' : 'gehört dazu', von: y.pfad, k: 'fraktion' });
     }
+    // Encounter und Werte stehen nicht im Kopf als Verbindung, sie ergeben sich.
+    if (regelwerk.kennt(x.art) || x.art === 'person') for (const y of lebende()) if (y.pfad !== x.pfad && ((y.art === 'encounter' && y.roh.includes(x.pfad)) || (y.felder.werte ?? '').includes(x.pfad))) aus.push({ y, worte: y.art === 'encounter' ? 'kämpft hier mit' : 'hat diese Werte', von: y.pfad, k: 'drin' });
+    if (x.art === 'encounter') for (const p of new Set(x.roh.match(/[\w-]+\/[\w-]+\/[\w-]+\.md/g) ?? [])) if (da.has(p) && !da.get(p).tot) aus.push({ y: da.get(p), worte: da.get(p).art === 'schauplatz' ? 'Schauplatz' : 'kämpft mit', von: x.pfad, k: `drin:${p}` });
     if (x.art !== 'ort') for (const [k, w] of [['fraktion', 'gehört dazu'], ['ort', x.art === 'person' ? 'ist dort' : '']]) if (da.has(x.felder[k]) && !da.get(x.felder[k]).tot) aus.unshift({ y: da.get(x.felder[k]), worte: w, von: x.pfad, k });
     if (x.art === 'ort' && da.has(x.felder.fraktion)) aus.unshift({ y: da.get(x.felder.fraktion), worte: 'ihr Ort', von: x.pfad, k: 'fraktion' });
     for (const y of lebende()) if (y.art === 'landkarte' && y.pfad !== x.pfad) for (const p of pinsAus(y.felder)) if (p.ziel === x.pfad) aus.push({ y, worte: 'eingezeichnet', von: y.pfad, k: p.k });
@@ -817,13 +830,14 @@ export function werkstatt(wurzel) {
     const b = beziehungen(x), nachArt = new Map();
     for (const z of b) nachArt.set(z.y.art, [...(nachArt.get(z.y.art) ?? []), z]);
     const zeile = (z) => el('li', {}, el('button', { className: 'bezug', 'data-art': z.y.art, 'data-k': `b:${z.von}:${z.k}`, title: ARTEN[z.y.art].name, onclick: () => oeffne(z.y.pfad) }, symbol(z.y.art), el('span', {}, z.y.kurz, z.worte ? el('small', { className: /^(ort|fraktion|pin\d+)$/.test(z.k) ? 'daneben' : '' }, z.worte) : null)),
-      aendert ? el('button', { className: 'loesen', 'aria-label': `Verbindung zu ${z.y.name} lösen`, onclick: () => tue([z.von], async () => { const t = (await hole(z.von)).text; await speichere(z.von, loese(t, z.k)); }) }, '✕') : null);
+      aendert && !z.k.startsWith('drin') ? el('button', { className: 'loesen', 'aria-label': `Verbindung zu ${z.y.name} lösen`, onclick: () => tue([z.von], async () => { const t = (await hole(z.von)).text; await speichere(z.von, loese(t, z.k)); }) }, '✕') : null);
     const haende = liste.filter((h) => h.art === 'hand' && !h.tot), matten = liste.filter((h) => h.art === 'playmat' && !h.tot);
     const stapel = haende.filter((h) => spaltenAus(h.roh).flat().includes(x.pfad));
     const bereit = stapel.flatMap((h) => { const m = matten.filter((p) => abschnitteAus(p.roh).some((a) => a.haende.includes(h.pfad))); return m.length ? m.map((p) => `${p.name}, ${h.name}`) : [h.name]; });
     const fehlt = felderVon(x.roh).filter((f) => f.fehlt && !f.wert).map((f) => [f.fehltName ?? f.name ?? f.gruppe, () => schreibe_(f.k)]);
     if (x.art === 'ort' && !lebende().some((y) => y.art === 'skript' && (y.felder.ort === x.pfad || haengt(x, y)))) fehlt.unshift(['Vorlesetext', () => lege('skript', '', { ort: x.pfad })]);
     if (!x.felder.bild && ['person', 'ort', 'fraktion'].includes(x.art)) fehlt.push(['Bild', () => { klappeZu(); waehleBild(); }]);
+    if (regelwerk.kennt(x.art)) fehlt.length = 0;
     const inHand = platz && platz !== LOSE;
     const stapelform = () => el('form', { className: 'stapelname', onsubmit: async (ev) => {
           ev.preventDefault();
@@ -850,7 +864,7 @@ export function werkstatt(wurzel) {
         const knapp = zs.length > 9 && !ganz.has(a);
         return el('ul', { className: 'bezuege', 'aria-label': MEHRZAHL[a] }, ...(knapp ? zs.slice(0, 7) : zs).map(zeile), knapp ? el('li', {}, el('button', { className: 'leise', 'data-k': `mehr:${a}`, onclick: () => { ganz.add(a); zeigeRechts(); } }, `${zs.length - 7} weitere ${MEHRZAHL[a]}`)) : null);
       }),
-      verbindet ? formular(x) : el('button', { className: 'plus', 'data-k': 'verbinden', onclick: (ev) => {
+      istRegelwerk(x.pfad) ? null : verbindet ? formular(x) : el('button', { className: 'plus', 'data-k': 'verbinden', onclick: (ev) => {
         // Sofort den Strich setzen, nicht erst nach dem Neuzeichnen: Sonst bleibt am iPad die Tastatur zu.
         verbindet = { name: '', ziel: null, neu: '', worte: '' };
         const f = formular(x);
@@ -860,9 +874,9 @@ export function werkstatt(wurzel) {
       ['person', 'ort', 'fraktion', 'plot'].includes(x.art) && !verbindet ? el('button', { className: 'plus imnetz', 'data-k': 'imnetz', onclick: () => gehe('netz', x.pfad) }, 'Im Netz zeigen') : null,
       el('hr'), el('h2', {}, 'Liegt bereit für'),
       bereit.length ? el('ul', { className: 'bereit' }, ...bereit.map((t) => el('li', {}, t))) : el('p', { className: 'frage' }, 'Liegt in keinem Stapel.'),
-      el('hr'), el('h2', {}, 'Fehlt noch'),
+      ...(regelwerk.kennt(x.art) ? [] : [el('hr'), el('h2', {}, 'Fehlt noch'),
       el('ul', { className: 'fehltliste' }, ...fehlt.map(([n, tu]) => el('li', {}, el('button', { 'data-k': `fehlt:${n}`, onclick: tu }, n)))),
-      fehlt.length ? null : el('p', { className: 'frage' }, 'Nichts. Alles ausgefüllt.'),
+      fehlt.length ? null : el('p', { className: 'frage' }, 'Nichts. Alles ausgefüllt.')]),
       el('div', { className: 'tun' },
         stapelName ? stapelform() : wahl,
         el('button', { id: 'tisch', 'data-k': 'tisch', disabled: !!inHand, onclick: () => tue([], () => (platz === LOSE ? nimmLose : legeDazu)(x.pfad)) }, inHand ? `Liegt in „${da.get(platz)?.name ?? 'Hand'}“` : platz ? 'Zurücklegen' : 'Auf den Tisch'),

@@ -2,7 +2,7 @@
 
 Karteikasten für Spielleiter: Welten bauen im Kasten, Karten ausspielen auf dem Spieltisch.
 
-**Stand:** Kasten, Spieltisch, Weltenuhr, Beziehungsnetz und Ausgabe für Spieler. Regelwerk und Druck von Karten fehlen noch.
+**Stand:** Kasten, Spieltisch, Weltenuhr, Beziehungsnetz, Ausgabe für Spieler und Regelwerk mit Kampf am Tisch. Druck von Karten fehlt noch.
 
 - Läuft komplett im Browser, ohne eigenen Server: <https://carved94.github.io/BrewBox/>
 - Die Inhalte liegen im privaten Repo `BrewBox-Daten`. **Dieses Repo ist öffentlich:** keine Schlüssel, keine Kampagnentexte, keine Regelwerksinhalte.
@@ -29,6 +29,9 @@ Karteikasten für Spielleiter: Welten bauen im Kasten, Karten ausspielen auf dem
 | `js/uhr.js` | Weltenuhr (Startseite), Kalender, Ablaufplan |
 | `js/geschichte.js` | Die Vergangenheit: Zeitleiste, Liste, Zeitalter, Zeitangaben lesen |
 | `js/leitfragen.js` | Felder für lange Texte, Leitfragen, Sorten der Lore |
+| `js/regeln.js` | Regelkern ohne Oberfläche: Regeldateien lesen und schreiben, Kampfpunkte, Phasen, Würfel, Loot. Enthält keine Regelwerksinhalte |
+| `js/kampf.js` | Gegner, Kolosse, Schauplätze und Gegenstände auf der Karte, das Kampfbrett, der Stand eines Kampfs |
+| `js/regelakte.js` | Das Regelwerk im Kasten: Listen, Formulare, Fähigkeiten übernehmen, Encounter bauen, Loot ziehen, Beute |
 | `js/fuerspieler.js` | Freigegebene Texte für Discord, als Bild oder auf Papier |
 | `js/notablage.js` | Getipptes überlebt auch das Schließen mitten im Wort |
 | `js/skriptfeld.js` | Skripte als Bausteine bearbeiten |
@@ -48,7 +51,7 @@ Das ist die Ablage in der Datei. In der Werkstatt sind es Felder.
 
 | Im Text | Auf der Karte |
 |---|---|
-| `art:` und `unterart:` im Kopf der Datei | Form, Symbol und Beschriftung. Arten: person, ort, fraktion, plot, lore, geschichte, szene, skript, notiz, statblock, encounter |
+| `art:` und `unterart:` im Kopf der Datei | Form, Symbol und Beschriftung. Arten: person, ort, fraktion, plot, lore, geschichte, szene, skript, notiz, statblock, encounter, schauplatz, gegenstand, loot |
 | `Stimme: …`, `Geste: …`, `Will: …`, `Anker: …`, `Wer: …`, `Angriff: …` am Anfang | Immer sichtbar |
 | `SG: …`, `Schwellen: …`, `Treffer: …`, `Stress: …` | Kacheln |
 | `Pegel: 1` | Drei Punkte im Kopf, antippbar. `Tabubruch: …` erscheint erst bei Pegel 3 |
@@ -80,6 +83,19 @@ Für die Werkstatt, im Kopf der Datei:
 | `uhr: 3 \| 6`, `takt: tag`, `stufe` oder `hand`, `bedingung: …` | Countdown an Plot oder Fraktion, noch 3 von 6. Unter `## Phasen` steht `- 2: was dann geschieht`, unter `## Ausgänge` `- 2: zählt doppelt` |
 | `## Für Spieler`, `spielername: …` | Nur dieser Text geht hinaus, unter dieser Überschrift |
 | `- **Enthüllt:** Satz` unter `## Geheimnisse` | Die Spieler wissen es |
+
+Regelwerk und Kampf. `regelwerk/` ist keine Welt, alle Welten teilen es sich:
+
+| Datei | Aufbau |
+|---|---|
+| `regelwerk/statblock/name.md` | Im Kopf `rang`, `typ`, `waffe`, `reichweite`, `schaden`, `phase2: Pfad`, `geprueft: ja`. Oben `SG`, `Schwellen`, `Treffer`, `Stress`, `Angriff`. Je Fähigkeit `### Name \| Aktion \| Countdown 1W6 ↻ Name \| aus Herkunft`, Fragen als Zitat am Ende |
+| `## Segment: Bein` in einem Statblock | Teil eines Kolosses: `- Anzahl: 2`, `- SG: 14`, `- Treffer: 3`, dann seine Fähigkeiten. Ohne `Treffer` ist er immun |
+| `regelwerk/schauplatz`, `gegenstand`, `loot` | Ebenso. Loot: `wuerfel: Gewöhnlich = 1W12 \| …` im Kopf, je Zeile `- 1–3: Pfad` |
+| `welt/encounter/name.md` | Im Kopf `sc`, `stufe`, `leichter`, `mehrschaden`, `schwerer`, `schauplatz`, `ordner`. Unter `## Gruppen` je `### Gruppe` Zeilen `- Pfad \| Name \| herbeigerufen, versteckt \| Kennung`, unter `## Countdowns` `- Name \| 6 ↻ \| Kennung` |
+| `werte: Pfad` im Kopf einer Person | Ihr Statblock, mehrere mit `\|`. Karte und Encounter zeigen denselben Stand |
+| `welt/beute/verteilt.md` | Je Zeile `- Datum \| an \| Anzahl \| Pfad \| Name \| woher` |
+
+Treffer, Stress, Phasen und Countdowns stehen in `welt/abend/jetzt.md`, nie im Encounter. Sie bleiben bis „Neu beginnen“.
 
 Nur in Skripten:
 

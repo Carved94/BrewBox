@@ -4,6 +4,7 @@ import { ARTEN, INTERN, artVon, lies, symbol, el } from './eintrag.js';
 import { ALLE, spaltenAus, reihum, karteInHand, nimmAusHand, neueHand, alleHaende, allePlaymats, playmat, waehlePlaymat, abschnitteAus } from './haende.js';
 import { tue } from './zurueck.js';
 import { zug, ziehbar } from './ziehen.js';
+import { istRegelwerk } from './regeln.js';
 
 export const ANREDEN = new Set(['Vater', 'Mutter', 'Baron', 'Baronin', 'Herr', 'Frau', 'Bruder', 'Schwester', 'Hauptmann', 'Fürst', 'Fürstin', 'König', 'Königin', 'Magd', 'Wirt']);
 /** Woran man einen Eintrag im Text erkennt: voller Name, bei Personen auch jeder eindeutige Namensteil. */
@@ -47,13 +48,13 @@ export function vorbereiten(wurzel, auswahl, f) {
     const [liste, haende, playmats, p] = await Promise.all([sichtbare(), alleHaende(), allePlaymats(), playmat()]);
     if (zug.aktiv) return;
     const da = new Map(liste.map((e) => { const { felder, text } = lies(e.text); return [e.pfad, { pfad: e.pfad, text, art: artVon(felder), name: felder.name || 'Ohne Namen' }]; }));
-    const karten = rufnamen([...da.values()].filter((e) => !INTERN.has(e.art) && (!p || e.pfad.split('/')[0] === p.pfad.split('/')[0]))), nachPfad = new Map(haende.map((h) => [h.pfad, h]));
+    const karten = rufnamen([...da.values()].filter((e) => !INTERN.has(e.art) && !istRegelwerk(e.pfad) && (!p || e.pfad.split('/')[0] === p.pfad.split('/')[0]))), nachPfad = new Map(haende.map((h) => [h.pfad, h]));
     const abschnitte = (p ? abschnitteAus(liste.find((e) => e.pfad === p.pfad).text) : [{ name: '', haende: haende.map((h) => h.pfad) }])
       .map((a) => ({ ...a, haende: a.haende.filter((h) => nachPfad.has(h)) })).filter((a) => a.haende.length);
     wahl.replaceChildren(...playmats.map((x) => el('option', { value: x.pfad }, x.felder.name || 'Playmat')), el('option', { value: ALLE }, 'Alle Hände'));
     wahl.value = p?.pfad ?? ALLE;
     const verteilt = new Set(abschnitte.flatMap((a) => a.haende.flatMap((h) => spaltenAus(nachPfad.get(h).text).flat())));
-    stand.textContent = `${[...verteilt].filter((x) => da.has(x)).length} von ${karten.length} Karten verteilt`;
+    stand.textContent = `${[...verteilt].filter((x) => da.has(x) && !istRegelwerk(x)).length} von ${karten.length} Karten verteilt`;
     // Ein Abend nur aus Dread ermüdet. Die Zählung zeigt, ob die Mischung stimmt.
     const szenen = [...verteilt].map((x) => liste.find((e) => e.pfad === x)).filter((e) => e && lies(e.text).felder.art === 'szene').map((e) => lies(e.text).felder.zweck || 'ohne Zweck');
     const zahl = new Map(); for (const z of szenen) zahl.set(z, (zahl.get(z) ?? 0) + 1);

@@ -41,3 +41,12 @@ Alle Farben stehen als Variablen oben in `css/brewbox.css`.
 - **Leitfragen helfen, sie fordern nicht.** Sie stehen neben dem offenen Feld und lassen sich zuklappen. Ein leeres Feld ist ein Knopf, nie ein Vorwurf.
 - **Zeitleiste:** Zeitalter sind Flächen, Dauer ist ein Balken, ein Zeitpunkt ein Kreis. Gestrichelt heißt ungefähr, hohl heißt steht noch aus. Gruppen haben eine Farbe und immer ihren Namen.
 - Namen auf der Leiste überdecken sich nie. Was zu eng liegt, wird eine Zahl und öffnet sich beim Antippen.
+
+## Regelwerk und Kampf
+
+- **Im Kampf zählt der eine Tipp.** Treffer und Stress sind Kästchen, die sofort reagieren. Treffer eckig, Stress rund. Ein Tipp füllt bis dorthin, ein Tipp auf das letzte volle nimmt es zurück.
+- Besiegt heißt gestrichelter Rand, durchgestrichener Name und das Wort „Besiegt“. Der Gegner bleibt an seinem Platz.
+- Fähigkeiten erkennt man am Rand: Aktion durchgezogen, Reaktion gestrichelt, Passiv gepunktet. Das Wort steht immer dabei.
+- **Gelb meldet sich nur, wenn etwas zu tun ist:** Countdown ausgelöst, nächste Phase bereit, Zustand aktiv.
+- Eine Regelkarte ist zum Lesen da. Das Formular erscheint erst nach „Bearbeiten“. Nur der Encounter ist immer ein Formular, denn im Kasten wird er gebaut.
+- Das Regelwerk ist groß und drängt sich nicht auf: In Suche und Vorbereitung zählt nur der Name, und es erscheint nur auf Nachfrage.

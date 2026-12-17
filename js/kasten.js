@@ -10,6 +10,8 @@ import { zug, ziehbar, stapelBei, markiere } from './ziehen.js';
 import { ARTEN, INTERN, artVon, lies, symbol, el } from './eintrag.js';
 import { starte } from './rahmen.js';
 import { starteAbend } from './abend.js';
+import { regelzugang } from './kampf.js';
+import { istRegelwerk } from './regeln.js';
 
 const $ = (s) => document.querySelector(s);
 // Im Spieltisch steckt der Kasten als schmale Spalte: nur Suche und Akte, ohne die zweite Arbeitsweise.
@@ -27,10 +29,11 @@ async function zeigeListe() {
   const liegen = new Set([...t.reihe, ...t.lose.flat(), ...haende.filter((h) => t.reihe.includes(h.pfad)).flatMap((h) => spaltenAus(h.text).flat())]);
   // Treffer im Namen zuerst, bloße Erwähnungen danach.
   const rang = (e) => { const n = (e.felder.name ?? '').toLocaleLowerCase('de').indexOf(suche); return n === 0 ? 0 : n > 0 ? 1 : 2; };
-  const eintraege = (await alle()).filter((e) => !imKorb(e.text) && (!p || e.pfad.split('/')[0] === p.pfad.split('/')[0])) // Welten bleiben getrennt
+  const eintraege = (await alle()).filter((e) => !imKorb(e.text) && (!p || istRegelwerk(e.pfad) || e.pfad.split('/')[0] === p.pfad.split('/')[0])) // Welten bleiben getrennt
     .map((e) => ({ ...e, ...lies(e.text), roh: e.text, art: artVon(lies(e.text).felder) })).filter((e) => !INTERN.has(e.art));
   const treffer = eintraege
-    .filter((e) => !suche || e.roh.toLocaleLowerCase('de').includes(suche))
+    .filter((e) => !suche || (istRegelwerk(e.pfad) ? e.felder.name ?? '' : e.roh).toLocaleLowerCase('de').includes(suche))
+    .filter((e) => !istRegelwerk(e.pfad) || suche || filter.has(e.art)) // das Regelwerk ist groß, es zeigt sich nur auf Nachfrage
     .filter((e) => (!filter.has('offen') || !wo.has(e.pfad)) && (![...filter].some((x) => x !== 'offen') || filter.has(e.art)))
     .sort((a, b) => rang(a) - rang(b) || (a.felder.name ?? '').localeCompare(b.felder.name ?? '', 'de'));
   $('#kartenliste').replaceChildren(...treffer.map((e) => {
@@ -53,7 +56,8 @@ async function zeigeVorschau() {
   const e = modus() === 'session' && vorschau ? await hole(vorschau) : null, da = e && !imKorb(e.text);
   $('#vorschau').hidden = !da;
   if (!da) return;
-  const k = karte(e.text, { abend: vorschauStand, merke: (neu) => { Object.assign(vorschauStand, neu); zeigeVorschau(); },
+  const zugang = await regelzugang(new Map((await alle()).filter((x) => !imKorb(x.text)).map((x) => [x.pfad, x.text])));
+  const k = karte(e.text, { regel: zugang(vorschau, { lesen: true }), abend: vorschauStand, merke: (neu) => { Object.assign(vorschauStand, neu); zeigeVorschau(); },
     knoepfe: [el('button', { onclick: async () => { const p = vorschau; await stelleModus('welt'); await bau.oeffne(p); } }, 'Im Kasten bearbeiten')] });
   $('#vorschau').replaceChildren(k);
 }
