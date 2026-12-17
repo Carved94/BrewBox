@@ -57,6 +57,20 @@ async def main():
     f=await d.value; await f.save_as(B+'karten.pdf'); r=open(B+'karten.pdf','rb').read(); ok([tuple(map(int,z)) for z in re.findall(rb'/Width (\d+) /Height (\d+)',r)]==[(2480,3508)]*2,'PDF in 300 Punkten je Zoll')
     await nimm('Logbuch'); ok(await bis(k,"document.querySelector('.druckseiten')?.innerText.includes('Endloses Logbuch“ ist zu lang')"),'zu lang wird gesagt')
     ok(await k.evaluate("import('./js/kartenstil.js').then(m=>{const x=r=>({art:r.match(/art: (\\w+)/)[1],name:'?',roh:r,felder:{spielername:'Olga Brenn'}});const a=JSON.stringify([%s,%s].map(r=>m.stoffAus(x(r))));return a.includes('Sandbank')&&a.includes('Zug')&&!/Feuer|Spionin|VERFLUCHT/.test(a)})"%(json.dumps(D[W+'person/olga.md']),json.dumps(D[R+'haken.md']))),'nur Freigegebenes kommt auf die Karte')
+    # ---- Farbe oder Schwarzweiß ----
+    LICHT='''(()=>{const c=document.querySelector('.druckseiten canvas'),p=c.getContext('2d').getImageData(0,0,c.width,c.height).data;let bunt=0,hell=0;for(let i=0;i<p.length;i+=4){if(Math.max(p[i],p[i+1],p[i+2])-Math.min(p[i],p[i+1],p[i+2])>12)bunt++;hell+=p[i+1]}return [bunt,hell/(p.length/4)]})()'''
+    async def stimmt(f):
+      e=time.time()+15
+      while time.time()<e:
+        w=await k.evaluate("document.querySelector('.druckseiten canvas')?"+LICHT+":null")
+        if w and f(w): return True
+        await asyncio.sleep(.1)
+      return False
+    await k.click('[data-k="druck:stil:nachtbild"]'); await k.select_option(f'[data-k="ds:{R}oel.md"]',''); ok(await stimmt(lambda w:w[0]>5000),'Nachtbild in Farbe'); dunkel=(await k.evaluate(LICHT))[1]
+    await k.click('[data-k="druck:farbe:aus"]'); ok(await stimmt(lambda w:w[0]==0 and w[1]>dunkel+20),'Schwarzweiß: keine Farbe, weißes Papier'); await k.screenshot(path=B+'sw.png')
+    await k.click('[data-k="vorlage:kartei"]'); ok(await k.get_attribute('[data-k="druck:farbe:aus"]','aria-pressed')=='true' and await stimmt(lambda w:w[0]==0),'Karteikarten beginnen schwarzweiß')
+    await k.click('[data-k="druck:farbe:an"]'); ok(await stimmt(lambda w:w[0]>2000),'und gehen auch farbig'); await k.screenshot(path=B+'kartei.png')
+    await k.click('[data-k="vorlage:bogen"]'); ok(await k.get_attribute('[data-k="druck:farbe:aus"]','aria-pressed')=='true','jede Vorlage merkt sich ihre Wahl'); await k.click('[data-k="druck:farbe:an"]')
     # ---- Handout ----
     await k.evaluate(f"location.hash='#akte/{W}handout/brief.md'"); await k.click('[data-k=drucken]'); ok(await bis(k,"document.querySelectorAll('.druckseiten figure').length>=2"),'langer Brief läuft auf die nächste Seite'); await k.screenshot(path=B+'brief.png')
     # ---- Baukasten ----

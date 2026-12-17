@@ -41,7 +41,9 @@ export function stilAus(pfad, felder) {
 const licht = (f) => { const [r, g, b] = [1, 3, 5].map((i) => parseInt(f.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
 export const kontrast = (a, b) => { const [x, y] = [licht(a), licht(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
 export const istDunkel = (c) => licht(c.grund) < 0.2;
-const farben = (c) => ({ ...c, auf: kontrast(c.akzent, '#ffffff') > kontrast(c.akzent, '#111111') ? '#ffffff' : '#111111', rgrund: istDunkel(c) ? c.grund : c.akzent, rmuster: istDunkel(c) ? c.akzent : c.grund, wachs: istDunkel(c) ? c.akzent : '#8e1f1f' });
+/** Derselbe Entwurf ohne Farbe: weißes Papier, schwarze Schrift. Auch dunkle Entwürfe sparen so Tinte. */
+export const inSchwarzweiss = (c) => c && { ...c, grund: '#ffffff', tinte: '#111111', akzent: '#333333', zweit: '#777777', sw: true };
+const farben = (c) => ({ ...c, auf: kontrast(c.akzent, '#ffffff') > kontrast(c.akzent, '#111111') ? '#ffffff' : '#111111', rgrund: istDunkel(c) ? c.grund : c.akzent, rmuster: istDunkel(c) ? c.akzent : c.grund, wachs: istDunkel(c) ? c.akzent : '#8e1f1f', ...(c.sw ? { rgrund: '#ffffff', rmuster: '#111111', wachs: '#222222' } : {}) });
 export const ladeSchriften = (c) => Promise.all([c.titel, c.text, c.hand, 'elite'].flatMap((k) => ['', 'bold ', 'italic '].map((s) => document.fonts.load(`${s}20px ${SCHRIFT[k][1]}`, 'Aä1'))));
 
 // ---- Bilder vorbereiten ----

@@ -4,7 +4,7 @@ import { ARTEN, lies, symbol, el } from './eintrag.js';
 import { MM, PT, TINTE, LEISE, bildVon, brich, hoehe, legeBild, nimm, rahmen, satz, schriftart, setze, zeichen } from './satz.js';
 import { LANG } from './leitfragen.js';
 import { fuerSpieler, gibDatei, ueberschrift } from './fuerspieler.js';
-import { ENTWUERFE, ladeSchriften, randfarbe, setzeHandout, setzeKarte, setzeRuecken, stoffAus } from './kartenstil.js';
+import { ENTWUERFE, inSchwarzweiss, ladeSchriften, randfarbe, setzeHandout, setzeKarte, setzeRuecken, stoffAus } from './kartenstil.js';
 import { kartenwerkstatt } from './kartenwerkstatt.js';
 import { encounterAus, gegenstandAus, schauplatzAus, schwellen, statblockAus, angriffZeile, werteZeile, einzelneSegmente } from './regeln.js';
 
@@ -104,17 +104,19 @@ function ruecken(g, x, y, b, h, welt) {
   g.stroke(); g.restore(); rahmen(g, x + 4 * MM, y + 4 * MM, b - 8 * MM, h - 8 * MM, 2 * MM, 0.5 * MM, '#e8e1d3');
   g.font = schriftart(12 * PT, true, false, 'lesen'); const w = Math.min(b - 14 * MM, g.measureText(welt).width + 6 * MM); g.fillStyle = '#26323b'; g.fillRect(x + (b - w) / 2, y + h / 2 - 4.5 * MM, w, 9 * MM); g.fillStyle = '#e8e1d3'; g.textAlign = 'center'; g.fillText(welt, x + b / 2, y + h / 2 + 1.5 * MM, w - 2 * MM); g.textAlign = 'left';
 }
+/** Kopffarben der Karteikarten, dieselben wie am Tisch: [Fläche, Schrift]. Alles andere ist grau. */
+const KOPF = { person: ['#24506e', '#e8f3fa'], ort: ['#8db7ce', '#0d222e'], szene: ['#e9bd55', '#2b2005'], skript: ['#6a4a80', '#f5edfa'], ...Object.fromEntries(['statblock', 'encounter', 'schauplatz', 'gegenstand', 'loot'].map((a) => [a, ['#dc8a72', '#2c0f07']])) };
 async function kartei(stuecke, o) {
   const B = 105, H = 148.5, R = 8, karten = [];
   for (const { x, n } of stuecke) {
-    const t = leitertext(x, o.hole), innen = (B - 2 * R) * MM, familie = x.art === 'skript' ? 'lesen' : 'sans', q = o.bilder ? await bildVon(x.felder.bild) : null;
+    const t = leitertext(x, o.hole), innen = (B - 2 * R) * MM, [kopfgrund, kopftinte] = o.farbig ? KOPF[x.art] ?? ['#414c55', '#f0ebe0'] : [null, TINTE], familie = x.art === 'skript' ? 'lesen' : 'sans', q = o.bilder ? await bildVon(x.felder.bild) : null;
     let rest = satz(t.text || '*Noch leer*', innen, { gr: 9.5 * PT, familie, zeile: 1.28 }), nr = 0;
     const blaetter = [];
     if (hoehe(rest) > (H - 2 * R - 16) * MM) { const enger = satz(t.text, innen, { gr: 8.5 * PT, familie, zeile: 1.24 }); if (hoehe(enger) <= (H - 2 * R - 16) * MM) rest = enger; }
     while (rest.length || !nr) {
-      const titel = brich(el('p', {}, x.name), innen - 8 * MM, { gr: 13 * PT, familie: 'sans', fett: true, zeile: 1.15 }), unter = !nr && t.unter ? brich(el('p', {}, t.unter), innen, { gr: 8 * PT, familie: 'sans', farbe: LEISE }) : [], hk = hoehe(titel) + hoehe(unter) + 3 * MM, hb = q && !nr ? 32 * MM : 0;
+      const titel = brich(el('p', {}, x.name), innen - 8 * MM, { gr: 13 * PT, familie: 'sans', fett: true, zeile: 1.15, farbe: kopftinte }), unter = !nr && t.unter ? brich(el('p', {}, t.unter), innen, { gr: 8 * PT, familie: 'sans', farbe: kopfgrund ? kopftinte : LEISE }) : [], hk = hoehe(titel) + hoehe(unter) + 3 * MM, hb = q && !nr ? 32 * MM : 0;
       const [jetzt, spaeter] = nimm(rest, (H - 2 * R - 5) * MM - hk - hb), k = ++nr; rest = spaeter;
-      blaetter.push((g, px, py, von) => { const l = px + R * MM; let y = py + R * MM; zeichen(g, x.art, px + (B - R) * MM - 5.5 * MM, y, 5.5 * MM); y = setze(g, titel, l, y); y = setze(g, unter, l, y); g.fillStyle = TINTE; g.fillRect(l, y + 0.8 * MM, innen, 0.4 * MM); y += 3 * MM; if (hb) y += legeBild(g, q, l, y, innen, hb - 2 * MM, true) + 2 * MM; setze(g, jetzt, l, y); g.font = schriftart(6.5 * PT, false, false, 'sans'); g.fillStyle = LEISE; g.fillText(`${ARTEN[x.art].name} · nur für die Spielleitung${von > 1 ? ` · ${k} von ${von}` : ''}`, l, py + (H - R + 2.5) * MM); });
+      blaetter.push((g, px, py, von) => { const l = px + R * MM; let y = py + R * MM; if (kopfgrund) { g.fillStyle = kopfgrund; g.fillRect(px, py, B * MM, R * MM + hoehe(titel) + hoehe(unter) + 1.2 * MM); } zeichen(g, x.art, px + (B - R) * MM - 5.5 * MM, y, 5.5 * MM, kopftinte); y = setze(g, titel, l, y); y = setze(g, unter, l, y); if (!kopfgrund) { g.fillStyle = TINTE; g.fillRect(l, y + 0.8 * MM, innen, 0.4 * MM); } y += 3 * MM; if (hb) y += legeBild(g, q, l, y, innen, hb - 2 * MM, true) + 2 * MM; setze(g, jetzt, l, y); g.font = schriftart(6.5 * PT, false, false, 'sans'); g.fillStyle = LEISE; g.fillText(`${ARTEN[x.art].name} · nur für die Spielleitung${von > 1 ? ` · ${k} von ${von}` : ''}`, l, py + (H - R + 2.5) * MM); });
     }
     for (let i = 0; i < n; i++) for (const b of blaetter) karten.push((g, px, py) => b(g, px, py, blaetter.length));
   }
@@ -159,6 +161,10 @@ async function landkarte(stuecke, o) {
   return { seiten, hinweise };
 }
 const BAU = { bogen, kartei, handout, landkarte };
+/** Nimmt die Farbe heraus, streifenweise, denn am iPad ist der Speicher knapp. */
+function entfaerbe(g, b, h) {
+  for (let y = 0; y < h; y += 256) { const d = g.getImageData(0, y, b, Math.min(256, h - y)), p = d.data; for (let i = 0; i < p.length; i += 4) p[i] = p[i + 1] = p[i + 2] = p[i] * 0.299 + p[i + 1] * 0.587 + p[i + 2] * 0.114; g.putImageData(d, 0, y); }
+}
 /** Malt eine Seite. faktor 1 heißt 300 Punkte je Zoll. */
 function aufLeinwand(s, faktor) {
   const c = document.createElement('canvas'), b = s.breit * MM, h = s.hoch * MM, f = Math.min(faktor, Math.sqrt(HOECHSTENS / (b * h)));
@@ -166,6 +172,7 @@ function aufLeinwand(s, faktor) {
   const g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.scale(f, f); g.textBaseline = 'alphabetic';
   s.male(g);
+  if (s.grau) entfaerbe(g, c.width, c.height);
   return c;
 }
 /** Kurzer Fingerabdruck dessen, was auf dem Papier steht. Daran erkennt die Akte, dass sich seitdem etwas geändert hat. */
@@ -187,6 +194,8 @@ export function druckansicht(f) {
   const stile = () => [...ENTWUERFE, ...f.stile()], mitStil = () => ['bogen', 'handout'].includes(stand.vorlage), stilVon = (id) => stile().find((s) => s.id === id) ?? null;
   const gemeinsam = () => (stand.stil === SCHLICHT ? null : stilVon(stand.stil) ?? ENTWUERFE[0]), fuerStueck = (s) => (!mitStil() ? null : s.stil === SCHLICHT ? null : stilVon(s.stil) ?? gemeinsam());
   const werkstatt = kartenwerkstatt({ stile, liste: () => gewaehlt().map((s) => s.x).filter((x) => x.art === 'gegenstand' || !!fuerSpieler(x.roh)), welt: () => weltname(), lege: f.lege, weg: f.weg, zurueck: (id) => { if (id) stand.stil = id; sichere(); wurzel.replaceChildren(inhalt); zuletzt = ''; male(); } });
+  // Farbe oder Schwarzweiß merkt sich jede Vorlage für sich. Nur Karteikarten beginnen schwarzweiß.
+  const farbig = () => stand.farbe?.[stand.vorlage] ?? stand.vorlage !== 'kartei', faerbe = (c) => (farbig() ? c : inSchwarzweiss(c));
   const weltname = () => welt.charAt(0).toLocaleUpperCase('de') + welt.slice(1);
   const gestalte = () => { wurzel.replaceChildren(werkstatt.wurzel); werkstatt.oeffne(stand.stil === SCHLICHT ? null : gemeinsam().id); wurzel.parentElement?.scrollTo?.(0, 0); };
   const sichere = () => lager('brewbox-druck', stand);
@@ -204,6 +213,7 @@ export function druckansicht(f) {
     const anzahl = (s, um) => () => { const y = stand.stuecke.find((z) => z.pfad === s.pfad); y.n = Math.min(99, Math.max(1, y.n + um)); sichere(); male(); };
     links.replaceChildren(...[
       el('div', { className: 'chips', role: 'group', 'aria-label': 'Vorlage' }, ...Object.entries(VORLAGEN).map(([k, t]) => el('button', { 'aria-pressed': String(k === stand.vorlage), 'data-k': `vorlage:${k}`, onclick: () => aendere({ vorlage: k }) }, t.name))), el('p', { className: 'frage' }, v.satz),
+      el('div', { className: 'chips', role: 'group', 'aria-label': 'Farbe' }, el('span', {}, 'Druck'), ...[[true, 'Farbe'], [false, 'Schwarzweiß']].map(([w, n]) => el('button', { 'aria-pressed': String(farbig() === w), 'data-k': `druck:farbe:${w ? 'an' : 'aus'}`, onclick: () => aendere({ farbe: { ...stand.farbe, [stand.vorlage]: w } }) }, n))),
       mitStil() ? el('div', { className: 'chips', role: 'group', 'aria-label': 'Entwurf' }, el('span', {}, 'Entwurf'), ...[...stile(), { id: SCHLICHT, name: 'Schlicht' }].map((s) => el('button', { 'aria-pressed': String((gemeinsam()?.id ?? SCHLICHT) === s.id), 'data-k': `druck:stil:${s.id}`, onclick: () => aendere({ stil: s.id }) }, s.name)), el('button', { 'data-k': 'gestalten', onclick: gestalte }, 'Gestalten …')) : null,
       stand.vorlage === 'handout' ? chips('Papier', 'format', [['A5'], ['A4'], ['A5 doppelt', '2 × A5 auf A4']]) : null, stand.vorlage === 'landkarte' ? chips('Papier', 'karte', [['A4'], ['A3'], ['A3+']]) : null,
       stand.vorlage === 'handout' && dabei().some(fuerStueck) ? chips('Rand', 'srand', [['0', 'Randlos'], ['5', '5 mm'], ['25', '25 mm, Fine Art']]) : null,
@@ -218,11 +228,12 @@ export function druckansicht(f) {
   }
   async function male() {
     maleLinks(); treffer();
-    const s = dabei().map((y) => ({ ...y, c: fuerStueck(y) })), nr = ++lauf, kennung = JSON.stringify([stand, s.map((y) => [y.x.roh, y.c])]);
+    const s = dabei().map((y) => ({ ...y, c: faerbe(fuerStueck(y)) })), nr = ++lauf, kennung = JSON.stringify([stand, s.map((y) => [y.x.roh, y.c])]);
     if (kennung === zuletzt) return;
     if (!s.length) { fertig = null; zuletzt = kennung; blatt.replaceChildren(el('p', { className: 'frage' }, 'Hier erscheint die Vorschau.')); knoepfe.replaceChildren(); meldung.textContent = ''; return; }
     await Promise.all(['650 40px Literata', 'italic 400 30px Literata', '400 30px Literata', '400 30px "Source Sans 3"', '650 30px "Source Sans 3"'].map((x) => document.fonts.load(x)).concat([...new Set(s.map((y) => y.c).filter(Boolean))].map(ladeSchriften)));
-    const bau = await BAU[stand.vorlage](s, { ...stand, format: stand.vorlage === 'landkarte' ? stand.karte : stand.format, welt: weltname(), hole: da });
+    const bau = await BAU[stand.vorlage](s, { ...stand, format: stand.vorlage === 'landkarte' ? stand.karte : stand.format, welt: weltname(), hole: da, farbig: farbig() });
+    if (!farbig()) for (const y of bau.seiten) y.grau = true;
     if (nr !== lauf) return; // inzwischen wurde weiter getippt
     fertig = { ...bau, stuecke: s, vorlage: stand.vorlage }; zuletzt = kennung;
     const z = bau.seiten.length, papier = bau.seiten[0] ? `${bau.seiten[0].breit} × ${bau.seiten[0].hoch} mm` : '';

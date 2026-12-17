@@ -81,4 +81,4 @@ export function legeBild(g, q, x, y, b, h, fuellen) {
   return fuellen ? h : hh;
 }
 export const rahmen = (g, x, y, b, h, r, dick, farbe = TINTE) => { g.strokeStyle = farbe; g.lineWidth = dick; g.beginPath(); g.roundRect(x, y, b, h, r); g.stroke(); };
-export function zeichen(g, art, x, y, gr) { g.save(); g.translate(x, y); g.scale(gr / 24, gr / 24); g.strokeStyle = TINTE; g.lineWidth = 2; g.lineCap = g.lineJoin = 'round'; g.stroke(new Path2D(ARTEN[art].bild)); g.restore(); }
+export function zeichen(g, art, x, y, gr, farbe = TINTE) { g.save(); g.translate(x, y); g.scale(gr / 24, gr / 24); g.strokeStyle = farbe; g.lineWidth = 2; g.lineCap = g.lineJoin = 'round'; g.stroke(new Path2D(ARTEN[art].bild)); g.restore(); }
