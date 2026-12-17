@@ -228,3 +228,7 @@ export function loese(text, k) {
   delete felder[k];
   return schreibe({ felder, text: inhalt });
 }
+
+/** Woher eine Figur kommt: ausdrücklich gewählt, sonst verrät es die Seitenangabe. Leer heißt, es ist nichts bekannt. */
+export const HERKUNFT = ['Buch', 'Homebrew'];
+export const herkunft = (felder) => (HERKUNFT.includes(felder.herkunft) ? felder.herkunft : /\bS\. ?\d/.test(felder.quelle ?? '') ? 'Buch' : '');

@@ -36,6 +36,8 @@ Karteikasten für Spielleiter: Welten bauen im Kasten, Karten ausspielen auf dem
 | `js/auftrag.js` | Review: vormerken, Entwürfe sammeln, Vorschläge vergleichen und Feld für Feld übernehmen |
 | `js/menue.js` | Linke Leiste ordnen, Spalten breiter ziehen, einklappen und tauschen. Gilt je Gerät |
 | `js/stimmung.js` | Farbe und Bild einer Welt: Kopf der Weltenuhr und Hintergrund |
+| `js/banner.js` | Banner aus Bildern: Bereich wählen, verschwommener Hintergrund |
+| `js/welten.js` | Welten anlegen, umbenennen, weglegen, löschen, zurückholen |
 | `js/fuerspieler.js` | Freigegebene Texte für Discord, als Bild oder auf Papier |
 | `js/notablage.js` | Getipptes überlebt auch das Schließen mitten im Wort |
 | `js/skriptfeld.js` | Skripte als Bausteine bearbeiten |
@@ -111,7 +113,9 @@ Handouts, Druck, Review und Stimmung:
 | `status: entwurf` | Steht unter „Review“ bei „Unfertig“, bis die Akte als fertig gemerkt ist |
 | `auftrag: Kürzen` | Fürs Review vorgemerkt. Punkte ohne Akte sind Dateien unter `welt/auftrag/` |
 | `welt/vorschlag/name.md` | Eine überarbeitete Fassung: im Kopf `ziel`, `auftrag`, `begruendung`, darunter die alte Fassung, `=== NEU ===`, die neue. Übernommen wird nur, was Daniel antippt |
-| `welt/stimmung/stimmung.md` | `farbe:` (wein, kupfer, moos, tiefsee, daemmerung, asche), `bild:`, `kraft:` (dezent, mittel, kraeftig, kopf) |
+| `welt/stimmung/stimmung.md` | `farbe:` (wein, kupfer, moos, tiefsee, daemmerung, asche), `bild:`, `kraft:` (dezent, mittel, kraeftig, kopf), `banner:` (an, grund), `weltname:` (angezeigter Name, der Ordner bleibt), `ruht:` (archiv, korb) |
+| `ausschnitt: 0.1 \| 0.3 \| 0.6` | Bereich des Bilds fürs Banner: links, oben, Breite als Anteil. Das Maß ist immer 6 zu 1 |
+| `herkunft: Buch` oder `Homebrew` | Woher eine Person kommt. Ohne Angabe gilt eine Seite in `quelle:` als Buch |
 
 Nur in Skripten:
 

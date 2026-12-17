@@ -41,7 +41,7 @@ async def main():
     zu=lambda h,g=k: g.evaluate(f"location.hash='{h}'")
     K=lambda x: f'[data-k="r:{x}"]'
     # ---- Listen ----
-    ok(await k.evaluate("[...document.querySelectorAll('#weltwahl option')].map(o=>o.value).join()")=='hafenwelt','das Regelwerk ist keine Welt')
+    ok(await k.evaluate("[...document.querySelectorAll('#weltwahl option')].map(o=>o.value).join()")=='hafenwelt,+','das Regelwerk ist keine Welt')
     await zu('#sammlung/gegner'); await k.wait_for_selector('.treffer[data-art=statblock]'); ok(await k.locator('#mitte .treffer').count()==5,'alle Gegner in der Liste')
     await k.click(K('l:typ:Solo')); ok(await bis(k,"document.querySelectorAll('#mitte .treffer').length===2"),'Filter nach Typ'); await k.click(K('l:typ:Solo'))
     await k.fill('#suche','Lampen'); ok(await bis(k,"document.querySelector('#mitte .treffer')?.innerText.includes('Lampenöl')"),'die Suche findet Gegenstände'); await k.fill('#suche','')

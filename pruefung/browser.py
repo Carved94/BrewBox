@@ -3,6 +3,7 @@
 import json,os,sys,time,urllib.request,tempfile,struct,zlib
 from selenium import webdriver
 from selenium.webdriver.common.by import By
+from selenium.webdriver.support.ui import Select
 from selenium.webdriver.common.keys import Keys
 from selenium.webdriver.common.action_chains import ActionChains
 from selenium.webdriver.common.actions.wheel_input import ScrollOrigin
@@ -110,7 +111,9 @@ try:
   bild=os.path.join(tempfile.mkdtemp(),'h.png'); z=lambda a,c:struct.pack('>I',len(c))+a+c+struct.pack('>I',zlib.crc32(a+c)); open(bild,'wb').write(b'\x89PNG\r\n\x1a\n'+z(b'IHDR',struct.pack('>IIBBBBB',64,36,8,2,0,0,0))+z(b'IDAT',zlib.compress((b'\0'+b'\x50\x30\x60'*64)*36))+z(b'IEND',b''))
   if art=='firefox': # WebKitGTK öffnet hier keine Bilder aus dem Speicher, das gilt auch für die Bilder der Akten
     d.find_element(By.CSS_SELECTOR,'.stimmungsfenster input[type=file]').send_keys(bild); ok(bis("document.querySelector('#hintergrund:not([hidden]) img')?.naturalWidth===64"),'Hintergrundbild'); ok(bis("document.querySelector('.weltkopf.mitbild img')?.naturalWidth===64"),'Bild oben auf der Weltenuhr')
+    klick('[data-k="st:banner:grund"]'); klick('[data-k="fensterzu"]'); zu('#akte/hafenwelt/ort/hafen.md'); ok(bis("document.querySelector('.aktenbanner .bannerbild')?.naturalWidth===2000&&document.querySelector('#hintergrund img:last-child')?.naturalWidth===768"),'Banner und verschwommener Hintergrund'); klick('[data-k=ausschnitt]'); x=E('.ausschnittrahmen'); h=js('return arguments[0].offsetTop',x); ActionChains(d).drag_and_drop_by_offset(x,0,40).perform(); ok(js('return arguments[0].offsetTop',x)>h+20,'Bereich geschoben'); klick('[data-k=ausschnittgut]'); ok(in_repo(lambda r:'ausschnitt: ' in r[W+'ort/hafen.md']),'Bereich gemerkt'); klick('[data-k=uhr]'); klick('[data-k=stimmung]')
   klick('[data-k="fensterzu"]')
+  Select(E('#weltwahl')).select_by_value('+'); E('.weltzeile'); klick('[data-k=weltname]'); tippe('Zweite Welt',Keys.ENTER); ok(bis("document.querySelector('.weltkopf h1')?.textContent==='Zweite Welt'"),'neue Welt'); Select(E('#weltwahl')).select_by_value('hafenwelt'); bis("document.querySelector('.weltkopf h1')?.textContent==='Hafenwelt'")
   d.set_window_size(1500,1000)
   # Druck und Review
   d.get(U+'kasten.html'); E('#welt .sammlung'); zu('#akte/'+P+'olga.md'); klick('[data-k=drucken]'); ok(bis("document.querySelectorAll('.druckseiten canvas').length===1"),'Druckvorschau'); klick('[data-k="druck:rueckseite"]'); ok(bis("document.querySelectorAll('.druckseiten canvas').length===2"),'mit Rückseite'); klick('[data-k=pdf]'); ok(bis("document.querySelector('.druckrechts [role=status]').textContent.startsWith('Fertig')",30),'PDF: '+js("return document.querySelector('.druckrechts [role=status]').textContent")[:30]); ok(in_repo(lambda r:'gedruckt: ' in r[P+'olga.md']),'Druck vermerkt')

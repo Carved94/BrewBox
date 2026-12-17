@@ -94,13 +94,14 @@ svg { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; s
 /* Werkstatt: links die Welt, Mitte die Akte, rechts die Zusammenhänge */
 .kasten .neben { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: center; }
 .fussleiste { padding: 0 16px 4px; }
-.session .fussleiste, .session .nurwelt, .session .schublade { display: none !important; }
-.kasten:not(.session) .fussleiste button { font-size: 15px; }
+.session .nurwelt, .session .schublade { display: none !important; }
+.kasten .fussleiste button { font-size: 15px; }
 #weltwahl, #inhand { font: inherit; font-weight: 600; color: var(--tinte); background: var(--blatt); border: 1px solid var(--linie); border-radius: 8px; min-height: 44px; padding: 4px 12px; cursor: pointer; }
+#weltwahl { max-width: 170px; text-overflow: ellipsis; } .kasten > .leiste #suche { height: 44px; padding-block: 4px; } .kasten .fussleiste .stand { min-width: 205px; }
+.kasten:not(.session) > .leiste > #rechtsknopf { margin-left: auto; } .kasten:not(.session) > .leiste > #rechtsknopf:not([hidden]) + .knopf { margin-left: 0; }
 #suchplatz { flex: 1 1 170px; max-width: 560px; }
 #eingang { background: none; }
 #eingang[aria-current=true] { border-color: var(--haupt); }
-.kasten:not(.session) .modus { margin-left: auto; }
 .neuwahl { position: relative; }
 #neuliste { position: absolute; z-index: 8; top: calc(100% + 6px); left: 0; width: 210px; padding: 6px; display: grid; gap: 2px; background: var(--blatt); border: 1px solid var(--haupt); border-radius: 10px; box-shadow: 0 12px 34px rgb(0 0 0 / .45); }
 #neuliste button { justify-content: flex-start; border-color: transparent; padding: 4px 8px; }
@@ -259,12 +260,14 @@ div.gruppenkopf, .ordnezeile { display: flex; align-items: center; gap: 2px; min
 @media (max-width: 1300px) {
   #werkstatt#werkstatt { --r: 0px; --zr: 0px; }
   #ziehrechts { display: none !important; }
-  .kasten > .leiste { column-gap: 10px; } #suchplatz { flex-basis: 120px; }
+  .kasten > .leiste { column-gap: 10px; } #suchplatz { flex-basis: 100px; } #weltwahl { max-width: 130px; }
   #werkstatt > #zusammen { display: none !important; position: absolute; z-index: 5; top: 8px; bottom: 4px; right: 10px; width: min(360px, 88vw); border-color: var(--haupt); box-shadow: 0 14px 40px rgb(0 0 0 / .5); background: var(--feld); }
   .getauscht#werkstatt > #zusammen { right: auto; left: 10px; }
   #werkstatt.rechts-auf:not(.ohne-rechts) > #zusammen { display: block !important; }
 }
 @media (max-width: 1000px) {
+  .kasten:not(.nur) > .leiste { column-gap: 8px; } .kasten:not(.nur) > .leiste > :not(.modus) { order: 2; } .kasten:not(.nur) > .leiste > .knopf { order: 1; margin-left: auto !important; }
+  .kasten:not(.nur, .session) > .leiste::after { content: ""; order: 1; flex: 0 0 100%; } /* bricht nach der ersten Zeile um, so steht der Weg zum Spieltisch immer rechts oben */
   .schublade svg { display: none; } .schublade span { display: inline; } .schublade { padding: 8px 16px; }
   #werkstatt#werkstatt { --l: 0px; --zl: 0px; padding: 8px 10px 4px; }
   #ziehlinks { display: none !important; }
@@ -759,8 +762,8 @@ li:is([data-haken="1"], .haken-voll)::before { content: "☑"; }
 .modus button { border: 0; border-radius: 0; background: none; color: var(--leise); font-size: 16px; padding: 4px 14px; }
 .modus button[aria-pressed=true] { background: var(--blatt); color: var(--tinte); font-weight: 600; box-shadow: inset 0 -3px var(--haupt); }
 #haendeknopf { font-size: 16px; }
-.session .neben { order: 1; } .session .leiste .knopf { order: 2; }
-.kasten .leiste .knopf { margin-left: 0; }
+/* Der Umschalter steht links, der Weg zum Spieltisch rechts, in beiden Arbeitsweisen auf den Punkt gleich. Darum ist auch die Schrift beider Hälften gleich fett. */
+.kasten .leiste > .modus button { font-weight: 600; }
 
 /* Fenster „Hände bearbeiten“ */
 #fenster { overflow: hidden; position: fixed; z-index: 6; right: 16px; top: 78px; width: min(900px, calc(100vw - 32px)); max-height: calc(100vh - 94px); display: flex; flex-direction: column; background: var(--grund); border: 1px solid var(--haupt); border-radius: 10px; box-shadow: 0 18px 50px rgb(0 0 0 / .55); }
@@ -1113,13 +1116,30 @@ button.gname { border: 0; background: none; padding: 4px 0; min-height: 44px; te
 .unfertig { border-top: 1px solid var(--linie); } .unfertig summary { min-height: 44px; display: flex; align-items: center; gap: 10px; cursor: pointer; font-weight: 600; } .unfertig summary::before { content: "▸"; color: var(--leise); } .unfertig[open] summary::before { content: "▾"; } .unfertig summary small { color: var(--leise); font-weight: 400; font-size: 15px; }
 .tun .fertigknopf[aria-pressed=true] { color: var(--leise); background: none; }
 
+.quellenfeld { margin: 0; } .quellenfeld input { width: 170px; font-size: 16px; min-height: var(--knopf, 44px); padding: 3px 10px; }
+
+/* Welten verwalten */
+.zeitfenster:has(.weltenfenster) { width: min(820px, calc(100vw - 24px)); } .zeitinhalt .weltliste { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.weltzeile { position: relative; border: 1px solid var(--linie); border-radius: 10px; padding: 10px 14px; background: var(--blatt); overflow: hidden; } .weltzeile.hier { border-color: var(--haupt); } .weltzeile .chips { margin-bottom: 0; }
+.weltname { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; } .weltname b { font-size: 20px; } .weltname small { color: var(--leise); font-size: 15px; } .weltenfenster .stapelname button { white-space: nowrap; flex: none; } .weltstreifen { position: relative; aspect-ratio: 6; margin: -10px -14px 2px; }
+
 /* Stimmung: Kopf der Weltenuhr und Hintergrundbild. Der Verlauf ist die eine Ausnahme von Regel 9, er hält den Namen auf jedem Bild lesbar. */
 .weltkopf { position: relative; display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
 .weltkopf h1 { position: relative; font-size: 34px; line-height: 1.15; font-weight: 650; color: var(--akzent); }
 .weltkopf button { position: relative; font-size: 15px; min-height: var(--knopf, 44px); padding: 3px 12px; background: var(--feld); color: var(--leise); }
-.weltkopf.mitbild { height: clamp(170px, 24vh, 280px); margin: -16px -22px 16px; padding: 0 22px 14px; overflow: hidden; }
-.weltkopf img { position: absolute; inset: -12% 0 0; width: 100%; height: 124%; object-fit: cover; will-change: transform; }
-.weltbild { position: absolute; inset: 0; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 35%, rgb(0 0 0 / .2) 75%, transparent); mask-image: linear-gradient(to bottom, #000 35%, rgb(0 0 0 / .2) 75%, transparent); }
+.weltkopf.mitbild { aspect-ratio: 6; min-height: 110px; margin: -16px -22px 16px; padding: 0 22px 14px; overflow: hidden; }
+/* Banner: überall 6 zu 1, damit der gewählte Bereich auf jedem Gerät derselbe ist. Nach unten läuft er aus. */
+.bannerstreifen { position: absolute; inset: 0 0 auto; aspect-ratio: 6; overflow: hidden; -webkit-mask-image: linear-gradient(to bottom, #000 45%, rgb(0 0 0 / .35) 80%, transparent); mask-image: linear-gradient(to bottom, #000 45%, rgb(0 0 0 / .35) 80%, transparent); }
+.rollbild { position: absolute; inset: 0; will-change: transform; }
+.bannerbild { position: absolute; left: 0; top: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 40%; max-width: none; } .bannerbild.gewaehlt { height: auto; object-fit: fill; transform-origin: 0 0; }
+.aktenbanner { position: relative; aspect-ratio: 6; margin: -16px -22px 4px; overflow: hidden; } .bannerknopf { position: absolute; inset: 0; width: 100%; border: 0; border-radius: 0; padding: 0; background: none; cursor: zoom-in; }
+.bannertun { position: absolute; right: 14px; bottom: 10px; display: flex; gap: 6px; } .bannertun button { font-size: 15px; min-height: var(--knopf, 44px); padding: 3px 11px; background: color-mix(in srgb, var(--feld) 86%, transparent); color: var(--tinte); }
+@container (max-width: 560px) { .aktenbanner { aspect-ratio: auto; } .bannerknopf { position: relative; display: block; aspect-ratio: 6; } .bannertun { position: static; padding: 4px 14px 0; flex-wrap: wrap; } }
+.ausschnittflaeche { position: relative; width: min(100%, calc(56vh * var(--seite))); margin: 0 auto; overflow: hidden; border-radius: 8px; cursor: move; touch-action: none; user-select: none; -webkit-user-select: none; } .ausschnittflaeche img { display: block; width: 100%; pointer-events: none; }
+.ausschnittrahmen { position: absolute; border: 3px solid var(--fokus); box-shadow: 0 0 0 9999px rgb(0 0 0 / .58); } .ausschnittrahmen:focus-visible { outline-offset: 0; }
+.ausschnittregler { display: flex; align-items: center; gap: 14px; } .ausschnittregler input { flex: 1; padding: 0; accent-color: var(--haupt); }
+.zeitfenster:has(.ausschnittwahl) { width: min(980px, calc(100vw - 24px)); }
+#hintergrund .blendet { animation: einblenden .45s ease-out; } @keyframes einblenden { from { opacity: 0; } } @media (prefers-reduced-motion: reduce) { #hintergrund .blendet { animation: none; } }
 #hintergrund { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
 #hintergrund img { position: absolute; left: 0; top: 0; width: 100%; height: 110%; object-fit: cover; will-change: transform; }
 #hintergrund::after { content: ""; position: absolute; inset: 0; background: var(--grund); opacity: var(--schleier); }

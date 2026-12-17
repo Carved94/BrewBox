@@ -16,8 +16,8 @@ export function vorschlagAus(roh) {
   const { felder, text } = lies(roh), t = `\n${text}\n`, i = t.indexOf(TRENNER);
   return { ziel: felder.ziel ?? '', auftrag: felder.auftrag ?? '', grund: felder.begruendung ?? '', alt: i < 0 ? '' : `${t.slice(0, i).trim()}\n`.replace(/^\n$/, ''), neu: `${(i < 0 ? t : t.slice(i + TRENNER.length)).trim()}\n` };
 }
-const KOPFNAME = { name: 'Name', rolle: 'Rolle', alias: 'Rufnamen', ort: 'Ort', fraktion: 'Fraktion', unterart: 'Sorte', zustand: 'Zustand', zweck: 'Zweck', werte: 'Werte', status: 'Stand' };
-const STILL = new Set(['art', 'auftrag', 'papierkorb', 'gedruckt', 'ausgeteilt']); // die ändert nie ein Vorschlag
+const KOPFNAME = { name: 'Name', rolle: 'Rolle', alias: 'Rufnamen', ort: 'Ort', fraktion: 'Fraktion', unterart: 'Sorte', zustand: 'Zustand', zweck: 'Zweck', werte: 'Werte', quelle: 'Seite', herkunft: 'Quelle', status: 'Stand' };
+const STILL = new Set(['art', 'auftrag', 'papierkorb', 'gedruckt', 'ausgeteilt', 'ausschnitt']); // die ändert nie ein Vorschlag
 /** Alles, worin sich zwei Fassungen unterscheiden: [{ k, name, alt, neu, jetzt }]. jetzt: was inzwischen in der Akte steht. */
 export function unterschiede(v, aktuell) {
   const karte = (t) => { const m = new Map(); if (!t) return m; const { felder } = lies(t); for (const [k, w] of Object.entries(felder)) if (!STILL.has(k)) m.set(`kopf:${k}`, { name: KOPFNAME[k] ?? (/^verbindung/.test(k) ? 'Verbindung' : k), wert: w }); for (const x of felderVon(t)) if (!x.k.startsWith('kopf:') && x.wert) m.set(x.k, { name: x.name ? (x.gruppe && x.gruppe !== x.name ? `${x.gruppe}: ${x.name}` : x.name) : x.gruppe, wert: x.wert }); return m; };

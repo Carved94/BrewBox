@@ -14,6 +14,10 @@
 </head>
 <body class="kasten">
 <header class="leiste">
+  <nav class="modus" aria-label="Arbeitsweise">
+    <button data-modus="welt">Welt bauen</button>
+    <button data-modus="session">Session vorbereiten</button>
+  </nav>
   <button id="linksknopf" class="schublade" aria-controls="welt" aria-label="Linke Leiste" title="Linke Leiste (Strg + Punkt: beide)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14"/></svg><span>Welt</span></button>
   <select id="weltwahl" class="nurwelt" aria-label="Welt wählen"></select>
   <div id="suchplatz" class="nurwelt"><input id="suche" type="search" placeholder="Suchen …" aria-label="Suchen" autocomplete="off"></div>
@@ -22,12 +26,8 @@
     <div id="neuliste" hidden></div>
   </div>
   <button id="eingang" class="nurwelt">Eingang</button>
-  <nav class="modus" aria-label="Arbeitsweise">
-    <button data-modus="welt">Welt bauen</button>
-    <button data-modus="session">Session vorbereiten</button>
-  </nav>
-  <a class="knopf" href="spieltisch.html" target="brewbox-spieltisch">Zum Spieltisch ›</a>
   <button id="rechtsknopf" class="schublade" aria-controls="zusammen" aria-label="Zusammenhänge" title="Zusammenhänge (Strg + Punkt: beide)"><span>Zusammenhänge</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM15 5v14"/></svg></button>
+  <a class="knopf" href="spieltisch.html" target="brewbox-spieltisch">Zum Spieltisch ›</a>
 </header>
 <section id="fenster" role="dialog" aria-label="Hände bearbeiten" hidden>
   <div class="fensterkopf"><h2>Hände bearbeiten</h2><button id="fensterzu">Schließen</button></div>

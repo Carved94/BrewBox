@@ -9,7 +9,7 @@ Leitsatz: Form folgt Funktion. Schmuck ist erlaubt, wenn er nichts verlangsamt.
 5. **Form zeigt die Familie:** Akte mit Reiter, Spielkarte mit vollem Kopf, Regelkarte mit Doppelrahmen, eckig und ohne farbige Kopffläche. Karten sind so hoch wie ihr Inhalt, höchstens ein festes Maß. Passt der Text nicht, erscheint „Weiter“, abgeschnitten wird nie ohne Hinweis.
 6. **Spieltisch luftig, Kasten kompakt.** Der Tisch wird aus Abstand gelesen, der Kasten steht nah.
 7. **Eine Hauptfarbe für Handlungen** (helles Blau). Gelb heißt Achtung oder Szene, sonst nichts.
-8. **Welten haben eigene Stimmung:** eine Akzentfarbe und ein Bild je Welt. Die Farbe färbt Überschriften und tönt den Grund ganz leicht, das Bild steht oben auf der Weltenuhr und auf Wunsch gedämpft hinter der Arbeit. Bedienung und Kartenfarben bleiben überall gleich, Text steht nie direkt auf dem Bild.
+8. **Welten haben eigene Stimmung:** eine Akzentfarbe und ein Bild je Welt. Die Farbe färbt Überschriften und tönt den Grund ganz leicht, das Bild steht oben auf der Weltenuhr und auf Wunsch gedämpft hinter der Arbeit. Bedienung und Kartenfarben bleiben überall gleich, Text steht nie direkt auf dem Bild. Akten können ihr Bild als Banner zeigen, immer 6 zu 1, auf Wunsch liegt es verschwommen dahinter.
 9. **Flächen statt Effekte.** Keine Verläufe, keine Texturen, keine Zierschrift. Ausnahme ist das Bild der Welt: Es läuft nach unten aus und rollt langsamer mit als der Text. Bewegung zeigt, wohin eine Karte geht oder dass eine neue Seite da ist, dauert höchstens einen Wimpernschlag und entfällt, wenn das Gerät „weniger Bewegung“ verlangt.
 10. **Finger zuerst:** Tippflächen ab 44 px, nichts nur über Mausschweben.
 11. **Skript:** Nur Gesprochenes steht in Buchschrift. Sprecher, Regie und Pausen stehen in schlichter Schrift, damit nichts davon aus Versehen vorgelesen wird. Die zweite Stimme ist violett, die dritte türkis, der Name steht immer dabei.
@@ -28,6 +28,7 @@ Alle Farben stehen als Variablen oben in `css/brewbox.css`.
 19. **Ein Kasten, zwei Orte.** Was am Tisch nachgeschlagen oder geändert wird, läuft im selben Kasten, nur schmal daneben.
 20. **Die Leiste gehört Daniel.** Breite, Reihenfolge, Seite und was ausgeblendet ist, bestimmt er je Gerät. Leeres steht nicht im Weg, bleibt aber einen Tipp entfernt. Mit der Maus sind Zeilen 30 px hoch, mit dem Finger 44.
 21. **Reicht die Breite nicht, weicht die Leiste, nicht die Akte.** Unter 1300 px wird die rechte Spalte zur Schublade, unter 1000 px auch die linke.
+22. **Nichts springt.** Was es in beiden Arbeitsweisen gibt, steht in beiden am selben Punkt: Umschalter oben links, Spieltisch oben rechts, Stand und Rückgängig unten links.
 
 ## Beziehungen und Zeit
 

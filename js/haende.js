@@ -122,8 +122,11 @@ export async function inPlaymat(pfad, hand) {
   a.at(-1).haende.push(hand);
   await setzeAbschnitte(pfad, a);
 }
-const nachArt = async (art) => (await sichtbare()).map((e) => ({ pfad: e.pfad, ...lies(e.text) })).filter((e) => e.felder.art === art)
-  .sort((a, b) => (a.felder.name ?? '').localeCompare(b.felder.name ?? '', 'de', { numeric: true }));
+const nachArt = async (art) => {
+  const da = await sichtbare(), ruhend = new Set(da.filter((e) => e.pfad.endsWith('/stimmung/stimmung.md') && lies(e.text).felder.ruht).map((e) => e.pfad.split('/')[0])); // weggelegte Welten bringen nichts mit
+  return da.filter((e) => !ruhend.has(e.pfad.split('/')[0])).map((e) => ({ pfad: e.pfad, ...lies(e.text) })).filter((e) => e.felder.art === art)
+    .sort((a, b) => (a.felder.name ?? '').localeCompare(b.felder.name ?? '', 'de', { numeric: true }));
+};
 export const alleHaende = () => nachArt('hand');
 export const allePlaymats = () => nachArt('playmat');
 
@@ -154,8 +157,8 @@ export async function nimmAusHand(hand, karte) {
   if (e) await setzeSpalten(hand, spaltenAus(e.text).map((s) => s.filter((p) => p !== karte)));
 }
 export async function waehlePlaymat(pfad) { await setzeAngabe('playmat', pfad); melden({ art: 'tisch' }); }
-export async function neuePlaymat(name) {
-  const p = await playmat(), pfad = neuerPfad(p ? p.pfad.split('/')[0] : WELT, 'playmat', name);
+export async function neuePlaymat(name, welt = null) {
+  const p = await playmat(), pfad = neuerPfad(welt || (p ? p.pfad.split('/')[0] : WELT), 'playmat', name);
   await speichere(pfad, schreibe({ felder: { art: 'playmat', name }, text: '' }));
   await waehlePlaymat(pfad);
 }

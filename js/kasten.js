@@ -75,10 +75,9 @@ async function zeigeAlles() {
   document.querySelectorAll('[data-modus]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.modus === modus())));
   $('#vorbereitung').hidden = $('.finden').hidden = !session;
   $('#werkstatt').hidden = session;
-  // Suche und Nebenknöpfe gibt es nur einmal, sie ziehen mit um.
-  const platz = session ? $('.finden') : $('#suchplatz'), neben = session ? $('.leiste') : $('.fussleiste');
+  // Die Suche gibt es nur einmal, sie zieht mit um. Alles andere bleibt in beiden Arbeitsweisen an seinem Platz.
+  const platz = session ? $('.finden') : $('#suchplatz');
   if ($('#suche').parentElement !== platz) platz.prepend($('#suche'));
-  if ($('.neben').parentElement !== neben) neben.append($('.neben'));
   if (session) $('#mitte').replaceChildren();
   await Promise.all(session ? [zeigeListe(), brett?.zeige(), zeigeVorschau()] : [bau?.zeige()]);
 }

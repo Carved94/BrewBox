@@ -35,7 +35,7 @@ export function leiste(wurzel, fenster, { klappbar = true, bearbeiten = false } 
     wahl.blur();
     ordnen = gewollt;
     if (wert !== 'neu') return waehlePlaymat(wert);
-    await neuePlaymat('Neue Playmat');
+    await neuePlaymat('Neue Playmat', fenster === 'kasten' ? localStorage.getItem('brewbox-welt') : null); // im Kasten gehört sie zur Welt, an der man baut
     ordnen = true;
     fokus = '.playmatname';
     zeige();
