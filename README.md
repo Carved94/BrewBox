@@ -2,7 +2,7 @@
 
 Karteikasten für Spielleiter: Welten bauen im Kasten, Karten ausspielen auf dem Spieltisch.
 
-**Stand:** Kasten, Spieltisch, Weltenuhr, Beziehungsnetz, Ausgabe für Spieler und Regelwerk mit Kampf am Tisch, Druck als PDF und Aufträge an Claude.
+**Stand:** Kasten, Spieltisch, Weltenuhr, Beziehungsnetz, Ausgabe für Spieler und Regelwerk mit Kampf am Tisch, Druck als PDF, Review für alles Unfertige und eine eigene Stimmung je Welt.
 
 - Läuft komplett im Browser, ohne eigenen Server: <https://carved94.github.io/BrewBox/>
 - Die Inhalte liegen im privaten Repo `BrewBox-Daten`. **Dieses Repo ist öffentlich:** keine Schlüssel, keine Kampagnentexte, keine Regelwerksinhalte.
@@ -33,7 +33,9 @@ Karteikasten für Spielleiter: Welten bauen im Kasten, Karten ausspielen auf dem
 | `js/kampf.js` | Gegner, Kolosse, Schauplätze und Gegenstände auf der Karte, das Kampfbrett, der Stand eines Kampfs |
 | `js/regelakte.js` | Das Regelwerk im Kasten: Listen, Formulare, Fähigkeiten übernehmen, Encounter bauen, Loot ziehen, Beute |
 | `js/druck.js` | Spielkarten, Karteikarten, Handouts und Landkarten als PDF in echten Millimetern |
-| `js/auftrag.js` | Wünsche an Claude vormerken, Vorschläge vergleichen und Feld für Feld übernehmen |
+| `js/auftrag.js` | Review: vormerken, Entwürfe sammeln, Vorschläge vergleichen und Feld für Feld übernehmen |
+| `js/menue.js` | Linke Leiste ordnen, Spalten breiter ziehen, einklappen und tauschen. Gilt je Gerät |
+| `js/stimmung.js` | Farbe und Bild einer Welt: Kopf der Weltenuhr und Hintergrund |
 | `js/fuerspieler.js` | Freigegebene Texte für Discord, als Bild oder auf Papier |
 | `js/notablage.js` | Getipptes überlebt auch das Schließen mitten im Wort |
 | `js/skriptfeld.js` | Skripte als Bausteine bearbeiten |
@@ -99,15 +101,17 @@ Regelwerk und Kampf. `regelwerk/` ist keine Welt, alle Welten teilen es sich:
 
 Treffer, Stress, Phasen und Countdowns stehen in `welt/abend/jetzt.md`, nie im Encounter. Sie bleiben bis „Neu beginnen“.
 
-Handouts, Druck und Claude:
+Handouts, Druck, Review und Stimmung:
 
 | Zeile | Bedeutung |
 |---|---|
 | `art: handout`, `unterart: Brief`, `Plakat`, `Tagebuch` … | Was die Spieler in der Hand halten. Gedruckt wird nur `## Für Spieler`, die Sorte bestimmt den Satz |
 | `ausgeteilt: JJJJ-MM-TT` | Die Spieler haben es |
 | `gedruckt: JJJJ-MM-TT \| Fingerabdruck` | Weicht der Text inzwischen ab, steht in der Akte „Seit dem Druck geändert“ |
-| `auftrag: Kürzen` | Wunsch an Claude. Freie Aufträge sind Dateien unter `welt/auftrag/` |
-| `welt/vorschlag/name.md` | Claudes Antwort: im Kopf `ziel`, `auftrag`, `begruendung`, darunter die alte Fassung, `=== NEU ===`, die neue. Übernommen wird nur, was Daniel antippt |
+| `status: entwurf` | Steht unter „Review“ bei „Unfertig“, bis die Akte als fertig gemerkt ist |
+| `auftrag: Kürzen` | Fürs Review vorgemerkt. Punkte ohne Akte sind Dateien unter `welt/auftrag/` |
+| `welt/vorschlag/name.md` | Eine überarbeitete Fassung: im Kopf `ziel`, `auftrag`, `begruendung`, darunter die alte Fassung, `=== NEU ===`, die neue. Übernommen wird nur, was Daniel antippt |
+| `welt/stimmung/stimmung.md` | `farbe:` (wein, kupfer, moos, tiefsee, daemmerung, asche), `bild:`, `kraft:` (dezent, mittel, kraeftig, kopf) |
 
 Nur in Skripten:
 

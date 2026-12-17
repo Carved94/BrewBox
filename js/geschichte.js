@@ -179,15 +179,17 @@ export function geschichte(f) {
     if (drin && !rahmen.contains(document.activeElement)) rahmen.focus({ preventScroll: true });
   }
   function maleAchse(x, w) {
-    const lang = jahrLang(k), striche = [], jahr0 = Math.floor(s.ab), jahr1 = Math.ceil(s.ab + w / s.z), strichAn = (p, t, dick) => { const l = x(p); if (l < -120 || l > w) return; const n = el('span', { className: dick ? 'dick' : '' }, t); n.style.left = `${l}px`; striche.push(n); };
+    const lang = jahrLang(k), striche = [], jahr0 = Math.floor(s.ab), jahr1 = Math.ceil(s.ab + w / s.z), strichAn = (p, t, dick, l = x(p)) => { if (l < -120 || l > w) return; const n = el('span', { className: dick ? 'dick' : '' }, t); n.style.left = `${l}px`; striche.push(n); };
     const tagpx = s.z / lang, monpx = s.z / k.monate.length;
     if (tagpx >= 9 || monpx >= 74) {
       const jeder = [1, 2, 5, 10].find((n) => n * tagpx >= 30) ?? 0;
       for (let j = jahr0; j <= jahr1; j++) for (let m = 0; m < k.monate.length; m++) {
         const p = j + vorMonat(k, m) / lang;
         if (x(p) > w || x(p) + k.monate[m].tage * tagpx < -120) continue;
-        strichAn(p, `${k.monate[m].name} ${j}`, true);
-        if (jeder && tagpx >= 9) for (let t = jeder === 1 ? 2 : jeder; t <= k.monate[m].tage; t += jeder) if (x(p + (t - 1) / lang) - x(p) > breite(`${k.monate[m].name} ${j}`) + 8) strichAn(p + (t - 1) / lang, `${t}.`, false);
+        // Ganz nah dran liegt der Monatsanfang oft links draußen. Dann bleibt der Name am Rand stehen, sonst sähe man nur Tage.
+        const name = `${k.monate[m].name} ${j}`, l = Math.max(x(p), Math.min(0, x(p) + k.monate[m].tage * tagpx - breite(name) - 8));
+        strichAn(p, name, true, l);
+        if (jeder && tagpx >= 9) for (let t = jeder === 1 ? 2 : jeder; t <= k.monate[m].tage; t += jeder) if (x(p + (t - 1) / lang) - l > breite(name) + 8) strichAn(p + (t - 1) / lang, `${t}.`, false);
       }
     } else {
       const schritt = [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000, 10000, 50000].find((n) => n * s.z >= 64) ?? 100000;

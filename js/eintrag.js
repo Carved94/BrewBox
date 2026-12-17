@@ -26,10 +26,11 @@ export const ARTEN = {
   beute: { name: 'Beute', familie: 'spiel', bild: 'M3 10h18v10H3zM5 10V7q0-3 3-3h8q3 0 3 3v3M12 13v3' },
   auftrag: { name: 'Auftrag', familie: 'spiel', bild: 'M4 5h16v11H9l-5 4z' },
   vorschlag: { name: 'Vorschlag', familie: 'spiel', bild: 'M4 5h16v11H9l-5 4z' },
+  stimmung: { name: 'Stimmung', familie: 'spiel', bild: 'M12 3a9 9 0 1 0 0 18q2 0 1-3t2-3h3q3 0 3-4-1-8-9-8M8 10h.1M12 7h.1M16 9h.1' },
   abend: { name: 'Abend', familie: 'spiel', bild: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9' },
 };
 /** Arbeitsdateien des Programms. Sie stehen in keiner Liste und keiner Suche. */
-export const INTERN = new Set(['hand', 'playmat', 'netz', 'abend', 'zeit', 'beute', 'auftrag', 'vorschlag']);
+export const INTERN = new Set(['hand', 'playmat', 'netz', 'abend', 'zeit', 'beute', 'auftrag', 'vorschlag', 'stimmung']);
 
 export function lies(text) {
   const t = text.replace(/\r\n/g, '\n');
@@ -49,12 +50,14 @@ export function schreibe({ felder, text }) {
 
 export const artVon = (felder) => (Object.hasOwn(ARTEN, felder.art) ? felder.art : 'notiz');
 
-export function symbol(art) {
+export const symbol = (art) => zeichen(ARTEN[art].bild);
+/** Ein Strichzeichen aus seinem Pfad. */
+export function zeichen(bild) {
   const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   s.setAttribute('viewBox', '0 0 24 24');
   s.setAttribute('aria-hidden', 'true');
   const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  p.setAttribute('d', ARTEN[art].bild);
+  p.setAttribute('d', bild);
   s.append(p);
   return s;
 }

@@ -102,7 +102,17 @@ try:
   d.get(U+'spieltisch.html'); klick('.kampfauf'); E('.kampfbrett'); V=lambda: js("return document.querySelector('#bogen .gegner .spur.tp').querySelectorAll('.voll').length")
   for i in range(1,5): klick(f'#bogen .gegner [aria-label="Treffer {i}"]')
   ok(bis(lambda:V()==4),f'vier schnelle Treffer: {V()}'); klick('.phasenknopf'); ok(bis("document.querySelector('#bogen .gegner').innerText.includes('Wütende Krabbe')&&!document.querySelector('#bogen .gegner .spur.tp .voll')"),'Phase 2'); klick('[data-k=kneu]'); klick('[data-k=kneu]'); ok(bis("document.querySelector('#bogen .gegner').innerText.includes('Phase 1 von 2')"),'Neu beginnen'); d.save_screenshot(f'/tmp/brewbox-pruefung/{art}_kampf.png'); ok(js('return document.documentElement.scrollWidth<=innerWidth'),'Kampf ohne Querscroll'); klick('[data-k=zurueck]'); klick('#raeumen')
-  # Druck und Claude
+  # Leisten, Menü und Stimmung
+  d.get(U+'kasten.html'); E('#welt .sammlung'); zu('#akte/'+P+'olga.md'); E('#name'); d.set_window_size(1900,1000); b=lambda s:js("return Math.round(document.querySelector(arguments[0]).getBoundingClientRect().width)",s)
+  v=b('#welt'); ActionChains(d).drag_and_drop_by_offset(E('#ziehlinks'),80,0).perform(); ok(abs(b('#welt')-v-80)<3,f'Leiste breiter gezogen {v} {b("#welt")}'); E('#linksknopf').click(); ok(bis("!document.querySelector('#welt').offsetParent"),'eingeklappt'); E('#linksknopf').click(); ok(bis("!!document.querySelector('#welt').offsetParent"),'und zurück')
+  klick('[data-k=menueanpassen]'); klick('[data-k="z:notiz:hoch"]'); ok(js("return document.activeElement.dataset.k")=='z:notiz:hoch','Zeile verschoben, Fokus bleibt'); klick('[data-k=menuezurueck]'); klick('[data-k=menueanpassen]')
+  klick('[data-k=uhr]'); klick('[data-k=stimmung]'); klick('[data-k="st:farbe:moos"]'); ok(bis("document.documentElement.dataset.stimmung==='moos'") and in_repo(lambda r:'farbe: moos' in r.get(W+'stimmung/stimmung.md','')),'Farbe der Welt')
+  bild=os.path.join(tempfile.mkdtemp(),'h.png'); z=lambda a,c:struct.pack('>I',len(c))+a+c+struct.pack('>I',zlib.crc32(a+c)); open(bild,'wb').write(b'\x89PNG\r\n\x1a\n'+z(b'IHDR',struct.pack('>IIBBBBB',64,36,8,2,0,0,0))+z(b'IDAT',zlib.compress((b'\0'+b'\x50\x30\x60'*64)*36))+z(b'IEND',b''))
+  if art=='firefox': # WebKitGTK öffnet hier keine Bilder aus dem Speicher, das gilt auch für die Bilder der Akten
+    d.find_element(By.CSS_SELECTOR,'.stimmungsfenster input[type=file]').send_keys(bild); ok(bis("document.querySelector('#hintergrund:not([hidden]) img')?.naturalWidth===64"),'Hintergrundbild'); ok(bis("document.querySelector('.weltkopf.mitbild img')?.naturalWidth===64"),'Bild oben auf der Weltenuhr')
+  klick('[data-k="fensterzu"]')
+  d.set_window_size(1500,1000)
+  # Druck und Review
   d.get(U+'kasten.html'); E('#welt .sammlung'); zu('#akte/'+P+'olga.md'); klick('[data-k=drucken]'); ok(bis("document.querySelectorAll('.druckseiten canvas').length===1"),'Druckvorschau'); klick('[data-k="druck:rueckseite"]'); ok(bis("document.querySelectorAll('.druckseiten canvas').length===2"),'mit Rückseite'); klick('[data-k=pdf]'); ok(bis("document.querySelector('.druckrechts [role=status]').textContent.startsWith('Fertig')",30),'PDF: '+js("return document.querySelector('.druckrechts [role=status]').textContent")[:30]); ok(in_repo(lambda r:'gedruckt: ' in r[P+'olga.md']),'Druck vermerkt')
   # Firefox zeigt das PDF gleich in einem eigenen Tab. Im Hintergrund stünde sonst alles still, auch der Teleprompter.
   haupt=d.current_window_handle; bis(lambda:len(d.window_handles)>1,4)
@@ -110,8 +120,8 @@ try:
   d.switch_to.window(haupt); ok(bis("document.visibilityState==='visible'"),'BrewBox wieder vorn')
   d.set_script_timeout(30); x=d.execute_async_script('''const f=arguments[0];import('./js/druck.js').then(async m=>{const c=document.createElement('canvas');c.width=c.height=10;const b=await new Promise(r=>c.toBlob(r,'image/jpeg'));const p=m.alsPdf([{breit:210,hoch:297,b:10,h:10,jpeg:new Uint8Array(await b.arrayBuffer())}],'Prüfung');f((await p.slice(0,8).text())+' '+p.type)}).catch(e=>f(String(e)))'''); ok(x=='%PDF-1.4 application/pdf','PDF gebaut: '+x)
   if art=='firefox': d.save_screenshot('/tmp/brewbox-pruefung/ff_druck.png')
-  zu('#akte/'+P+'till.md'); klick('[data-k=fuerclaude]'); ok(bis("document.activeElement.matches('.wunschform input')"),'Wunsch gleich tippbar'); tippe('Ausarbeiten',Keys.ENTER); ok(in_repo(lambda r:'auftrag: Ausarbeiten' in r[P+'till.md']),'Auftrag vorgemerkt')
-  alt=repo()[P+'till.md']; put('/_set',{'p':W+'vorschlag/till.md','t':f'---\nart: vorschlag\nname: Till\nziel: {P}till.md\nauftrag: Ausarbeiten\n---\n\n{alt}\n=== NEU ===\n{alt.rstrip()}\n\n## Auf einen Blick\n\nLeise.\n'}); js("import('./js/abgleich.js').then(m=>m.abgleichen())"); zu('#sammlung/claude'); klick('.vorschlag .haupt'); ok(in_repo(lambda r:'Leise.' in r[P+'till.md'] and 'auftrag' not in r[P+'till.md']),'Vorschlag übernommen')
+  zu('#akte/'+P+'till.md'); klick('[data-k=zumreview]'); ok(bis("document.activeElement.matches('.wunschform input')"),'Wunsch gleich tippbar'); tippe('Ausarbeiten',Keys.ENTER); ok(in_repo(lambda r:'auftrag: Ausarbeiten' in r[P+'till.md']),'Auftrag vorgemerkt')
+  alt=repo()[P+'till.md']; put('/_set',{'p':W+'vorschlag/till.md','t':f'---\nart: vorschlag\nname: Till\nziel: {P}till.md\nauftrag: Ausarbeiten\n---\n\n{alt}\n=== NEU ===\n{alt.rstrip()}\n\n## Auf einen Blick\n\nLeise.\n'}); js("import('./js/abgleich.js').then(m=>m.abgleichen())"); zu('#sammlung/review'); klick('.vorschlag .haupt'); ok(in_repo(lambda r:'Leise.' in r[P+'till.md'] and 'auftrag' not in r[P+'till.md']),'Vorschlag übernommen')
   # Tippen und sofort die Seite wechseln. WebKit ließ dabei früher den Speicher offen liegen, und die nächste Seite blieb leer.
   d.set_script_timeout(20); haengt=fehlt=0
   for r in range(10):
