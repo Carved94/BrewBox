@@ -141,31 +141,35 @@ const merker = (pfad) => async (neu) => {
   melden({ art: 'tisch' });
 };
 
-/** Ein Stück auf der Matte: eine Karte oder mehrere Akten hintereinander. Vorn liegt eine, von den anderen schaut der Reiter heraus. */
+/**
+ * Ein Stück auf der Matte: eine Karte oder mehrere Akten hintereinander. Alle Reiter stehen wie in einem Register nebeneinander,
+ * jeder mit Namen auf seinem festen Platz. Der vordere ist mit dem Blatt verwachsen.
+ */
 function legeStueck(pfade, da, id, abend) {
   if (pfade.length === 1) return lege(pfade[0], da.get(pfade[0]), id, abend);
-  // Wer vorn liegt, gilt für diesen Abend auf diesem Gerät. Die nach vorn Geholte tauscht den Platz mit der bisherigen, sonst bewegt sich nichts.
-  const gemerkt = (abend[pfade[0]]?.ordnung ?? []).filter((p) => pfade.includes(p));
-  const ordnung = [...gemerkt, ...pfade.filter((p) => !gemerkt.includes(p))].filter((p) => da.has(p));
-  const b = el('div', { className: 'buendel', 'data-pfade': pfade.join(', ') });
-  if (!ordnung.length) { b.hidden = true; return b; }
-  const vorn = ordnung[0];
-  const reiter = ordnung.slice(1).map((p, i) => {
-    const { felder } = lies(da.get(p).text), art = artVon(felder), name = felder.name || 'Ohne Namen';
-    return el('button', {
-      className: 'hinten', 'data-pfad': p, 'data-art': art, 'aria-label': `${name} nach vorn holen`, title: `${name}: antippen holt nach vorn, ziehen löst heraus`,
-      onclick: async () => {
-        const neu = [...ordnung];
-        [neu[0], neu[i + 1]] = [neu[i + 1], neu[0]];
-        fokus = { was: '.hinten', in: '.hinten', feld: 'pfad', wert: vorn };
-        await merker(pfade[0])({ ordnung: neu });
-      },
-    }, el('span', {}, symbol(art), el('b', {}, name)));
-  });
-  const k = lege(vorn, da.get(vorn), id, abend);
-  k.querySelector('.griff').title = 'Ziehen verschiebt alle Akten zusammen';
-  k.querySelector('footer')?.append(el('button', { 'data-k': 'loesen', title: 'Diese Akte einzeln hinlegen', onclick: () => loese(b, vorn) }, 'Einzeln legen'));
-  b.append(...(reiter.length ? [el('div', { className: 'reihe-hinten' }, ...reiter)] : []), k);
+  const b = el('div', { className: 'buendel', 'data-pfade': pfade.join(', ') }), hier = pfade.filter((p) => da.has(p));
+  if (!hier.length) { b.hidden = true; return b; }
+  // Wer vorn liegt, gilt für diesen Abend auf diesem Gerät.
+  const gemerkt = abend[pfade[0]]?.vorn, vorn = hier.includes(gemerkt) ? gemerkt : hier[0], k = lege(vorn, da.get(vorn), id, abend);
+  b.append(k);
+  if (hier.length === 1) return b;
+  const felder = new Map(hier.map((p) => [p, lies(da.get(p).text).felder])), name = (p) => felder.get(p).name || 'Ohne Namen';
+  const gemischt = new Set(hier.map((p) => artVon(felder.get(p)))).size > 1; // gleiche Arten brauchen kein Zeichen, das Blatt nennt sie
+  const schild = (p) => [gemischt ? symbol(artVon(felder.get(p))) : null, el('b', {}, name(p))].filter(Boolean);
+  // Art, Zustand und Pegel wandern vom Reiter aufs Blatt, auf dem Reiter steht der Name.
+  const kopf = k.querySelector('header');
+  k.querySelector('.leib').prepend(el('div', { className: 'artzeile' }, ...kopf.childNodes, el('button', { className: 'einzeln', 'data-k': 'loesen', title: 'Diese Akte einzeln hinlegen', onclick: () => loese(b, vorn) }, 'Einzeln legen')));
+  kopf.replaceChildren(...schild(vorn));
+  kopf.title = `${name(vorn)}: ziehen verschiebt alle Akten zusammen`;
+  const reiter = hier.map((p) => (p === vorn ? kopf : el('button', {
+    className: 'hinten', 'data-pfad': p, 'data-art': artVon(felder.get(p)), 'aria-label': `${name(p)} nach vorn holen`, title: `${name(p)}: antippen holt nach vorn, ziehen löst heraus`,
+    onclick: () => { fokus = { was: '.griff', in: '.karte', feld: 'pfad', wert: p }; return merker(pfade[0])({ vorn: p }); },
+  }, ...schild(p))));
+  // Zwei oder drei Reiter je Reihe. Die Reihe mit der offenen Akte liegt vorn, die übrigen schauen darüber heraus.
+  const breit = hier.length === 2 || hier.length === 4 ? 2 : 3, reihen = [];
+  for (let i = 0; i < reiter.length; i += breit) reihen.push(reiter.slice(i, i + breit));
+  reihen.sort((x, y) => x.includes(kopf) - y.includes(kopf));
+  k.prepend(el('div', { className: 'register', 'data-schnitt': String(breit) }, ...reihen.map((r) => el('div', { className: 'registerreihe' }, ...r))));
   return b;
 }
 
@@ -459,7 +463,7 @@ matte.addEventListener('pointerdown', (e) => {
   const innen = (n, x, y) => { const q = n.getBoundingClientRect(); return x >= q.left && x <= q.right && y >= q.top && y <= q.bottom; };
   /** Die Akte, deren Reiter unter dem Zeiger liegt. Aus dem eigenen Bündel heraus zählt erst ein anderes Ziel. */
   function davorBei(x, y) {
-    const kopf = document.elementsFromPoint(x, y).map((n) => n.closest('#matte :is(.karte.akte > header, .reihe-hinten)')).find(Boolean), s = kopf && stueckVon(kopf);
+    const kopf = document.elementsFromPoint(x, y).map((n) => n.closest('#matte :is(.karte.akte > header, .register)')).find(Boolean), s = kopf && stueckVon(kopf);
     return s && s !== ding && !s.contains(ding) && istAkte(s) ? s : null;
   }
   const uhr = setInterval(() => {

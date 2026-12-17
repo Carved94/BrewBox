@@ -29,7 +29,7 @@ Alle Farben stehen als Variablen oben in `css/brewbox.css`.
 20. **Die Leiste gehört Daniel.** Breite, Reihenfolge, Seite und was ausgeblendet ist, bestimmt er je Gerät. Leeres steht nicht im Weg, bleibt aber einen Tipp entfernt. Mit der Maus sind Zeilen 30 px hoch, mit dem Finger 44.
 21. **Reicht die Breite nicht, weicht die Leiste, nicht die Akte.** Unter 1300 px wird die rechte Spalte zur Schublade, unter 1000 px auch die linke.
 22. **Nichts springt.** Was es in beiden Arbeitsweisen gibt, steht in beiden am selben Punkt: Umschalter und Welt oben links, Spieltisch oben rechts, Stand und Rückgängig unten links.
-23. **Akten liegen hintereinander wie in einer Hängemappe.** Vorn liegt eine offen, von den anderen schauen nur Oberkante und Reiter mit Namen heraus. Antippen tauscht die Plätze, sonst bewegt sich nichts. Das können nur Akten, denn nur sie haben einen Reiter.
+23. **Akten liegen hintereinander wie in einem Register.** Alle Reiter stehen auf einer Linie, jeder mit Namen auf seinem festen Platz. Der vordere trägt die volle Farbe und ist mit dem Blatt verwachsen, die anderen stecken blasser dahinter. Antippen wechselt nur das Blatt. Passen nicht alle in eine Reihe, liegt die Reihe mit der offenen Akte vorn. Das können nur Akten, denn nur sie haben einen Reiter.
 
 ## Beziehungen und Zeit
 

@@ -516,22 +516,29 @@ li:is([data-haken="1"], .haken-voll)::before { content: "☑"; }
 .wandert { outline: 3px solid var(--fokus); }
 .geist { position: fixed; left: 0; top: 0; z-index: 9; pointer-events: none; box-shadow: 0 14px 34px rgb(0 0 0 / .5); }
 :is(.spalte, .geist) .karte { zoom: var(--mass); }
-/* Akten hintereinander: Jede hintere ist ein Blatt, von dem nur Oberkante und Reiter herausschauen. Die Reiter sind versetzt wie in einer Hängemappe. */
+/* Akten hintereinander: ein Register. Jeder Reiter hat seinen festen Platz, der vordere ist mit dem Blatt verwachsen, die anderen stecken dahinter. */
 .buendel { display: flex; flex-direction: column; min-width: 0; }
 .buendel[hidden] { display: none; }
-.reihe-hinten { display: flex; flex-direction: column; }
-.hinten { --kopf: var(--notiz); --auf-kopf: var(--auf-notiz); display: flex; justify-content: flex-start; align-items: stretch; width: 100%; min-height: 44px; padding: 4px 0 0; border: 0; border-bottom: 4px solid var(--kopf); border-radius: 0; background: none; text-align: left; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
-.hinten + .hinten, .reihe-hinten + .karte { background: var(--blatt); }
-.reihe-hinten + .karte { border-radius: 0 0 10px 10px; }
-.reihe-hinten + .karte header { margin-top: 4px; }
-.hinten > span { display: flex; gap: 8px; align-items: center; max-width: 60%; margin-left: 40%; padding: 0 16px; border-radius: 10px 10px 0 0; background: var(--kopf); color: var(--auf-kopf); font-size: var(--klein); font-weight: 600; }
-.hinten:nth-child(even) > span { margin-left: 20%; }
-.hinten b { font-weight: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hinten svg { flex: none; }
-button.hinten:is(:hover, :focus, :active) { border-color: var(--kopf); background-image: none; }
-.hinten:hover > span { text-decoration: underline; }
+.register { flex: none; }
+.registerreihe { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; }
+.register[data-schnitt="2"] .registerreihe { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+/* Hintere Reihen: Unter ihnen schaut die Oberkante ihres Blatts hervor. */
+.registerreihe + .registerreihe { border-top: 3px solid color-mix(in srgb, var(--kopf) 45%, var(--blatt)); background: color-mix(in srgb, var(--blatt) 70%, transparent); }
+.karte.akte .register > .registerreihe > :is(header, .hinten) { display: flex; gap: 6px; align-items: center; justify-content: flex-start; align-self: stretch; max-width: none; min-width: 0; min-height: calc(48px / var(--mass)); margin: 0 3px 0 0; padding: 4px 10px; border-radius: 10px 10px 0 0; font-size: 17px; line-height: 1.15; text-align: left; }
+.karte.akte .register > .registerreihe > .hinten { min-height: calc(44px / var(--mass)); margin-top: 5px; box-shadow: inset 0 3px var(--kopf); }
+.karte.akte .register > .registerreihe > :nth-child(3), .karte.akte .register[data-schnitt="2"] > .registerreihe > :nth-child(2) { margin-right: 0; }
+.hinten { --kopf: var(--notiz); --auf-kopf: var(--auf-notiz); border: 0; background: color-mix(in srgb, var(--kopf) 30%, var(--blatt)); color: var(--tinte); cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.register b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; font-weight: 600; }
+.karte.akte .register svg { flex: none; width: 18px; height: 18px; padding: 0; background: none; color: inherit; }
+.hinten:is(:hover, :focus-visible) { background: color-mix(in srgb, var(--kopf) 50%, var(--blatt)); }
 .hinten.gezogen { opacity: .35; }
-.geist > .hinten { background: var(--blatt); }
+.geist > .hinten { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 44px; padding: 4px 10px; border-radius: 10px 10px 0 0; font-weight: 600; }
+/* Das Blatt schließt oben gerade an die Reiterreihe an. */
+.register + .leib { border-radius: 0 0 10px 10px !important; }
+.artzeile { display: flex; gap: 6px; align-items: center; min-height: 30px; padding: 6px 16px 0; margin-bottom: -8px; color: var(--leise); font-size: 15px; }
+.artzeile .einzeln { flex: none; white-space: nowrap; margin-left: auto; margin-right: -8px; border: 0; background: none; color: var(--leise); padding: 0 8px; min-height: var(--knopf); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; }
+.artzeile .pegel { margin: 0; }
+.artzeile > svg { width: 16px; height: 16px; flex: none; }
 .davor { outline: 3px solid var(--fokus); outline-offset: 3px; border-radius: 10px; }
 .geist.dahinter { opacity: .75; }
 .karte { --kopf: var(--notiz); --auf-kopf: var(--auf-notiz); display: flex; flex-direction: column; max-height: 590px; }
