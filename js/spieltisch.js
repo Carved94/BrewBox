@@ -196,7 +196,7 @@ function zeigeBogen(da, gruppen, abend) {
   const b = aufgeschlagen(text, {
     abend: abend[bogen.pfad],
     merke: merker(bogen.pfad),
-    regel: regel(bogen.pfad, { zurueck: () => { const p = bogen.pfad; tue([], () => setzeZurueck(p, liesRegel(p, da.get(p).text), regel(p).n)); } }),
+    regel: regel(bogen.pfad, { akte: (p) => zeigeKasten(`akte/${p}`), zurueck: () => { const p = bogen.pfad; tue([], () => setzeZurueck(p, liesRegel(p, da.get(p).text), regel(p).n)); } }),
     leser: leser(),
     // Zur Szene gehören die Personen, die mit ihr in derselben Hand liegen.
     dabei: buehne ? reihe.filter((x) => x.hand === bogen.hand && artVon(lies(da.get(x.pfad).text).felder) === 'person').map((x) => ({ text: da.get(x.pfad).text, oeffne: () => schlageAuf(x) })) : [],

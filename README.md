@@ -92,7 +92,7 @@ Regelwerk und Kampf. `regelwerk/` ist keine Welt, alle Welten teilen es sich:
 | `## Segment: Bein` in einem Statblock | Teil eines Kolosses: `- Anzahl: 2`, `- SG: 14`, `- Treffer: 3`, dann seine Fähigkeiten. Ohne `Treffer` ist er immun |
 | `regelwerk/schauplatz`, `gegenstand`, `loot` | Ebenso. Loot: `wuerfel: Gewöhnlich = 1W12 \| …` im Kopf, je Zeile `- 1–3: Pfad` |
 | `welt/encounter/name.md` | Im Kopf `sc`, `stufe`, `leichter`, `mehrschaden`, `schwerer`, `schauplatz`, `ordner`. Unter `## Gruppen` je `### Gruppe` Zeilen `- Pfad \| Name \| herbeigerufen, versteckt \| Kennung`, unter `## Countdowns` `- Name \| 6 ↻ \| Kennung` |
-| `werte: Pfad` im Kopf einer Person | Ihr Statblock, mehrere mit `\|`. Karte und Encounter zeigen denselben Stand |
+| `werte: Pfad` im Kopf einer Person | Ihr Statblock, mehrere mit `\|`. Karte und Encounter zeigen denselben Stand. Notizen zur Person stehen in ihrer Akte, nie im Statblock, denn den dürfen viele teilen |
 | `welt/beute/verteilt.md` | Je Zeile `- Datum \| an \| Anzahl \| Pfad \| Name \| woher` |
 
 Treffer, Stress, Phasen und Countdowns stehen in `welt/abend/jetzt.md`, nie im Encounter. Sie bleiben bis „Neu beginnen“.

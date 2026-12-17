@@ -3,7 +3,7 @@
 import { angabe, aendereAngabe, melden } from './speicher.js';
 import { artVon, lies, el } from './eintrag.js';
 import { alsElemente } from './schreibfeld.js';
-import { ZUSTAENDE, aktuell, angriffZeile, besiegt, einzelneSegmente, encounterAus, gegenstandAus, kampfpunkte, kette, lootAus, schauplatzAus, schwellen, standAus, standText, startwert, statblockAus, werteZeile } from './regeln.js';
+import { ZUSTAENDE, aktuell, angriffZeile, besiegt, einzelneSegmente, encounterAus, gegenstandAus, istToedlich, kampfpunkte, kette, lootAus, schauplatzAus, schwellen, standAus, standText, startwert, statblockAus, werteZeile } from './regeln.js';
 
 // ---- Nachschlagen: gelesen wird jede Datei nur einmal, solange sie sich nicht ändert ----
 const LESER = { statblock: statblockAus, schauplatz: schauplatzAus, gegenstand: gegenstandAus, loot: lootAus, encounter: encounterAus };
@@ -22,7 +22,9 @@ export function nachschlagen(holeText) {
   /** Hinter einem Gegner steht ein Statblock oder eine Person, die auf einen verweist. */
   const werteVon = (p) => { const t = p && holeText(p); if (!t) return []; const { felder } = lies(t); return artVon(felder) === 'person' ? (felder.werte ?? '').split('|').map((x) => x.trim()).filter((x) => sb(x)) : sb(p) ? [p] : []; };
   const name = (p) => { const t = p && holeText(p); return t ? lies(t).felder.name || 'Ohne Namen' : ''; };
-  return { von, sb, werteVon, name, istPerson: (p) => { const t = p && holeText(p); return !!t && artVon(lies(t).felder) === 'person'; }, kette: (p, welche = 0) => { const w = werteVon(p); return kette(w[Math.min(welche, w.length - 1)], sb); } };
+  /** Was die Person ausmacht, steht in ihrer Akte, nie im Statblock: Den teilen sich vielleicht viele. */
+  const wesen = (p) => { const t = lies(holeText(p) ?? '').text; return ['Stimme', 'Geste', 'Will'].map((k) => [k, t.match(new RegExp(`^${k}: (.+)$`, 'm'))?.[1]]).filter(([, w]) => w); };
+  return { von, sb, werteVon, name, wesen, istPerson: (p) => { const t = p && holeText(p); return !!t && artVon(lies(t).felder) === 'person'; }, kette: (p, welche = 0) => { const w = werteVon(p); return kette(w[Math.min(welche, w.length - 1)], sb); } };
 }
 
 // ---- Stand ändern ----
@@ -68,7 +70,7 @@ function uhr({ name, start, loop, k }, jetzt, setze) {
  * Ein Gegner mit allem, was der Kampf braucht. kt: Phasen, stand: gelesener Stand, offen: Fähigkeiten zeigen.
  * tu(f) ändert den Stand. start: Zustände, mit denen er beginnt.
  */
-export function gegner({ lesen = false, key, titel, unter = '', kt, stand, offen, klappe = null, tu, start = [], marke = '', knoepfe = [] }) {
+export function gegner({ lesen = false, key, titel, unter = '', kt, stand, offen, klappe = null, tu, start = [], marke = '', knoepfe = [], person = null }) {
   const o = aktuell(stand.ph, kt);
   if (!o) return el('article', { className: 'gegner fehlt' }, el('b', {}, titel || 'Gegner'), el('p', {}, 'Der Statblock dazu fehlt.'));
   const tot = !lesen && besiegt(stand, kt), koloss = o.typ === 'Koloss', z = stand.z ?? start, tp = o.tp ?? 0, voll = !koloss && tp > 0 && stand.tp >= tp, uhren = o.faehigkeiten.map((f, i) => ({ f, i })).filter(({ f }) => f.countdown);
@@ -80,7 +82,7 @@ export function gegner({ lesen = false, key, titel, unter = '', kt, stand, offen
     angriffZeile(o) ? el('p', { className: 'gangriff' }, angriffZeile(o)) : null,
     koloss ? el('div', { className: 'segmente' }, ...(lesen ? o.segmente.map((s, i) => ({ k: `${i}-0`, name: s.anzahl > 1 ? `${s.anzahl}× ${s.name}` : s.name, s })) : einzelneSegmente(o)).map(({ k, name, s }) => {
       const n = stand.seg[k] ?? 0, weg = s.tp != null && n >= s.tp;
-      return el('section', { className: `segment${weg ? ' zerstoert' : ''}${stand.besch[k] ? ' beschaedigt' : ''}` }, el('div', { className: 'segkopf' }, el('b', {}, name), el('span', {}, `SG ${s.sg ?? '—'}`), weg ? el('span', { className: 'gmarke tot' }, 'Zerstört') : null, lesen ? null : el('button', { className: 'gzustand', 'data-k': `${key}b${k}`, 'aria-pressed': String(!!stand.besch[k]), onclick: () => tu((x) => { x.besch[k] = !x.besch[k]; }) }, 'Beschädigt')),
+      return el('section', { className: `segment${weg ? ' zerstoert' : ''}${stand.besch[k] ? ' beschaedigt' : ''}` }, el('div', { className: 'segkopf' }, el('b', {}, name), el('span', {}, `SG ${s.sg ?? '—'}`), istToedlich(s) ? el('span', { className: 'gmarke', title: 'Wird es zerstört, ist der Koloss besiegt' }, 'Tödlich') : null, weg ? el('span', { className: 'gmarke tot' }, 'Zerstört') : null, lesen ? null : el('button', { className: 'gzustand', 'data-k': `${key}b${k}`, 'aria-pressed': String(!!stand.besch[k]), onclick: () => tu((x) => { x.besch[k] = !x.besch[k]; }) }, 'Beschädigt')),
         s.tp == null ? el('p', { className: 'gunter' }, 'Immun gegen Schaden') : lesen ? el('p', { className: 'gunter' }, `${s.tp} Treffer${s.hinweis ? `, ${s.hinweis.replace(/^\((.*)\)$/, '$1')}` : ''}`) : reihe('Treffer', n, s.tp, 'tp', (w) => tu((x) => { x.seg[k] = w; }), `${key}s${k}`),
         angriffZeile(s) ? el('p', { className: 'gangriff' }, `${s.angriff ? `${s.angriff} ` : ''}${angriffZeile(s)}`) : null,
         offen && /-0$/.test(k) ? el('div', {}, s.angrenzend ? el('p', { className: 'gunter' }, `Grenzt an: ${s.angrenzend}`) : null, ...s.faehigkeiten.map(faehigkeit)) : null);
@@ -89,7 +91,7 @@ export function gegner({ lesen = false, key, titel, unter = '', kt, stand, offen
     lesen ? null : el('div', { className: 'gzustaende' }, ...Object.entries(ZUSTAENDE).map(([k, n]) => el('button', { className: 'gzustand', 'data-k': `${key}z${k}`, 'aria-pressed': String(z.includes(k)), onclick: () => tu((x) => { const jetzt = x.z ?? start; x.z = jetzt.includes(k) ? jetzt.filter((y) => y !== k) : [...jetzt, k]; }) }, n))),
     !lesen && voll && stand.ph < kt.length - 1 ? el('button', { className: 'phasenknopf', 'data-k': `${key}ph`, onclick: () => tu((x) => { x.ph++; x.tp = 0; x.st = 0; x.cd = {}; x.seg = {}; x.besch = {}; }) }, `Phase ${stand.ph + 2}: ${kt[stand.ph + 1].name}`) : null,
     ...(lesen ? [] : uhren).map(({ f, i }) => uhr({ name: f.countdown.name || f.name, start: f.countdown.start, loop: f.countdown.loop, k: `${key}cd${i}` }, stand.cd[i], (c) => tu((x) => { x.cd[i] = c; }))),
-    offen ? el('div', { className: 'gmehr' }, o.ziele ? el('p', {}, el('b', {}, 'Ziele: '), o.ziele) : null, o.erfahrungen ? el('p', {}, el('b', {}, 'Erfahrungen: '), o.erfahrungen) : null, o.groesse ? el('p', {}, el('b', {}, 'Größe: '), o.groesse) : null, ...o.faehigkeiten.map(faehigkeit), o.beschreibung ? el('div', { className: 'gbeschreibung' }, ...text(o.beschreibung)) : null, o.notiz ? el('div', { className: 'fragen' }, ...text(o.notiz)) : null, el('p', { className: 'gunter' }, [o.quelle, o.geprueft ? '' : 'ungeprüft'].filter(Boolean).join(' · '))) : null);
+    offen ? el('div', { className: 'gmehr' }, ...(person ?? []).map(([k, w]) => el('p', {}, el('b', {}, `${k}: `), w)), o.ziele && !person ? el('p', {}, el('b', {}, 'Ziele: '), o.ziele) : null, o.erfahrungen ? el('p', {}, el('b', {}, 'Erfahrungen: '), o.erfahrungen) : null, o.groesse ? el('p', {}, el('b', {}, 'Größe: '), o.groesse) : null, ...o.faehigkeiten.map(faehigkeit), o.beschreibung && !person ? el('div', { className: 'gbeschreibung' }, ...text(o.beschreibung)) : null, o.notiz && !person ? el('div', { className: 'fragen' }, ...text(o.notiz)) : null, el('p', { className: 'gunter' }, [o.quelle, o.geprueft ? '' : 'ungeprüft'].filter(Boolean).join(' · '))) : null);
 }
 
 /** Ein Schauplatz zum Nachschlagen. */
@@ -132,7 +134,7 @@ export function regelleib(o, r, { gross = false } = {}) {
 /** Die Seite „Werte“ einer Person. Derselbe Stand wie im Encounter. */
 export function werteSeite(pfad, r, { welche = 0, waehle = null, offen = true } = {}) {
   const w = r.n.werteVon(pfad), key = `${pfad}#`;
-  return [w.length > 1 && waehle ? el('div', { className: 'reiter' }, ...w.map((p, i) => el('button', { 'aria-pressed': String(i === welche), 'data-k': `werte:${i}`, onclick: () => waehle(i) }, r.n.name(p)))) : null, gegner({ lesen: r.lesen, key, titel: '', kt: r.n.kette(pfad, welche), stand: standAus(r.kampf[key]), offen, tu: (f) => aendereStand(key, f) })].filter(Boolean);
+  return [w.length > 1 && waehle ? el('div', { className: 'reiter' }, ...w.map((p, i) => el('button', { 'aria-pressed': String(i === welche), 'data-k': `werte:${i}`, onclick: () => waehle(i) }, r.n.name(p)))) : null, gegner({ lesen: r.lesen, person: [], key, titel: '', kt: r.n.kette(pfad, welche), stand: standAus(r.kampf[key]), offen, tu: (f) => aendereStand(key, f) })].filter(Boolean);
 }
 
 // ---- Kampfbrett: der aufgeschlagene Encounter ----
@@ -154,9 +156,9 @@ export function kampfbrett(o, r, { abend = {}, merke = () => {} }) {
     o.countdowns.length ? el('div', { className: 'kampfuhren' }, ...o.countdowns.map((c) => uhr({ name: c.name, start: c.start, loop: c.loop, k: `eu${c.id}` }, uhrAus(kampf[`${pfad}#uhr-${c.id}`]), (x) => setzeUhr(`${pfad}#uhr-${c.id}`, x)))) : null,
     el('div', { className: `kampfflaeche${ort && abend.ort ? ' mitort' : ''}` },
       el('div', { className: 'kampfgruppen' }, ...o.gruppen.map((g) => el('section', { className: 'kampfgruppe' }, el('h3', {}, g.name, el('small', {}, `${lebende(g, pfad, n, kampf)} von ${g.gegner.length}`)), ...g.gegner.map((m) => {
-        const key = schluesselVon(pfad, m, n), stand = standAus(kampf[key]), kt = n.kette(m.pfad), titel = m.name || (n.istPerson(m.pfad) ? n.name(m.pfad) : ''), offen = auf[key] ?? ansicht === 2;
+        const key = schluesselVon(pfad, m, n), stand = standAus(kampf[key]), kt = n.kette(m.pfad), istP = n.istPerson(m.pfad), titel = m.name || (istP ? n.name(m.pfad) : ''), offen = auf[key] ?? ansicht === 2;
         if (ansicht === 0 && !auf[key]) { const s = aktuell(stand.ph, kt); return el('button', { className: `gzeile${besiegt(stand, kt) ? ' besiegt' : ''}`, 'data-k': `auf:${key}`, onclick: () => merke({ auf: { ...auf, [key]: true } }) }, el('b', {}, titel || s?.name || 'fehlt'), s?.typ === 'Koloss' ? '' : `${stand.tp} von ${s?.tp ?? 0} Treffern`); }
-        return gegner({ key, titel, kt, stand, offen, start: m.start, marke: m.gerufen ? 'herbeigerufen' : '', klappe: () => merke({ auf: { ...auf, [key]: !offen } }), tu: (f) => aendereStand(key, f) });
+        return gegner({ key, titel, kt, stand, offen, start: m.start, marke: m.gerufen ? 'herbeigerufen' : '', person: istP ? n.wesen(m.pfad) : null, knoepfe: istP && offen && r.akte ? [el('button', { className: 'gzustand', 'data-k': `akte:${key}`, onclick: () => r.akte(m.pfad) }, 'Akte')] : [], klappe: () => merke({ auf: { ...auf, [key]: !offen } }), tu: (f) => aendereStand(key, f) });
       }), g.gegner.length ? null : el('p', { className: 'gunter' }, 'Leer.')))),
       ort && abend.ort ? el('aside', { className: 'kampfort' }, el('h3', {}, ort.name), schauplatz(ort)) : null),
     ...o.rest.filter(([, t]) => t.trim()).map(([t, inhalt]) => el('section', { className: 'kampfnotiz' }, el('h3', {}, t), ...text(inhalt))));

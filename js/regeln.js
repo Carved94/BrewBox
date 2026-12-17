@@ -223,11 +223,13 @@ export function standAus(t) {
 export const standText = (s) => [s.tp && `tp=${s.tp}`, s.st && `st=${s.st}`, s.ph && `ph=${s.ph}`, s.z && `z=${s.z.join('') || '-'}`, ...Object.entries(s.cd).map(([k, c]) => `cd${k}=${c.jetzt}/${c.von}`), ...Object.entries(s.seg).filter(([, n]) => n).map(([k, n]) => `s${k}=${n}`), ...Object.entries(s.besch).filter(([, n]) => n).map(([k]) => `b${k}=1`)].filter(Boolean).join(' ');
 /** Jedes Segment einzeln: „Bein“ mal zwei sind Bein 1 und Bein 2. */
 export const einzelneSegmente = (o) => o.segmente.flatMap((s, i) => Array.from({ length: s.anzahl }, (_, n) => ({ k: `${i}-${n}`, name: s.anzahl > 1 ? `${s.name} ${n + 1}` : s.name, s })));
+/** „Tödlich“ auf einem Segment: Ist es zerstört, ist der ganze Koloss besiegt. */
+export const istToedlich = (s) => s.faehigkeiten.some((f) => f.name.trim().toLowerCase() === 'tödlich');
 export const aktuell = (ph, kt) => kt[Math.min(ph, kt.length - 1)] ?? null;
 export function besiegt(stand, kt) {
   const o = aktuell(stand.ph, kt);
   if (!o) return false;
-  if (o.typ === 'Koloss') { const e = einzelneSegmente(o); return e.length > 0 && e.every((x) => x.s.tp == null || (stand.seg[x.k] ?? 0) >= x.s.tp); }
+  if (o.typ === 'Koloss') { const e = einzelneSegmente(o), hin = (x) => x.s.tp != null && (stand.seg[x.k] ?? 0) >= x.s.tp; return e.some((x) => hin(x) && istToedlich(x.s)) || (e.some((x) => x.s.tp != null) && e.every((x) => x.s.tp == null || hin(x))); }
   return stand.tp >= (o.tp ?? 0) && stand.ph >= kt.length - 1;
 }
 

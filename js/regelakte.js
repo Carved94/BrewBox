@@ -212,7 +212,7 @@ export function regelakte(f) {
           el('div', { className: 'chips' }, schalter(`${k}g`, 'Herbeigerufen, zählt nicht', m.gerufen, () => mit((y) => { const z = finde(y); z.gerufen = !z.gerufen; })), ...Object.entries(ZUSTAENDE).map(([z, t]) => schalter(`${k}${z}`, `Beginnt ${t.toLowerCase()}`, m.start.includes(z), () => mit((y) => { const a = finde(y); a.start = a.start.includes(z) ? a.start.filter((b) => b !== z) : [...a.start, z]; })))),
           el('div', { className: 'chips' }, o.gruppen.length > 1 ? el('select', { 'aria-label': 'In eine andere Gruppe', 'data-k': `r:${k}v`, onchange: (ev) => { const ziel = Number(ev.target.value); ev.target.blur(); mit((y) => { const z = finde(y); for (const a of y.gruppen) a.gegner = a.gegner.filter((b) => b.id !== m.id); y.gruppen[ziel]?.gegner.push(z); }); } }, ...o.gruppen.map((z, i) => el('option', { value: String(i), selected: i === gi }, z.name))) : null,
             person ? null : knopf(`${k}d`, 'Verdoppeln', () => mit((y) => { const z = y.gruppen[gi].gegner; z.splice(mi + 1, 0, { ...structuredClone(m), id: kennung(), name: '' }); benenne(z, m.pfad, sb?.name); })),
-            person ? null : knopf(`${k}p`, 'Wird Person', () => werdePerson(x, m, gname(m))), knopf(`${k}o`, person ? 'Person öffnen' : 'Statblock öffnen', () => f.oeffne(m.pfad)))) : null);
+            person ? null : knopf(`${k}i`, 'Ist …', () => istPerson(x, m), { title: 'Mit einer vorhandenen Person verknüpfen' }), person ? null : knopf(`${k}p`, 'Wird neue Person', () => werdePerson(x, m, gname(m))), knopf(`${k}o`, person ? 'Person öffnen' : 'Statblock öffnen', () => f.oeffne(m.pfad)))) : null);
     };
     return [el('div', { className: 'chips regeltun' }, knopf('tischauf', 'Kampf auf den Tisch', () => tue([], () => legeDazu(p)), { className: 'haupt' }), eigeneKopie(x)),
       formular(x, el('div', { className: 'kpkasten' }, el('p', { className: `kpunkte${kp.ausgegeben > kp.gesamt ? ' drueber' : ''}` }, el('b', {}, `${kp.ausgegeben} von ${kp.gesamt}`), ' Kampfpunkten', kp.ohne ? `, dazu ${kp.ohne} ohne Wert (Koloss)` : '', kp.gerufen ? `, ${kp.gerufen} herbeigerufen` : ''),
@@ -237,6 +237,18 @@ export function regelakte(f) {
     const dazu = (e, zahl) => async (ev) => { const b = ev.currentTarget; await klick(x.pfad, (o) => { const g = o.gruppen[gi]; if (!g || (e.person && o.gruppen.some((z) => z.gegner.some((m) => m.pfad === e.pfad)))) return; for (let i = 0; i < zahl; i++) g.gegner.push({ pfad: e.pfad, name: '', gerufen: false, start: [], id: kennung() }); if (!e.person) benenne(o.gruppen.flatMap((z) => z.gegner), e.pfad, e.name); }); b.textContent = `+${zahl} ✓`; setTimeout(() => { b.textContent = `+${zahl}`; }, 900); };
     auswahl('Gegner dazu', [...personen, ...statbloecke()], (e) => [el('button', { onclick: dazu(e, 1) }, '+1'), e.o.typ === 'Lakai' && sc > 1 && !e.person ? el('button', { onclick: dazu(e, sc) }, `+${sc}`) : null].filter(Boolean), { arten: ['Rang', 'Typ'] });
   }
+  /** Dieser Gegner ist jemand, den es schon gibt. Hat die Person noch keine Werte, bekommt sie diesen Statblock. */
+  function istPerson(x, m) {
+    const drin = new Set(o_(x).gruppen.flatMap((g) => g.gegner.map((y) => y.pfad)));
+    auswahl('Wer ist das?', alle('person').filter((y) => !drin.has(y.pfad)).map((y) => { const s = n().werteVon(y.pfad); return { pfad: y.pfad, name: y.name, unter: [y.felder.rolle, s.length ? `Werte: ${s.map((z) => n().name(z)).join(', ')}` : 'noch ohne Werte'].filter(Boolean).join(' · '), text: '', werte: {} }; }), (e, zu) => [el('button', { onclick: async () => {
+      zu();
+      await tue([x.pfad, e.pfad], async () => {
+        if (!n().werteVon(e.pfad).length) await speichere(e.pfad, setzeFeld((await hole(e.pfad)).text, 'kopf:werte', m.pfad));
+        await setze(x.pfad, (o) => { const z = o.gruppen.flatMap((g) => g.gegner).find((y) => y.id === m.id); if (z) { z.pfad = e.pfad; z.name = ''; } });
+      });
+      f.zeige();
+    } }, 'Nehmen')]);
+  }
   async function werdePerson(x, m, name) {
     const neu = neuerPfad(f.welt(), 'person', name);
     await tue([x.pfad], async () => { await speichere(neu, schreibe({ felder: { art: 'person', name, status: 'entwurf', werte: m.pfad }, text: '' })); await setze(x.pfad, (o) => { const z = o.gruppen.flatMap((g) => g.gegner).find((y) => y.id === m.id); if (z) { z.pfad = neu; z.name = ''; } }); }, () => [neu]);
@@ -248,7 +260,7 @@ export function regelakte(f) {
     const nach = n(), w = nach.werteVon(x.pfad), schreibeWerte = (l) => tue([x.pfad], async () => speichere(x.pfad, setzeFeld((await hole(x.pfad)).text, 'kopf:werte', l.join(' | '))));
     const nimm = (titel) => auswahl(titel, statbloecke(), (e, zu) => [el('button', { onclick: async () => { zu(); await schreibeWerte([...w, e.pfad]); } }, 'Nehmen')], { arten: ['Rang', 'Typ'] });
     if (!w.length) return el('section', { className: 'aktenteil leise-teil', 'data-gruppe': 'Werte' }, el('h3', {}, 'Werte'), el('div', { className: 'chips' }, knopf('werteneu', '+ Werte', () => nimm('Werte für diese Person'), { className: 'plus', title: 'Statblock für den Kampf' })));
-    return el('section', { className: 'aktenteil', 'data-gruppe': 'Werte' }, el('h3', {}, 'Werte'), ...w.map((p) => el('div', { className: 'wertekasten' }, gegner({ lesen: true, key: p, titel: '', kt: nach.kette(p).slice(0, 1), stand: leer, offen: auf.has(`w${p}`), klappe: () => { auf.has(`w${p}`) ? auf.delete(`w${p}`) : auf.add(`w${p}`); f.zeige(); }, tu: () => {} }),
+    return el('section', { className: 'aktenteil', 'data-gruppe': 'Werte' }, el('h3', {}, 'Werte'), ...w.map((p) => el('div', { className: 'wertekasten' }, gegner({ lesen: true, person: [], key: p, titel: '', kt: nach.kette(p).slice(0, 1), stand: leer, offen: auf.has(`w${p}`), klappe: () => { auf.has(`w${p}`) ? auf.delete(`w${p}`) : auf.add(`w${p}`); f.zeige(); }, tu: () => {} }),
       el('div', { className: 'chips' }, knopf(`wa${p}`, 'Anpassen', async () => { let neu = null; const eigen = klein(nach.name(p)).startsWith(klein(x.name)); if (eigen) { bearbeitet = p; return f.oeffne(p); } await tue([x.pfad], async () => { neu = await kopie(p, x.name); await speichere(x.pfad, setzeFeld((await hole(x.pfad)).text, 'kopf:werte', w.map((y) => (y === p ? neu : y)).join(' | '))); }, () => [neu]); bearbeitet = neu; f.oeffne(neu); }, { title: 'Eigene Kopie für diese Person, das Original bleibt' }), knopf(`wo${p}`, 'Öffnen', () => f.oeffne(p)), knopf(`wx${p}`, 'Entfernen', () => schreibeWerte(w.filter((y) => y !== p)))))), el('div', { className: 'chips' }, knopf('wertemehr', '+ Weitere Werte', () => nimm('Weitere Werte, etwa eine andere Gestalt'), { className: 'plus' })));
   }
 
