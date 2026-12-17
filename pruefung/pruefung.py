@@ -29,7 +29,7 @@ async def main():
     put('/_opt',{'privat':False}); await s.fill('#schluessel','gut'); await s.click('#anmeldung button'); await s.wait_for_timeout(500)
     ok('öffentlich' in await s.inner_text('#meldung'),'öffentliches Datenrepo wird verweigert')
     put('/_opt',{'privat':True}); await s.click('#anmeldung button'); await s.wait_for_selector('#drin:visible')
-    k=await pc.new_page(); await k.goto(U+'kasten.html#sammlung/alle'); t=await pc.new_page(); await t.set_viewport_size({'width':2259,'height':1225}); await t.goto(U+'spieltisch.html')
+    k=await pc.new_page(); await k.goto(U+'kasten.html#sammlung/alle'); t=await pc.new_page(); await t.set_viewport_size({'width':2259,'height':1225}); await t.evaluate("localStorage.setItem('brewbox-seiten','reiter')") if t.url.startswith(U) else await k.evaluate("localStorage.setItem('brewbox-seiten','reiter')"); await t.goto(U+'spieltisch.html') # offene Seiten prüft etappe7.py
     ok(await k.title()=='BrewBox Kasten' and await t.title()=='BrewBox Spieltisch','Fenstertitel')
     await warte(k,"document.querySelectorAll('.treffer').length===6")
     await t.wait_for_selector('#leer:visible'); ok(True,'leerer Tisch')

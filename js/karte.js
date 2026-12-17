@@ -3,8 +3,8 @@ import { LANG } from './leitfragen.js';
 import { istRegelkarte, kampfbrett, liesRegel, regelkurz, regelleib, werteSeite } from './kampf.js';
 import { ARTEN, artVon, lies, symbol, el, LINK, link, istLink, zellen, istTrenner } from './eintrag.js';
 
-const FELD = /^(Stimme|Geste|Will|Anker|Zweck|Pegel|Tabubruch|Wer|SG|Schwellen|Treffer|Stress|Angriff|Erfahrungen): (.+)$/;
-const KACHELN = ['SG', 'Schwellen', 'Treffer', 'Stress'];
+const FELD = /^(Stimme|Geste|Will|Anker|Zweck|Pegel|Tabubruch|Wer|SG|Schwellen|Treffer|Stress|Angriff|Erfahrungen|Ausweichen|Rüstung): (.+)$/;
+const KACHELN = ['SG', 'Ausweichen', 'Schwellen', 'Rüstung', 'Treffer', 'Stress'];
 
 /** Fett, kursiv und Formel. Alles andere bleibt Text. */
 function zeile(text) {
@@ -116,9 +116,9 @@ function zerlege(text, abend, merke, regel) {
 
 /**
  * Baut die Karte. `abend` hält, was nur für diesen Abend gilt: eingeklappt, offene Seite, Variante, Regie, Pegel.
- * `merke(aenderung)` speichert davon etwas, `knoepfe` kommen in die Fußzeile.
+ * `merke(aenderung)` speichert davon etwas, `knoepfe` kommen in die Fußzeile. `offen`: alle Seiten nebeneinander statt hinter Reitern.
  */
-export function karte(text, { abend = {}, merke = () => {}, knoepfe = [], stift = null, regel = null } = {}) {
+export function karte(text, { abend = {}, merke = () => {}, knoepfe = [], stift = null, regel = null, offen: alleOffen = false } = {}) {
   const k = zerlege(text, abend, merke, regel), titel = k.felder.name || 'Ohne Namen', zu = !!abend.zu;
   const klappe = el('button', { className: 'einklappen', 'data-k': 'zu', 'aria-expanded': String(!zu), 'aria-label': `${titel} ${zu ? 'ausklappen' : 'einklappen'}`, title: zu ? 'Ausklappen' : 'Einklappen', onclick: () => merke({ zu: !zu }) }, zu ? '▸' : '▾');
   const huelle = (...leib) => el('article', { className: `karte ${k.familie}${zu ? ' zu' : ''}`, 'data-art': k.art },
@@ -135,6 +135,9 @@ export function karte(text, { abend = {}, merke = () => {}, knoepfe = [], stift 
     if (k.varianten.length > 1) leiste = k.reiter(k.varianten, k.variante, 'variante');
     mitte = skript(k.inhalt, k.variante, k.regie);
     knoepfe = [...knoepfe, k.regieknopf];
+  } else if (alleOffen && k.alleSeiten.length > 1) {
+    mitte = [k.frei.length ? el('div', { className: k.art === 'szene' ? 'vorlesen' : '' }, ...zeichne(k.frei, k.pegel)) : null,
+      el('div', { className: 'seitenreihe' }, ...k.alleSeiten.map((s) => el('section', { className: s.name === 'Vorlesen' ? 'vorlesen' : '' }, el('h3', { className: 'seitenname' }, s.name), ...(s.werte?.() ?? zeichne(bausteine(s.text), k.pegel)))))].filter(Boolean);
   } else {
     const offen = k.alleSeiten.find((s) => s.name === abend.seite) ?? k.alleSeiten[0], eine = k.alleSeiten.length === 1;
     if (k.alleSeiten.length > 1) leiste = k.reiter(k.alleSeiten.map((s) => s.name), offen.name, 'seite');

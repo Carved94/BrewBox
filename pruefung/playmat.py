@@ -46,7 +46,7 @@ async def main():
     ok(await gleich(k,L,A) and await bis(k,"document.querySelectorAll('.stapel.offen').length===1"),'Platz bleibt als Umriss, Reihenfolge gleich, auch im anderen Fenster')
     await k.click(S('Licht im Keller')+' .oeffne'); ok(await gleich(t,T,[]),'Einpacken über den Umriss')
     await t.click(S('Die neue Tür')+' .zeilenkarte:has-text("Jorun")'); ok(await gleich(t,T,[['',['Jorun Brandt']]]),'ein Tipp auf die Zeile legt nur diese Karte')
-    ok('im Jetzt' in await t.inner_text(S('Die neue Tür')),'Zeile zeigt: im Jetzt')
+    ok('liegt aus' in await t.inner_text(S('Die neue Tür')),'Zeile zeigt: liegt aus')
     await t.click(S('Die neue Tür')+' .oeffne'); ok(await bis(t,"document.querySelectorAll('#matte .gruppe').length===1 && [...document.querySelectorAll('#matte h2')].filter(x=>x.textContent==='Jorun Brandt').length===1"),'Hand öffnen: Karte liegt nicht doppelt')
     await t.click('#raeumen'); ok(await gleich(t,T,[]),'Tisch abräumen'); await t.click('#rueck'); ok(await bis(t,"document.querySelectorAll('#matte .gruppe').length===1"),'Abräumen rückgängig')
     await ziehe(t,'.karte:has(h2:text-is("Jorun Brandt")) .griff',S('Markt')); ok('Jorun Brandt' in await t.inner_text(S('Markt')) and 'Jorun' not in str(await t.evaluate(T)),'Karte vom Tisch auf geschlossenen Stapel gezogen')

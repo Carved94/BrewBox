@@ -2,6 +2,7 @@
 // Die Familie bestimmt die Form der Karte: akte = Reiter, spiel = voller Kopf, regel = Doppelrahmen.
 export const ARTEN = {
   person: { name: 'Person', familie: 'akte', bild: 'M12 4a4 4 0 1 1-.1 0M4 21q0-8 8-8t8 8' },
+  sc: { name: 'Spielercharakter', familie: 'akte', bild: 'M12 3l2.600 5.600 6.100.700-4.500 4.200 1.200 6-5.400-3-5.400 3 1.200-6L3.300 9.300l6.100-.700z' },
   ort: { name: 'Ort', familie: 'akte', bild: 'M12 22q-7-7-7-12a7 7 0 0 1 14 0q0 5-7 12M12 10v.1' },
   fraktion: { name: 'Fraktion', familie: 'akte', bild: 'M6 21V4M6 4h12l-3 4 3 4H6' },
   plot: { name: 'Plot', familie: 'akte', bild: 'M6 18a2 2 0 1 0 .1 0M18 6a2 2 0 1 0 .1 0M8 18h4q4 0 4-4v-4' },

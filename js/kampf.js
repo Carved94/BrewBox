@@ -3,6 +3,7 @@
 import { angabe, aendereAngabe, melden } from './speicher.js';
 import { artVon, lies, el } from './eintrag.js';
 import { alsElemente } from './schreibfeld.js';
+import { merkeSchritt } from './zurueck.js';
 import { ZUSTAENDE, aktuell, angriffZeile, besiegt, einzelneSegmente, encounterAus, gegenstandAus, istToedlich, kampfpunkte, kette, lootAus, schauplatzAus, schwellen, standAus, standText, startwert, statblockAus, werteZeile } from './regeln.js';
 
 // ---- Nachschlagen: gelesen wird jede Datei nur einmal, solange sie sich nicht ändert ----
@@ -30,11 +31,25 @@ export function nachschlagen(holeText) {
 // ---- Stand ändern ----
 export const schluesselVon = (encounter, m, n) => (n.istPerson(m.pfad) ? `${m.pfad}#` : `${encounter}#${m.id}`);
 export const kampfstand = async () => (await angabe('kampf')) ?? {};
-export async function aendereStand(key, f) {
-  await aendereAngabe('kampf', (k = {}) => { const s = standAus(k[key]); f(s); const t = standText(s), neu = { ...k }; if (t) neu[key] = t; else delete neu[key]; return neu; });
+const WORTE = { tp: 'Treffer', seg: 'Treffer', st: 'Stress', ph: 'Phase', z: 'Zustand', besch: 'Zustand', cd: 'Countdown' };
+/** name: wer getroffen wurde, für die Meldung beim Zurücknehmen. */
+export async function aendereStand(key, f, name = '') {
+  let schritt = null;
+  await aendereAngabe('kampf', (k = {}) => {
+    const s = standAus(k[key]), vorher = structuredClone(s);
+    f(s);
+    const t = standText(s), neu = { ...k };
+    if (t) neu[key] = t; else delete neu[key];
+    if ((k[key] ?? '') !== (t || '')) {
+      const was = WORTE[['ph', 'tp', 'st', 'seg', 'besch', 'z', 'cd'].find((x) => JSON.stringify(vorher[x]) !== JSON.stringify(s[x]))] ?? 'Stand';
+      schritt = { kampf: { [key]: [k[key] ?? '', t || ''] }, wort: name ? `${was} bei ${name}` : was };
+    }
+    return neu;
+  });
+  if (schritt) await merkeSchritt(schritt);
   melden({ art: 'tisch' });
 }
-const setzeUhr = async (key, c) => { await aendereAngabe('kampf', (k = {}) => { const neu = { ...k }; if (c) neu[key] = `${c.jetzt}/${c.von}`; else delete neu[key]; return neu; }); melden({ art: 'tisch' }); };
+const setzeUhr = async (key, c, name) => { let alt = ''; const wert = c ? `${c.jetzt}/${c.von}` : ''; await aendereAngabe('kampf', (k = {}) => { const neu = { ...k }; alt = k[key] ?? ''; if (wert) neu[key] = wert; else delete neu[key]; return neu; }); if (alt !== wert) await merkeSchritt({ kampf: { [key]: [alt, wert] }, wort: `Countdown ${name}` }); melden({ art: 'tisch' }); };
 const uhrAus = (t) => { const [jetzt, von] = (t ?? '').split('/').map(Number); return Number.isFinite(jetzt) && Number.isFinite(von) && t ? { jetzt, von } : null; };
 /** Alles auf Anfang: Treffer, Stress, Phase, Zustände, Countdowns. Würfel-Countdowns werden neu geworfen. */
 export async function setzeZurueck(encounter, o, n) {
@@ -107,7 +122,12 @@ export async function regelzugang(texte) {
   const n = nachschlagen((p) => texte.get(p)), kampf = await kampfstand();
   let vor = null;
   const vorgaenger = () => (vor ??= new Map([...texte.keys()].filter((p) => p.includes('/statblock/')).map((p) => [n.sb(p)?.phase2, p]).filter(([z]) => z)));
-  return (pfad, mehr = {}) => ({ pfad, n, kampf, get vorgaenger() { return vorgaenger(); }, ...mehr });
+  /** Die Spielercharaktere der Welt, aus der die Karte stammt. */
+  const gruppe = (welt) => [...texte].filter(([p]) => p.startsWith(`${welt}/sc/`)).map(([, t]) => lies(t)).filter((x) => x.felder.art === 'sc' && !['verstorben', 'ausgestiegen'].includes(x.felder.zustand)).map((x) => {
+    const w = (k) => x.text.match(new RegExp(`^${k}: (.+)$`, 'm'))?.[1];
+    return { name: x.felder.name || 'Ohne Namen', werte: [['Ausweichen', w('Ausweichen')], ['Schwellen', w('Schwellen')], ['Rüstung', w('Rüstung')]].filter(([, y]) => y).map((y) => y.join(' ')).join(' · ') };
+  }).sort((a, b) => a.name.localeCompare(b.name, 'de'));
+  return (pfad, mehr = {}) => ({ pfad, n, kampf, get gruppe() { return gruppe(pfad.split('/')[0]); }, get vorgaenger() { return vorgaenger(); }, ...mehr });
 }
 export const istRegelkarte = (art) => art in LESER;
 /** Eine Zeile für die eingeklappte Karte. */
@@ -120,7 +140,7 @@ export function regelkurz(o, r) {
 
 /** Was auf einer Regelkarte steht. r: { pfad, n, kampf, vorgaenger, oeffne, lesen }. */
 export function regelleib(o, r, { gross = false } = {}) {
-  if (o.art === 'statblock') { const key = `${r.pfad}#`; return [gegner({ lesen: r.lesen, key, titel: '', kt: r.n.kette(r.pfad), stand: standAus(r.kampf[key]), offen: true, tu: (f) => aendereStand(key, f) })]; }
+  if (o.art === 'statblock') { const key = `${r.pfad}#`; return [gegner({ lesen: r.lesen, key, titel: '', kt: r.n.kette(r.pfad), stand: standAus(r.kampf[key]), offen: true, tu: (f) => aendereStand(key, f, o.name) })]; }
   if (o.art === 'schauplatz') return [schauplatz(o)];
   if (o.art === 'gegenstand') return [gegenstand(o)];
   if (o.art === 'loot') return [...text(o.beschreibung), el('p', { className: 'gunter' }, `${o.eintraege.length} Einträge${o.wuerfel.length ? ` · ${[...new Set(o.wuerfel.map((w) => w.wurf))].join(', ')}` : ''}`), el('p', {}, 'Gezogen wird im Kasten: Stift antippen.')];
@@ -134,13 +154,17 @@ export function regelleib(o, r, { gross = false } = {}) {
 /** Die Seite „Werte“ einer Person. Derselbe Stand wie im Encounter. */
 export function werteSeite(pfad, r, { welche = 0, waehle = null, offen = true } = {}) {
   const w = r.n.werteVon(pfad), key = `${pfad}#`;
-  return [w.length > 1 && waehle ? el('div', { className: 'reiter' }, ...w.map((p, i) => el('button', { 'aria-pressed': String(i === welche), 'data-k': `werte:${i}`, onclick: () => waehle(i) }, r.n.name(p)))) : null, gegner({ lesen: r.lesen, person: [], key, titel: '', kt: r.n.kette(pfad, welche), stand: standAus(r.kampf[key]), offen, tu: (f) => aendereStand(key, f) })].filter(Boolean);
+  return [w.length > 1 && waehle ? el('div', { className: 'reiter' }, ...w.map((p, i) => el('button', { 'aria-pressed': String(i === welche), 'data-k': `werte:${i}`, onclick: () => waehle(i) }, r.n.name(p)))) : null, gegner({ lesen: r.lesen, person: [], key, titel: '', kt: r.n.kette(pfad, welche), stand: standAus(r.kampf[key]), offen, tu: (f) => aendereStand(key, f, r.n.name(pfad)) })].filter(Boolean);
 }
 
 // ---- Kampfbrett: der aufgeschlagene Encounter ----
 /** abend: { ansicht: 0 zu, 1 halb, 2 offen; auf: { key: bool }; ort: bool }, merke(neu) speichert es auf diesem Gerät. bearbeite() öffnet die Akte. */
 export function kampfbrett(o, r, { abend = {}, merke = () => {} }) {
-  const { n, kampf, pfad } = r, kp = punkteVon(o, n, r.vorgaenger), ansicht = abend.ansicht ?? 1, auf = abend.auf ?? {}, ort = n.von(o.schauplatz, 'schauplatz');
+  const { n, kampf, pfad } = r, kp = punkteVon(o, n, r.vorgaenger), ansicht = abend.sicht ?? 0, auf = abend.auf ?? {}, ort = n.von(o.schauplatz, 'schauplatz');
+  // Übersicht: links alle Gegner in Zeilen, rechts der gewählte mit allem, was er kann. Auf schmalen Geräten klappt die Zeile stattdessen auf.
+  const tafel = ansicht === 0 && innerWidth >= 1300, alleG = o.gruppen.flatMap((g) => g.gegner).map((m) => ({ m, key: schluesselVon(pfad, m, n) }));
+  const gewaehlt = tafel ? alleG.find((x) => x.key === abend.wahl) ?? alleG.find(({ m, key }) => !besiegt(standAus(kampf[key]), n.kette(m.pfad))) ?? alleG[0] : null;
+  const einer = ({ m, key }, offen, klappe) => { const stand = standAus(kampf[key]), kt = n.kette(m.pfad), istP = n.istPerson(m.pfad), titel = m.name || (istP ? n.name(m.pfad) : ''); return gegner({ key, titel, kt, stand, offen, start: m.start, marke: m.gerufen ? 'herbeigerufen' : '', person: istP ? n.wesen(m.pfad) : null, knoepfe: istP && offen && r.akte ? [el('button', { className: 'gzustand', 'data-k': `akte:${key}`, onclick: () => r.akte(m.pfad) }, 'Akte')] : [], klappe, tu: (f) => aendereStand(key, f, titel || aktuell(stand.ph, kt)?.name) }); };
   let sicher = null;
   const neu = el('button', { 'data-k': 'kneu', onclick: () => {
     if (sicher) { clearTimeout(sicher); sicher = null; r.zurueck(); return; }
@@ -151,17 +175,34 @@ export function kampfbrett(o, r, { abend = {}, merke = () => {} }) {
     el('div', { className: 'kampfleiste' },
       el('span', { className: `kpunkte${kp.ausgegeben > kp.gesamt ? ' drueber' : ''}`, title: [`Basis ${kp.basis}`, ...kp.mods.map(([t, z]) => `${z > 0 ? '+' : '−'}${Math.abs(z)} ${t}`), kp.teile.join(', ')].join('\n') }, 'Kampfpunkte ', el('b', {}, `${kp.ausgegeben} / ${kp.gesamt}`), kp.ohne ? ` (+${kp.ohne} ohne Wert)` : ''),
       o.schaden ? el('span', { className: 'gmarke phase' }, 'Gegner +1W4 Schaden') : null,
-      el('div', { className: 'modus', role: 'group', 'aria-label': 'Wie viel zeigen' }, ...['Zu', 'Halb', 'Offen'].map((t, i) => el('button', { 'aria-pressed': String(ansicht === i), 'data-k': `ansicht:${i}`, onclick: () => merke({ ansicht: i, auf: {} }) }, t))),
+      el('div', { className: 'modus', role: 'group', 'aria-label': 'Wie viel zeigen' }, ...[innerWidth >= 1300 ? 'Übersicht' : 'Zu', 'Halb', 'Offen'].map((t, i) => el('button', { 'aria-pressed': String(ansicht === i), 'data-k': `ansicht:${i}`, onclick: () => merke({ sicht: i, auf: {} }) }, t))),
       ort ? el('button', { 'aria-pressed': String(!!abend.ort), className: abend.ort ? 'an' : '', 'data-k': 'kort', onclick: () => merke({ ort: !abend.ort }) }, `Schauplatz: ${ort.name}`) : null, neu),
-    o.countdowns.length ? el('div', { className: 'kampfuhren' }, ...o.countdowns.map((c) => uhr({ name: c.name, start: c.start, loop: c.loop, k: `eu${c.id}` }, uhrAus(kampf[`${pfad}#uhr-${c.id}`]), (x) => setzeUhr(`${pfad}#uhr-${c.id}`, x)))) : null,
-    el('div', { className: `kampfflaeche${ort && abend.ort ? ' mitort' : ''}` },
-      el('div', { className: 'kampfgruppen' }, ...o.gruppen.map((g) => el('section', { className: 'kampfgruppe' }, el('h3', {}, g.name, el('small', {}, `${lebende(g, pfad, n, kampf)} von ${g.gegner.length}`)), ...g.gegner.map((m) => {
+    // Würfe gegen die Gruppe gehen auf ihr Ausweichen, Schaden auf ihre Schwellen. Beides steht darum im Kampf mit da.
+    r.gruppe?.length ? el('div', { className: 'kampfgruppenwerte' }, ...r.gruppe.map((x) => el('span', {}, el('b', {}, x.name), x.werte ? ` ${x.werte}` : ''))) : null,
+    o.countdowns.length ? el('div', { className: 'kampfuhren' }, ...o.countdowns.map((c) => uhr({ name: c.name, start: c.start, loop: c.loop, k: `eu${c.id}` }, uhrAus(kampf[`${pfad}#uhr-${c.id}`]), (x) => setzeUhr(`${pfad}#uhr-${c.id}`, x, c.name)))) : null,
+    el('div', { className: `kampfflaeche${tafel ? ' kampfsicht' : ort && abend.ort ? ' mitort' : ''}` },
+      el('div', { className: 'kampfgruppen' }, ...o.gruppen.map((g) => el('section', { className: 'kampfgruppe', 'data-zahl': String(Math.min(8, g.gegner.length)) }, el('h3', {}, g.name, el('small', {}, `${lebende(g, pfad, n, kampf)} von ${g.gegner.length}`)), ...g.gegner.map((m) => {
         const key = schluesselVon(pfad, m, n), stand = standAus(kampf[key]), kt = n.kette(m.pfad), istP = n.istPerson(m.pfad), titel = m.name || (istP ? n.name(m.pfad) : ''), offen = auf[key] ?? ansicht === 2;
-        if (ansicht === 0 && !auf[key]) { const s = aktuell(stand.ph, kt); return el('button', { className: `gzeile${besiegt(stand, kt) ? ' besiegt' : ''}`, 'data-k': `auf:${key}`, onclick: () => merke({ auf: { ...auf, [key]: true } }) }, el('b', {}, titel || s?.name || 'fehlt'), s?.typ === 'Koloss' ? '' : `${stand.tp} von ${s?.tp ?? 0} Treffern`); }
-        return gegner({ key, titel, kt, stand, offen, start: m.start, marke: m.gerufen ? 'herbeigerufen' : '', person: istP ? n.wesen(m.pfad) : null, knoepfe: istP && offen && r.akte ? [el('button', { className: 'gzustand', 'data-k': `akte:${key}`, onclick: () => r.akte(m.pfad) }, 'Akte')] : [], klappe: () => merke({ auf: { ...auf, [key]: !offen } }), tu: (f) => aendereStand(key, f) });
+        const waehle = () => merke(tafel ? { wahl: key, ort: false } : { auf: { ...auf, [key]: true } });
+        if (ansicht === 0 && (tafel || !auf[key])) { const s = aktuell(stand.ph, kt); const tu = (f) => aendereStand(key, f, titel || s?.name), koloss = s?.typ === 'Koloss', bereit = !koloss && s?.tp > 0 && stand.tp >= s.tp && stand.ph < kt.length - 1;
+          // Auch zugeklappt zählt ein Tipp: So passt auf dem Tablet der ganze Kampf auf einen Blick.
+          return el('div', { className: `gzeile${besiegt(stand, kt) ? ' besiegt' : ''}${tafel && gewaehlt?.key === key && !abend.ort ? ' gewaehlt' : ''}`, 'data-key': key },
+            el('button', { className: 'gname', 'data-k': `auf:${key}`, ...(tafel ? { 'aria-pressed': String(gewaehlt?.key === key && !abend.ort) } : { 'aria-expanded': 'false' }), onclick: waehle }, tafel ? null : '▸ ', el('b', {}, titel || s?.name || 'fehlt')),
+            s ? el('span', { className: 'gkurz' }, koloss ? 'Koloss, zum Zählen öffnen' : [`SG ${s.sg ?? '—'}`, schwellen(s) !== '—' ? schwellen(s) : '', s.angriff ? `Angriff ${s.angriff}` : '', kt.length > 1 ? `Phase ${stand.ph + 1}` : '', ...(stand.z ?? m.start ?? []).map((x) => ZUSTAENDE[x])].filter(Boolean).join(' · ')) : null,
+            !koloss && s?.tp ? reihe('Treffer', stand.tp, s.tp, 'tp', (w) => tu((x) => { x.tp = w; }), `${key}t`) : null,
+            !koloss && s?.stress ? reihe('Stress', stand.st, s.stress, 'st', (w) => tu((x) => { x.st = w; }), `${key}s`) : null,
+            bereit ? el('button', { className: 'phasenhinweis', 'data-k': `auf2:${key}`, onclick: waehle }, 'Nächste Phase bereit') : null); }
+        return einer({ m, key }, offen, () => merke({ auf: { ...auf, [key]: !offen } }));
       }), g.gegner.length ? null : el('p', { className: 'gunter' }, 'Leer.')))),
-      ort && abend.ort ? el('aside', { className: 'kampfort' }, el('h3', {}, ort.name), schauplatz(ort)) : null),
-    ...o.rest.filter(([, t]) => t.trim()).map(([t, inhalt]) => el('section', { className: 'kampfnotiz' }, el('h3', {}, t), ...text(inhalt))));
+      tafel ? el('aside', { className: 'kampftafel', 'aria-label': 'Ausgewählt' }, ort && abend.ort ? el('div', { className: 'kampfort' }, el('h3', {}, ort.name), schauplatz(ort)) : gewaehlt ? einer(gewaehlt, true, null) : el('p', { className: 'gunter' }, 'Noch keine Gegner.')) : null,
+      !tafel && ort && abend.ort ? el('aside', { className: 'kampfort' }, el('h3', {}, ort.name), schauplatz(ort)) : null),
+    ...o.rest.filter(([, t]) => t.trim()).map(([t, inhalt]) => (tafel ? el('details', { className: 'kampfnotiz' }, el('summary', {}, t), ...text(inhalt)) : el('section', { className: 'kampfnotiz' }, el('h3', {}, t), ...text(inhalt)))));
+}
+/** Passt der Kampf nicht auf einmal auf den Schirm, rückt er stufenweise zusammen, bis alles zu sehen ist. Kleiner als gut lesbar wird er nie. */
+export function passeEin(rolle) {
+  const brett = rolle.querySelector('.kampfbrett');
+  if (!brett?.querySelector('.kampfsicht')) return;
+  for (const stufe of ['', '1', '2', '3']) { brett.dataset.eng = stufe; if (rolle.scrollHeight <= rolle.clientHeight + 2) return; }
 }
 /** Wer in einem laufenden Kampf zu Boden ging. Für den Nachtrag: Personen. */
 export async function gefallenePersonen(holeText) {

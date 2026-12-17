@@ -12,6 +12,7 @@ import { starte } from './rahmen.js';
 import { starteAbend } from './abend.js';
 import { regelzugang } from './kampf.js';
 import { istRegelwerk } from './regeln.js';
+import { legende } from './legende.js';
 
 const $ = (s) => document.querySelector(s);
 // Im Spieltisch steckt der Kasten als schmale Spalte: nur Suche und Akte, ohne die zweite Arbeitsweise.
@@ -109,6 +110,8 @@ function zeigeFenster(auf) {
 $('#haendeknopf').addEventListener('click', () => zeigeFenster($('#fenster').hidden));
 $('#fensterzu').addEventListener('click', () => { zeigeFenster(false); $('#haendeknopf').focus(); });
 addEventListener('keydown', (e) => { if (e.key === 'Escape' && !zug.aktiv && !$('#fenster').hidden) $('#fensterzu').click(); });
+
+$('#legende').addEventListener('click', legende);
 
 let brett, bau;
 beiAenderung((w) => { if (w.art !== 'stand') zeigeAlles(); });

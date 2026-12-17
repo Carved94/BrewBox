@@ -3,7 +3,7 @@
 import { artVon, lies, schreibe } from './eintrag.js';
 import { LANG, SORTEN, THEMEN } from './leitfragen.js';
 
-const ZEILE = /^(Stimme|Geste|Will|Wer|Anker|Zweck|Pegel|Tabubruch|SG|Schwellen|Treffer|Stress|Angriff|Erfahrungen): (.*)$/;
+const ZEILE = /^(Stimme|Geste|Will|Wer|Anker|Zweck|Pegel|Tabubruch|SG|Schwellen|Treffer|Stress|Angriff|Erfahrungen|Ausweichen|Rüstung): (.*)$/;
 const BLICK = 'Auf einen Blick', GEHEIM = 'Geheimnisse', HINTER = 'Hintergrund', CHRONIK = 'Chronik', SPIELER = 'Für Spieler', HAPPEN = 'Häppchen für den Tisch';
 
 // Schlüssel: kopf:feld, zeile:Name, seite:Name, teil:Seite/Name. `fehlt` heißt: leer steht es rechts unter „Fehlt noch“.
@@ -31,6 +31,22 @@ export const VORLAGEN = {
     ...lang('person', 'Aussehen'), { ...geheim, fehlt: true }, hinter,
     { k: 'teil:Akte/Glaubt', name: 'Glaubt', gruppe: HINTER, frage: 'Wovon ist sie überzeugt?' },
     { k: 'teil:Akte/Im Plan', name: 'Im Plan', gruppe: HINTER, frage: 'Welche Rolle spielt sie für den Plot?' }, runde, chronik, spieler,
+  ],
+  sc: [
+    { k: 'kopf:spieler', name: 'Gespielt von', gruppe: BLICK, frage: 'Wer sitzt am Tisch?', fehlt: true },
+    { k: 'kopf:rolle', name: 'Wer', gruppe: BLICK, frage: 'Klasse, Abstammung, ein Satz', fehlt: true },
+    { k: `seite:${BLICK}`, gruppe: BLICK, frage: 'Was macht die Figur am Tisch aus?' },
+    { k: 'zeile:Will', name: 'Will', gruppe: BLICK, frage: 'Was will sie gerade?', fehlt: true },
+    { k: 'zeile:Ausweichen', name: 'Ausweichen', gruppe: 'Werte für dich', frage: 'Dagegen würfelst du', fehlt: true },
+    { k: 'zeile:Schwellen', name: 'Schwellen', gruppe: 'Werte für dich', frage: 'Schwer und kritisch, z. B. 7 / 14', fehlt: true },
+    { k: 'zeile:Rüstung', name: 'Rüstung', gruppe: 'Werte für dich', frage: 'Rüstungswert' },
+    { k: 'zeile:Treffer', name: 'Treffer', gruppe: 'Werte für dich', frage: 'Wie viele Trefferpunkte?' },
+    { k: 'zeile:Stress', name: 'Stress', gruppe: 'Werte für dich', frage: 'Wie viel Stress?' },
+    { k: 'zeile:Erfahrungen', name: 'Erfahrungen', gruppe: 'Werte für dich', frage: 'Was hat sie gelernt, und wie viel zählt es?' },
+    { k: 'kopf:zustand', name: 'Zustand', gruppe: BLICK, auswahl: ['verwundet', 'gefangen', 'verstorben', 'ausgestiegen'], frage: 'Was gilt gerade?' },
+    { k: 'seite:Offene Fäden', gruppe: 'Offene Fäden', frage: 'Was aus ihrer Geschichte soll noch vorkommen?', fehlt: true },
+    { k: 'seite:Bande', gruppe: 'Bande', frage: 'Wem vertraut sie, wem nicht?' },
+    { ...geheim, frage: 'Was weiß die Figur oder der Spieler noch nicht?' }, hinter, chronik, spieler,
   ],
   ort: [
     { k: `seite:${BLICK}`, gruppe: BLICK, frage: 'Was sieht, hört und riecht man hier?', fehlt: true, fehltName: 'Eindrücke' },
@@ -87,7 +103,7 @@ export const VORLAGEN = {
   ],
 };
 /** Diese Gruppen stehen auch leer da, mit ihrer Frage. Alles andere Leere wartet als Knopf. */
-export const IMMER = new Set([BLICK, GEHEIM, HAPPEN, CHRONIK, SPIELER, 'Auslöser', 'Wenn die Gruppe eingreift', 'Wenn nicht', 'Ausgang']);
+export const IMMER = new Set([BLICK, GEHEIM, HAPPEN, CHRONIK, SPIELER, 'Werte für dich', 'Offene Fäden', 'Auslöser', 'Wenn die Gruppe eingreift', 'Wenn nicht', 'Ausgang']);
 export const GRUPPE = { BLICK, GEHEIM, HINTER, CHRONIK, SPIELER, HAPPEN, LANG };
 
 function teileAus(text) {
@@ -232,3 +248,37 @@ export function loese(text, k) {
 /** Woher eine Figur kommt: ausdrücklich gewählt, sonst verrät es die Seitenangabe. Leer heißt, es ist nichts bekannt. */
 export const HERKUNFT = ['Buch', 'Homebrew'];
 export const herkunft = (felder) => (HERKUNFT.includes(felder.herkunft) ? felder.herkunft : /\bS\. ?\d/.test(felder.quelle ?? '') ? 'Buch' : '');
+
+// ---- Zwei Fassungen zu einer: Wurden verschiedene Felder geändert, gelten beide Änderungen. ----
+/** basis ist der letzte gemeinsame Stand. Liefert null, wenn dieselbe Stelle zweimal geändert wurde: Dann entscheidet Daniel. */
+export function fuehreZusammen(basis, meine, andere) {
+  if (meine === andere) return andere;
+  const [b, m, a] = [basis, meine, andere].map(lies), art = artVon(a.felder);
+  if (artVon(m.felder) !== art || artVon(b.felder) !== art) return null;
+  const kopf = { ...a.felder };
+  let naechste = Math.max(0, ...[b, m, a].flatMap((x) => verbindungenAus(x.felder)).map((v) => Number(v.k.slice(10))));
+  for (const k of new Set([...Object.keys(b.felder), ...Object.keys(m.felder)])) {
+    const [vb, vm, va] = [b.felder[k], m.felder[k], a.felder[k]];
+    if (vm === vb || vm === va) continue;
+    if (va === vb) { if (vm === undefined) delete kopf[k]; else kopf[k] = vm; continue; }
+    if (vb === undefined && /^verbindung\d+$/.test(k)) { kopf[`verbindung${++naechste}`] = vm; continue; } // beide haben eine neue angelegt
+    return null;
+  }
+  const fertig = (text) => schreibe({ felder: kopf, text });
+  if (m.text === b.text || m.text === a.text) return fertig(a.text);
+  if (a.text === b.text) return fertig(m.text);
+  if (!VORLAGEN[art]) return null; // ohne Vorlage ist der Text ein einziges Feld
+  const stuecke = (x) => new Map(teileAus(x.text).filter((t) => t.k !== 'leer').map((t) => [t.k, inhaltVon(t)]));
+  const [tb, tm, ta] = [b, m, a].map(stuecke), soll = new Map(ta);
+  let text = fertig(a.text);
+  for (const k of new Set([...tb.keys(), ...tm.keys()])) {
+    const [wb, wm, wa] = [tb.get(k) ?? '', tm.get(k) ?? '', ta.get(k) ?? ''];
+    if (wm === wb || wm === wa) continue;
+    if (wa !== wb || k === 'frei' || k.includes('#')) return null;
+    text = setzeFeld(text, k, wm);
+    soll.set(k, wm);
+  }
+  // Gegenprobe: Steht jetzt wirklich jedes Feld so da wie gedacht? Sonst lieber fragen.
+  const ist = stuecke(lies(text));
+  return [...new Set([...soll.keys(), ...ist.keys()])].every((k) => (soll.get(k) ?? '') === (ist.get(k) ?? '')) ? text : null;
+}

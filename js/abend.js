@@ -6,6 +6,7 @@ import { bald } from './abgleich.js';
 import { lies, schreibe } from './eintrag.js';
 import { tisch, tischPlaymat, spaltenAus, liesBuendel, schreibeBuendel, LOSE } from './haende.js';
 import { istRegelwerk } from './regeln.js';
+import { merkeSchritt } from './zurueck.js';
 
 export const istAbend = (pfad) => /\/abend\/jetzt\.md$/.test(pfad);
 const stuecke = (text) => {
@@ -100,7 +101,12 @@ export function starteAbend() {
 // ---- Furcht und wer heute dabei war ----
 export const FURCHT_MAX = 12;
 export const furcht = async () => (await angabe('furcht')) ?? 0;
-export async function aendereFurcht(um) { await aendereAngabe('furcht', (f = 0) => Math.min(FURCHT_MAX, Math.max(0, f + um))); melden({ art: 'tisch' }); }
+export async function aendereFurcht(um) {
+  let alt = 0, neu = 0;
+  await aendereAngabe('furcht', (f = 0) => { alt = f; neu = Math.min(FURCHT_MAX, Math.max(0, f + um)); return neu; });
+  if (alt !== neu) await merkeSchritt({ furcht: [alt, neu], wort: `Furcht steht wieder auf ${alt}` });
+  melden({ art: 'tisch' });
+}
 /** Merkt sich, welche Karten heute offen lagen. Daraus entsteht der Nachtrag. */
 export async function merkeLage() {
   const t = await tisch(), offen = new Set(t.lose.flat());
@@ -118,6 +124,7 @@ export async function neuerAbend() {
   await setzeAngabe('abend', {});
   await setzeAngabe('lag', {});
   await setzeAngabe('beginn', '');
+  await setzeAngabe('schirm', null); // die Spieler sehen beim nächsten Mal nicht noch das letzte Bild
   await setzeAngabe('zurueck', []); // sonst brächte „Rückgängig“ den alten Tisch zurück
   melden({ art: 'tisch' });
 }

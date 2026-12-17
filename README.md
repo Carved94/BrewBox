@@ -46,12 +46,16 @@ Karteikasten für Spielleiter: Welten bauen im Kasten, Karten ausspielen auf dem
 | `js/notablage.js` | Getipptes überlebt auch das Schließen mitten im Wort |
 | `js/skriptfeld.js` | Skripte als Bausteine bearbeiten |
 | `js/jetzt.js` | Was hängt mit den Karten auf dem Tisch zusammen? |
+| `spieler.html`, `js/schirm.js`, `js/zeigen.js` | Spielerfenster: zeigt nur Bild und Text „Für Spieler“ dessen, was mit „Zeigen“ angetippt wurde |
+| `js/neuekarte.js`, `js/namen.js` | „+ Karte“ am Tisch: Art wählen, Namen für erfundene Leute |
+| `js/legende.js` | Kartenarten: Form, Farbe und Zeichen, dazu das Kennzeichen über jeder Akte |
 | `js/ziehen.js` | Ziehen mit Maus (sofort) und Finger (nach kurzem Halten) |
 | `js/zurueck.js` | „Rückgängig“ für alle Fenster des Geräts |
 | `js/eintrag.js` | Markdown-Dateien lesen und schreiben, Kartenarten |
 | `js/karte.js` | Macht aus dem Text eines Eintrags die Karte auf dem Spieltisch, klein und aufgeschlagen |
 | `DESIGN.md` | Gestaltung „Nachtpapier“ |
-| `sw.js` | Hält das Programm offline verfügbar |
+| `sw.js` | Hält das Programm offline verfügbar. Eine Fassung lädt ganz oder gar nicht und wechselt erst auf Knopfdruck |
+| `pruefung/fassung.py` | Stempelt `sw.js` vor dem Hochladen |
 | `pruefung/los.sh` | Automatische Prüfung mit zwei simulierten Geräten (Chromium) |
 | `pruefung/browser.py` | Die wichtigsten Handgriffe in echtem Firefox und in WebKit, dem Kern von Safari |
 
@@ -61,7 +65,7 @@ Das ist die Ablage in der Datei. In der Werkstatt sind es Felder.
 
 | Im Text | Auf der Karte |
 |---|---|
-| `art:` und `unterart:` im Kopf der Datei | Form, Symbol und Beschriftung. Arten: person, ort, fraktion, plot, lore, geschichte, szene, skript, notiz, statblock, encounter, schauplatz, gegenstand, loot, handout |
+| `art:` und `unterart:` im Kopf der Datei | Form, Symbol und Beschriftung. Arten: person, sc, ort, fraktion, plot, lore, geschichte, szene, skript, notiz, statblock, encounter, schauplatz, gegenstand, loot, handout |
 | `Stimme: …`, `Geste: …`, `Will: …`, `Anker: …`, `Wer: …`, `Angriff: …` am Anfang | Immer sichtbar |
 | `SG: …`, `Schwellen: …`, `Treffer: …`, `Stress: …` | Kacheln |
 | `Pegel: 1` | Drei Punkte im Kopf, antippbar. `Tabubruch: …` erscheint erst bei Pegel 3 |
@@ -102,6 +106,7 @@ Regelwerk und Kampf. `regelwerk/` ist keine Welt, alle Welten teilen es sich:
 | `## Segment: Bein` in einem Statblock | Teil eines Kolosses: `- Anzahl: 2`, `- SG: 14`, `- Treffer: 3`, dann seine Fähigkeiten. Ohne `Treffer` ist er immun |
 | `regelwerk/schauplatz`, `gegenstand`, `loot` | Ebenso. Loot: `wuerfel: Gewöhnlich = 1W12 \| …` im Kopf, je Zeile `- 1–3: Pfad` |
 | `welt/encounter/name.md` | Im Kopf `sc`, `stufe`, `leichter`, `mehrschaden`, `schwerer`, `schauplatz`, `ordner`. Unter `## Gruppen` je `### Gruppe` Zeilen `- Pfad \| Name \| herbeigerufen, versteckt \| Kennung`, unter `## Countdowns` `- Name \| 6 ↻ \| Kennung` |
+| `welt/sc/name.md` | Spielercharakter: `spieler`, `rolle`, `zustand` im Kopf, oben `Ausweichen`, `Schwellen`, `Rüstung`, `Treffer`, `Stress`, darunter `## Offene Fäden`, `## Bande`. Ausweichen und Schwellen stehen im Kampf mit da |
 | `werte: Pfad` im Kopf einer Person | Ihr Statblock, mehrere mit `\|`. Karte und Encounter zeigen denselben Stand. Notizen zur Person stehen in ihrer Akte, nie im Statblock, denn den dürfen viele teilen |
 | `welt/beute/verteilt.md` | Je Zeile `- Datum \| an \| Anzahl \| Pfad \| Name \| woher` |
 

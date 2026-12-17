@@ -5,11 +5,14 @@ import { ALLE, spaltenAus, folgeAus, karteInHand, nimmAusHand, neueHand, alleHae
 import { tue } from './zurueck.js';
 import { zug, ziehbar } from './ziehen.js';
 import { istRegelwerk } from './regeln.js';
+import { alsElemente } from './schreibfeld.js';
+
+const feldWertAus = (text, seite) => (`${lies(text).text}\n## `.match(new RegExp(`(?:^|\\n)## ${seite}\\n([\\s\\S]*?)\\n## `))?.[1] ?? '').trim();
 
 export const ANREDEN = new Set(['Vater', 'Mutter', 'Baron', 'Baronin', 'Herr', 'Frau', 'Bruder', 'Schwester', 'Hauptmann', 'Fürst', 'Fürstin', 'König', 'Königin', 'Magd', 'Wirt']);
 /** Woran man einen Eintrag im Text erkennt: voller Name, bei Personen auch jeder eindeutige Namensteil. */
 function rufnamen(eintraege) {
-  const zahl = new Map(), teile = (e) => (e.art === 'person' ? (e.name.match(/\p{Lu}[\p{L}-]{3,}/gu) ?? []).filter((w) => !ANREDEN.has(w)) : []);
+  const zahl = new Map(), teile = (e) => (e.art === 'person' || e.art === 'sc' ? (e.name.match(/\p{Lu}[\p{L}-]{3,}/gu) ?? []).filter((w) => !ANREDEN.has(w)) : []);
   for (const e of eintraege) for (const w of new Set(teile(e))) zahl.set(w, (zahl.get(w) ?? 0) + 1);
   return eintraege.map((e) => ({ ...e, worte: new Set([e.name, ...teile(e).filter((w) => zahl.get(w) === 1)]) }));
 }
@@ -22,6 +25,7 @@ export function vorbereiten(wurzel, auswahl, f) {
   const wahl = el('select', { 'aria-label': 'Playmat wählen', onchange: () => { const w = wahl.value; wahl.blur(); waehlePlaymat(w); } });
   const stand = el('span', { className: 'verteilt', role: 'status' });
   const zwecke = el('span', { className: 'verteilt zwecke' });
+  const gruppe = el('div', { className: 'gruppenblick' });
   const brett = el('div', { className: 'brett' }), anderswo = el('p', { className: 'anderswo', hidden: true, role: 'status' });
   const feld = el('input', { placeholder: 'Neue Hand, z. B. Tag 3', 'aria-label': 'Name der neuen Hand', autocomplete: 'off' });
   const anlegen = el('button', { className: 'haupt' });
@@ -35,7 +39,7 @@ export function vorbereiten(wurzel, auswahl, f) {
     await tue(p ? [p.pfad] : [], () => neueHand(name, karten.reduce((s, k, i) => { (s[i % 3] ??= []).push(k); return s; }, [])));
     f.geaendert();
   } }, feld, anlegen);
-  wurzel.replaceChildren(el('div', { className: 'brettkopf' }, wahl, stand, zwecke, neu), anderswo, brett);
+  wurzel.replaceChildren(el('div', { className: 'brettkopf' }, wahl, stand, zwecke, neu), anderswo, gruppe, brett);
 
   async function lege(hand, karten) {
     auswahl.clear();
@@ -61,6 +65,13 @@ export function vorbereiten(wurzel, auswahl, f) {
     const szenen = [...verteilt].map((x) => liste.find((e) => e.pfad === x)).filter((e) => e && lies(e.text).felder.art === 'szene').map((e) => lies(e.text).felder.zweck || 'ohne Zweck');
     const zahl = new Map(); for (const z of szenen) zahl.set(z, (zahl.get(z) ?? 0) + 1);
     zwecke.textContent = szenen.length ? `Szenen: ${[...zahl].sort((a, b) => b[1] - a[1]).map(([z, n]) => `${n} × ${z}`).join(', ')}` : '';
+    // Wer aus der Gruppe kommt an diesem Abend vor? Gezählt wird, welche verteilten Karten den Charakter nennen oder mit ihm verbunden sind.
+    const roh = new Map(liste.map((e) => [e.pfad, e.text])), scs = karten.filter((k) => k.art === 'sc' && !['verstorben', 'ausgestiegen'].includes(lies(roh.get(k.pfad)).felder.zustand));
+    const bezug = (k) => [...verteilt].filter((x) => x !== k.pfad && da.has(x) && ((roh.get(x) ?? '').includes(k.pfad) || roh.get(k.pfad).includes(x) || [...k.worte].some((w) => new RegExp(`(?<!\\p{L})${maskiere(w)}s?(?!\\p{L})`, 'u').test(da.get(x).text)))).map((x) => da.get(x).name);
+    const letzter = liste.filter((e) => e.pfad.startsWith(`${welt}/protokoll/`)).sort((a, b) => a.pfad.localeCompare(b.pfad)).at(-1), steht = letzter ? feldWertAus(letzter.text, 'Was ansteht') : '';
+    gruppe.replaceChildren(...[
+      scs.length ? el('div', { className: 'chips' }, el('span', {}, 'Die Gruppe:'), ...scs.map((k) => { const b = bezug(k); return el('button', { 'data-art': 'sc', className: b.length ? '' : 'ohnebezug', title: b.length ? `Kommt vor in: ${b.join(', ')}` : 'An diesem Abend hat noch keine Karte mit dieser Figur zu tun', onclick: () => f.zeige(k.pfad) }, symbol('sc'), k.name, el('small', {}, b.length ? `${b.length} ${b.length === 1 ? 'Karte' : 'Karten'}` : 'noch ohne Bezug')); })) : null,
+      steht ? el('details', { className: 'stehtan' }, el('summary', {}, 'Vom letzten Abend steht an'), ...alsElemente(steht)) : null].filter(Boolean));
     anlegen.textContent = auswahl.size ? `Hand mit ${auswahl.size} ${auswahl.size === 1 ? 'Karte' : 'Karten'} anlegen` : 'Hand anlegen';
 
     const spalte = (pfad) => {

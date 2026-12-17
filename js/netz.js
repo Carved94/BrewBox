@@ -16,7 +16,7 @@ const R = 17, OHNE = '·ohne';
 /** Diese beiden stehen nicht als Verbindung in den Akten, sie ergeben sich: aus Ort und Fraktion und aus Namen im Text eines Plots. */
 const ABGELEITET = { gehoert: 'Gehört zu', erwaehnt: 'Im Text erwähnt' };
 const LINIEN = { ...BEZIEHUNG, eigene: 'Eigene', ...ABGELEITET };
-const TYPEN = [['person', 'Personen'], ['fraktion', 'Fraktionen'], ['ort', 'Orte'], ['plot', 'Plots']];
+const TYPEN = [['person', 'Personen'], ['sc', 'Die Gruppe'], ['fraktion', 'Fraktionen'], ['ort', 'Orte'], ['plot', 'Plots']];
 const sorte = (art) => (art in LINIEN ? art : 'eigene');
 const kurz = (s, n) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 
@@ -90,7 +90,7 @@ export function weg(linien, a, b) {
 export function netz(f) {
   const merk = (k, w) => { try { if (w === undefined) return JSON.parse(localStorage.getItem(`brewbox-netz-${k}`)); localStorage.setItem(`brewbox-netz-${k}`, JSON.stringify(w)); } catch { /* ohne Speicher geht es auch */ } return null; };
   let blick = merk('blick') ?? 'ueberblick', nach = merk('nach') ?? 'fraktion', aus = new Set(merk('linienaus') ?? []);
-  let typen = new Set(merk('typen') ?? ['person']), typenKreis = new Set(merk('typenkreis') ?? ['person', 'fraktion', 'ort', 'plot']);
+  let typen = new Set(merk('typen') ?? ['person', 'sc']), typenKreis = new Set(merk('typenkreis') ?? ['person', 'sc', 'fraktion', 'ort', 'plot']);
   let offenG = new Set(); // im Überblick aufgeklappte Gruppen
   let gewaehlt = null, zentrum = null, schritte = 1, ziehtLinie = false, frage = null; // frage: neue Verbindung { von, nach }
   let wegVon = null, pfadweg = null, buendel = null, formular = null, linienAuf = false; // pfadweg: gezeigter Weg, buendel: angetippte Linie, formular: 'neu' | 'dazu'

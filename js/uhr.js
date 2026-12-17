@@ -179,7 +179,7 @@ export function weltenuhr(f) {
     },
     /** Der Kalender schlägt diesen Tag auf, auch weit in der Vergangenheit. */
     zumTag(t) { const d = datum(l.k, t); monat = [d.monat, d.jahr]; gewaehlt = t; },
-    /** Für „Zum Jetzt“ am Tisch. */
+    /** Für „Passend zum Tisch“ am Tisch. */
     alsNaechstes: () => { const n = l.kommt.filter((e) => e.allein).slice(0, 5); return [steht(), n.length ? el('h3', {}, 'Als Nächstes, wenn niemand eingreift') : null, ...n.map((e) => el('div', { className: 'kommt' }, el('small', {}, zeitText(l.k, e.tag, e.stufe)), ereignisKnopf(e)))].filter(Boolean); },
     zeitblock, uhrblock,
   };

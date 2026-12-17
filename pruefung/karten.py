@@ -101,7 +101,7 @@ async def main():
     # ---- iPad, hochkant ----
     c2,i=await geraet(744,1133,has_touch=True); await i.evaluate("location.hash='#sammlung/druck'"); await i.wait_for_selector('[data-k=gestalten]'); await i.tap('[data-k=gestalten]'); ok(await bis(i,"!!document.querySelector('.ksschau')?.dataset.fertig"),'Baukasten am iPad'); ok(await i.evaluate("document.documentElement.scrollWidth<=innerWidth&&document.querySelector('#mitte').scrollWidth<=document.querySelector('#mitte').clientWidth"),'ohne Querscroll'); await i.screenshot(path=B+'ipad.png')
     # ---- offline ----
-    await c.set_offline(True); ok(await k.evaluate("caches.open('brewbox-programm').then(async l=>(await Promise.all(['schrift/federo.woff2','js/kartenstil.js','js/kartenwerkstatt.js'].map(x=>l.match(x)))).every(Boolean))"),'Schriften und Baukasten liegen auch ohne Netz bereit')
+    await c.set_offline(True); ok(await k.evaluate("Promise.all(['schrift/federo.woff2','js/kartenstil.js','js/kartenwerkstatt.js'].map(x=>caches.match(x))).then(l=>l.every(Boolean))"),'Schriften und Baukasten liegen auch ohne Netz bereit')
     ok(not err,f'keine Programmfehler {err[:3]}'); await b.close()
   print(f'{n} Fehler'); raise SystemExit(n>0)
 asyncio.run(main())

@@ -6,7 +6,7 @@ Leitsatz: Form folgt Funktion. Schmuck ist erlaubt, wenn er nichts verlangsamt.
 2. **Nacht ist Standard,** Tag ist ein Schalter. Gebrochenes Weiß auf Dunkelgrau, nie Weiß auf Schwarz. Ausdrucke und Handouts sind immer hell.
 3. **Schriftgröße passt zum Gerät.** Drei Stufen je Gerät: Kompakt (4K mit 27 Zoll bei 170 %, normaler Text rund 12 pt), Normal (iPad), Groß. Groß gezogener Vorlesetext 32 px.
 4. **Kartenart dreifach erkennbar:** Symbol, Wort und Kopffarbe. Die Kopffarben unterscheiden sich auch in der Helligkeit, nie nur im Farbton. Kein Rot gegen Grün.
-5. **Form zeigt die Familie:** Akte mit Reiter, Spielkarte mit vollem Kopf, Regelkarte mit Doppelrahmen, eckig und ohne farbige Kopffläche. Karten sind so hoch wie ihr Inhalt, höchstens ein festes Maß. Passt der Text nicht, erscheint „Weiter“, abgeschnitten wird nie ohne Hinweis.
+5. **Form zeigt die Familie:** Akte mit Reiter, Spielkarte mit vollem Kopf, Regelkarte mit Doppelrahmen, eckig und ohne farbige Kopffläche. Karten sind so hoch wie ihr Inhalt, höchstens so hoch wie der Bildschirm. Passt der Text nicht, erscheint „Weiter“, abgeschnitten wird nie ohne Hinweis.
 6. **Spieltisch luftig, Kasten kompakt.** Der Tisch wird aus Abstand gelesen, der Kasten steht nah.
 7. **Eine Hauptfarbe für Handlungen** (helles Blau). Gelb heißt Achtung oder Szene, sonst nichts.
 8. **Welten haben eigene Stimmung:** eine Akzentfarbe und ein Bild je Welt. Die Farbe färbt Überschriften und tönt den Grund ganz leicht, das Bild steht oben auf der Weltenuhr und auf Wunsch gedämpft hinter der Arbeit. Bedienung und Kartenfarben bleiben überall gleich, Text steht nie direkt auf dem Bild. Akten können ihr Bild als Banner zeigen, immer 6 zu 1, auf Wunsch liegt es verschwommen dahinter.
@@ -16,9 +16,9 @@ Leitsatz: Form folgt Funktion. Schmuck ist erlaubt, wenn er nichts verlangsamt.
 
 Alle Farben stehen als Variablen oben in `css/brewbox.css`.
 
-12. **Eine Hand ist eine Fläche.** Sie hat eine leichte eigene Tönung und immer einen Namen, denn der Ton allein reicht nicht. Karten sind so hoch wie ihr Inhalt, höchstens ein festes Maß. So füllen kurze Karten die Lücken neben langen.
+12. **Eine Hand ist eine Fläche.** Sie hat eine leichte eigene Tönung und immer einen Namen, denn der Ton allein reicht nicht. Karten sind so hoch wie ihr Inhalt. So füllen kurze Karten die Lücken neben langen.
 
-13. **Geschlossen heißt Stapel, offen heißt Umriss.** Geschlossene Hände haben eine zweite Kante wie ein Kartenstapel. Liegt eine Hand im Jetzt, bleibt ihr Platz als blasser, gestrichelter Umriss. Die Reihenfolge ändert nur Daniel.
+13. **Geschlossen heißt Stapel, offen heißt Umriss.** Geschlossene Hände haben eine zweite Kante wie ein Kartenstapel. Liegt eine Hand auf dem Tisch, bleibt ihr Platz als blasser, gestrichelter Umriss. Die Reihenfolge ändert nur Daniel.
 
 14. **Aufschlagen statt vergrößern.** Mehr Platz heißt mehr Ordnung, nicht größere Schrift. Aufgeschlagen hat jede Information einen festen Platz, der bei jeder Karte derselben Art gleich ist. Szene: Anker oben, dann Bild, Tempo, Ausgang, unten wer dabei ist. Person: links verkörpern, rechts wissen. Regelkarte: Werte links, Fähigkeiten rechts.
 15. **Das Skript ist ein Regiebuch.** In der Mitte steht nur, was gesprochen wird. Sprecher stehen links am Rand, Regie rechts auf Höhe der Zeile. Auf schmalen Geräten rückt beides zwischen den Text.
@@ -30,6 +30,9 @@ Alle Farben stehen als Variablen oben in `css/brewbox.css`.
 21. **Reicht die Breite nicht, weicht die Leiste, nicht die Akte.** Unter 1300 px wird die rechte Spalte zur Schublade, unter 1000 px auch die linke.
 22. **Nichts springt.** Was es in beiden Arbeitsweisen gibt, steht in beiden am selben Punkt: Umschalter und Welt oben links, Spieltisch oben rechts, Stand und Rückgängig unten links.
 23. **Akten liegen hintereinander wie in einem Register.** Alle Reiter stehen auf einer Linie, jeder mit Namen auf seinem festen Platz. Der vordere trägt die volle Farbe und ist mit dem Blatt verwachsen, die anderen stecken blasser dahinter. Antippen wechselt nur das Blatt. Passen nicht alle in eine Reihe, liegt die Reihe mit der offenen Akte vorn. Das können nur Akten, denn nur sie haben einen Reiter.
+24. **Übersicht heißt: nichts rollt.** Solange auf dem Bildschirm Platz ist, steht kein Text in einem Kästchen mit eigenem Rollbalken. Reicht die Breite, werden Karten breiter und zeigen alle Seiten nebeneinander statt hinter Reitern. Auf kleinen Geräten gehört der Platz den Karten, die Leiste der Hände klappt zu.
+25. **Jede Art hat eine Farbe, überall dieselbe:** auf der Karte, im Zeichen der Listen und als Band über der Akte im Kasten. Das Band hat die Form der Familie. Die Legende „Kartenarten“ steht an Tisch und Kasten.
+26. **Was die Spieler sehen, ist immer eine ausdrückliche Handlung.** Gezeigt wird nur Freigegebenes, und am Tisch steht, was gerade zu sehen ist.
 
 ## Beziehungen und Zeit
 
@@ -49,6 +52,8 @@ Alle Farben stehen als Variablen oben in `css/brewbox.css`.
 ## Regelwerk und Kampf
 
 - **Im Kampf zählt der eine Tipp.** Treffer und Stress sind Kästchen, die sofort reagieren. Treffer eckig, Stress rund. Ein Tipp füllt bis dorthin, ein Tipp auf das letzte volle nimmt es zurück.
+- **Der Kampf ist eine Übersicht:** links alle Gegner in Zeilen, dort wird gezählt, rechts der gewählte mit allem, was er kann. Reicht der Platz nicht, rückt alles stufenweise zusammen, bis nichts mehr rollt, aber nie unter 15 px.
+- „Rückgängig“ nimmt genau den letzten Tipp zurück und sagt, welcher es war.
 - Besiegt heißt gestrichelter Rand, durchgestrichener Name und das Wort „Besiegt“. Der Gegner bleibt an seinem Platz.
 - Fähigkeiten erkennt man am Rand: Aktion durchgezogen, Reaktion gestrichelt, Passiv gepunktet. Das Wort steht immer dabei.
 - **Gelb meldet sich nur, wenn etwas zu tun ist:** Countdown ausgelöst, nächste Phase bereit, Zustand aktiv.

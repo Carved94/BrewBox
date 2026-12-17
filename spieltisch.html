@@ -16,16 +16,25 @@
 <header class="leiste">
   <h1>Spieltisch</h1>
   <button id="stand" class="stand" title="Jetzt abgleichen"></button>
-  <button id="rueck" class="leise" disabled>Rückgängig</button>
-  <button id="raeumen" class="leise" title="Alles zurück in die Hände. Nichts geht verloren." disabled>Tisch abräumen</button>
-  <button id="dichte" class="leise"></button>
-  <button id="licht" class="leise"></button>
-  <button id="vollbild" class="leise">Vollbild</button>
-  <button id="nachtragknopf" class="leise">Nachtrag</button>
+  <button id="rueck" class="leise" title="Rückgängig" disabled><span class="kurzwort" aria-hidden="true">↶</span><span class="langwort">Rückgängig</span></button>
+  <div class="mehr">
+    <button id="mehrknopf" aria-expanded="false" aria-controls="mehrliste">Mehr</button>
+    <div id="mehrliste">
+      <button id="raeumen" class="leise" title="Alles zurück in die Hände. Nichts geht verloren." disabled>Tisch abräumen</button>
+      <button id="dichte" class="leise"></button>
+      <button id="seiten" class="leise" title="Reicht der Platz, stehen alle Seiten einer Karte nebeneinander. Oder immer hinter Reitern."></button>
+      <button id="licht" class="leise"></button>
+      <button id="vollbild" class="leise">Vollbild</button>
+      <a class="leise" href="spieler.html" target="brewbox-spieler" title="Zum Teilen über Discord oder für einen Bildschirm im Raum. Es zeigt nur, was du mit „Zeigen“ antippst.">Spielerfenster</a>
+      <button id="legende" class="leise">Kartenarten</button>
+      <button id="nachtragknopf" class="leise">Nachtrag</button>
+    </div>
+  </div>
+  <button id="schirmknopf" hidden></button>
   <div class="furcht" role="group" aria-label="Furcht"><button id="furchtweg" aria-label="Furcht weniger">−</button><output id="furcht"></output><button id="furchtdazu" aria-label="Furcht mehr">+</button></div>
   <button id="zeitknopf" title="Rast: Zeit vergeht"></button>
   <button id="neuekarte">+ Karte</button>
-  <button id="kastenknopf" aria-expanded="false" aria-controls="seitenkasten">Kasten daneben</button>
+  <button id="kastenknopf" aria-expanded="false" aria-controls="seitenkasten">Kasten<span class="langwort"> daneben</span></button>
   <a class="knopf" href="kasten.html" target="brewbox-kasten">Kasten als Fenster</a>
 </header>
 <p id="leer" hidden>Der Tisch ist leer. Tipp unten auf eine Hand, dann liegt sie hier. Ein Tipp auf eine Zeile legt nur diese Karte aus.</p>

@@ -4,7 +4,9 @@ import { karte, aufgeschlagen } from './karte.js';
 import { LOSE, tisch, aendereTisch, spaltenAus, buendelAus, stuecke, folge, reihum, setzeSpalten, benenne, nimmLose, legeDazu, schalteHand, merkeAlsHand, karteInHand, playmat, neuerPfad } from './haende.js';
 import { speichere } from './abgleich.js';
 import { starte } from './rahmen.js';
-import { tue, rueckKnopf } from './zurueck.js';
+import { tue, rueckKnopf, sage } from './zurueck.js';
+import { waehleKarte } from './neuekarte.js';
+import { schalteSchirm, schirm, stelleSchirm, zeigbar } from './zeigen.js';
 import { zug, stapelBei, markiere } from './ziehen.js';
 import { leiste } from './leiste.js';
 import { FURCHT_MAX, furcht, aendereFurcht, merkeLage, starteAbend } from './abend.js';
@@ -13,13 +15,17 @@ import { weltDesAbends } from './abend.js';
 import { holeLage, zeitText, zeitVergeht } from './zeit.js';
 import { bildElement } from './bilder.js';
 import { setzeFeld } from './akte.js';
-import { liesRegel, regelzugang, setzeZurueck } from './kampf.js';
+import { liesRegel, passeEin, regelzugang, setzeZurueck } from './kampf.js';
+import { legende } from './legende.js';
 import { istRegelwerk } from './regeln.js';
 
 const $ = (s) => document.querySelector(s);
 const matte = $('#matte');
-let bogen = null, zieht = false, fokus = null; // bogen: die aufgeschlagene Karte als { hand, pfad }
+// Aus „Eigenes Fenster“: spieltisch.html#auf/hand/welt/art/name.md
+const eigenesFenster = location.hash.startsWith('#auf/');
+let bogen = eigenesFenster ? (([, hand, ...pfad]) => ({ hand: decodeURIComponent(hand), pfad: decodeURIComponent(pfad.join('/')) }))(location.hash.split('/')) : null, zieht = false, fokus = null; // bogen: die aufgeschlagene Karte als { hand, pfad }
 let regel = null; // Zugang zu Werten und Kampfstand, bei jedem Zeichnen neu
+let gezeigt = null; // was die Spieler gerade sehen
 let lag = null; // was beim letzten Zeichnen offen war, um Neues ins Bild zu holen
 
 // ---- Größe: gilt je Gerät ----
@@ -33,7 +39,18 @@ $('#dichte').addEventListener('click', () => {
 });
 zeigeDichte();
 
+// Auf schmalen Geräten steht nur eine Reihe Knöpfe oben, der Rest steckt unter „Mehr“.
+function mehrZu() { $('.mehr').classList.remove('auf'); $('#mehrknopf').setAttribute('aria-expanded', 'false'); }
+$('#mehrknopf').addEventListener('click', () => { const auf = $('.mehr').classList.toggle('auf'); $('#mehrknopf').setAttribute('aria-expanded', String(auf)); });
+const zeigeSeiten = () => { $('#seiten').textContent = `Seiten: ${reiterGewollt() ? 'Reiter' : 'offen'}`; };
+$('#seiten').addEventListener('click', () => { localStorage.setItem('brewbox-seiten', reiterGewollt() ? 'offen' : 'reiter'); zeigeSeiten(); zeige(); });
+queueMicrotask(zeigeSeiten);
+$('#mehrliste').addEventListener('click', (e) => { if (!e.target.closest('#dichte, #licht, #seiten')) mehrZu(); });
+addEventListener('pointerdown', (e) => { if (!e.target.closest('.mehr')) mehrZu(); });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && $('.mehr').classList.contains('auf')) { e.stopImmediatePropagation(); mehrZu(); $('#mehrknopf').focus(); } }, true);
+
 rueckKnopf($('#rueck'));
+$('#legende').addEventListener('click', legende);
 $('#raeumen').addEventListener('click', () => tue([], () => aendereTisch(() => ({ reihe: [], lose: [] }))));
 
 // ---- Furcht, Vollbild, Nachtrag ----
@@ -62,6 +79,16 @@ $('#nachtragknopf').addEventListener('click', async () => {
   document.body.classList.add('imnachtrag');
   scrollTo(0, 0);
 });
+
+// ---- Was die Spieler sehen ----
+async function zeigeSchirm() {
+  const p = await schirm(), e = p ? await hole(p) : null, name = e ? lies(e.text).felder.name || 'Ohne Namen' : '';
+  $('#schirmknopf').hidden = !e;
+  $('#schirmknopf').replaceChildren(el('span', { className: 'schirmname' }, `Spieler sehen: ${name}`), el('span', { 'aria-hidden': 'true' }, '✕'));
+  $('#schirmknopf').title = 'Antippen: Die Spieler sehen wieder nichts';
+}
+$('#schirmknopf').addEventListener('click', () => stelleSchirm(null));
+const zeigeknopf = (pfad, text, an) => (zeigbar(text) ? el('button', { 'data-k': 'zeigen', 'aria-pressed': String(an), title: 'Bild und Text „Für Spieler“ im Spielerfenster', onclick: async () => sage(await schalteSchirm(pfad)) }, an ? 'Nicht mehr zeigen' : 'Zeigen') : null);
 
 // ---- Teleprompter: läuft von selbst, hält an Pausen. Die Lesezeile steht oben in der Mitte, dicht unter der Kamera. ----
 const wert = (k, sonst) => { const w = Number(localStorage.getItem(`brewbox-prompter-${k}`)); return w || sonst; };
@@ -117,23 +144,35 @@ function zeigeKasten(ziel = 'sammlung/jetzt') {
   seite.hidden = false;
   document.body.classList.add('mitkasten');
   $('#kastenknopf').setAttribute('aria-expanded', 'true');
+  zeige(true); // jetzt ist weniger Platz für die Karten
 }
 function kastenZu() {
   rahmen?.contentDocument?.activeElement?.blur(); // ein offenes Feld speichert beim Verlassen
   seite.hidden = true;
   document.body.classList.remove('mitkasten');
   $('#kastenknopf').setAttribute('aria-expanded', 'false');
+  zeige(true);
 }
 $('#kastenknopf').addEventListener('click', () => (seite.hidden ? zeigeKasten() : kastenZu()));
 $('#seitenzu').addEventListener('click', () => { kastenZu(); $('#kastenknopf').focus(); });
-/** Neue Karte, lose oder gleich in eine Hand. Der Name wird daneben im Kasten getippt. */
-async function neueKarte(hand = null) {
-  const p = await playmat(), welt = (hand ?? p?.pfad ?? (await sichtbare()).find((e) => !istRegelwerk(e.pfad))?.pfad ?? 'welt').split('/')[0], pfad = neuerPfad(welt, 'notiz', 'neue-karte');
-  await speichere(pfad, schreibe({ felder: { art: 'notiz', name: 'Neue Karte', status: 'entwurf' }, text: '' }));
-  await tue(hand ? [hand] : [], () => (hand ? karteInHand(hand, pfad) : legeDazu(pfad)));
-  zeigeKasten(`neu/${pfad}`);
+// Auf dem Tablet liegt der Kasten über dem Tisch. Hat er eine Karte hingelegt, ist seine Arbeit getan.
+addEventListener('message', (e) => { if (e.origin === location.origin && e.data === 'brewbox-hingelegt' && innerWidth < 1400) kastenZu(); });
+
+const NEUNAME = { person: 'Neue Person', ort: 'Neuer Ort', szene: 'Neue Szene', notiz: 'Neue Karte' };
+/** Neue Karte, lose oder gleich in eine Hand. Ohne Namen wird er daneben im Kasten getippt. */
+async function neueKarte(anker, hand = null) {
+  const p = await playmat(), alles = await sichtbare(), welt = (hand ?? p?.pfad ?? alles.find((e) => !istRegelwerk(e.pfad))?.pfad ?? 'welt').split('/')[0];
+  waehleKarte(anker, {
+    vergeben: async () => alles.filter((e) => e.pfad.startsWith(`${welt}/`)).map((e) => lies(e.text).felder.name ?? '').join(' '),
+    lege: async (art, name) => {
+      const pfad = neuerPfad(welt, art, name || NEUNAME[art]);
+      await speichere(pfad, schreibe({ felder: { art, name: name || NEUNAME[art], status: 'entwurf' }, text: '' }));
+      await tue(hand ? [hand] : [], () => (hand ? karteInHand(hand, pfad) : legeDazu(pfad)));
+      zeigeKasten(`${name ? 'akte' : 'neu'}/${pfad}`);
+    },
+  });
 }
-$('#neuekarte').addEventListener('click', () => neueKarte());
+$('#neuekarte').addEventListener('click', (e) => neueKarte(e.currentTarget));
 
 // ---- Aufbau ----
 const merker = (pfad) => async (neu) => {
@@ -179,10 +218,12 @@ function lege(pfad, eintrag, gruppe, abend) {
   const k = karte(eintrag.text, {
     abend: abend[pfad],
     merke: merker(pfad),
+    offen: seitenOffen,
     regel: regel(pfad, { oeffne: () => schlageAuf({ hand: gruppe, pfad }) }),
     stift: () => zeigeKasten(`akte/${pfad}`),
     knoepfe: [
       el('button', { className: 'auf', 'data-k': 'auf', onclick: () => schlageAuf({ hand: gruppe, pfad }) }, artVon(felder) === 'skript' ? 'Vorlesen' : 'Aufschlagen'),
+      zeigeknopf(pfad, eintrag.text, gezeigt === pfad),
       artVon(felder) === 'handout' ? el('button', { 'data-k': 'austeilen', 'aria-pressed': String(!!felder.ausgeteilt), onclick: () => tue([pfad], async () => speichere(pfad, setzeFeld((await hole(pfad)).text, 'kopf:ausgeteilt', felder.ausgeteilt ? '' : new Date().toLocaleDateString('sv')))) }, felder.ausgeteilt ? 'Doch nicht ausgeteilt' : 'Austeilen') : null,
       gruppe === LOSE
         ? el('button', { 'data-k': 'weg', onclick: () => tue([], () => nimmLose(pfad)) }, 'Zurücklegen')
@@ -236,11 +277,14 @@ function zeigeBogen(da, gruppen, abend) {
     // Zur Szene gehören die Personen, die mit ihr in derselben Hand liegen.
     dabei: buehne ? reihe.filter((x) => x.hand === bogen.hand && artVon(lies(da.get(x.pfad).text).felder) === 'person').map((x) => ({ text: da.get(x.pfad).text, oeffne: () => schlageAuf(x) })) : [],
     knoepfe: [
+      zeigeknopf(bogen.pfad, text, gezeigt === bogen.pfad),
+      // Auf einem zweiten Monitor bleibt der Kampf offen, während hier die Szene liegt.
+      innerWidth >= 1100 && matchMedia('(pointer: fine)').matches && !eigenesFenster ? el('button', { 'data-k': 'fenster', title: 'In einem eigenen Fenster offen halten, etwa auf dem zweiten Monitor', onclick: () => { if (window.open(`spieltisch.html#auf/${encodeURIComponent(bogen.hand)}/${bogen.pfad}`, '_blank', 'popup,width=1280,height=900')) schlageAuf(null); } }, 'Eigenes Fenster') : null,
       el('button', { 'data-k': 'stift', 'aria-label': 'Karte bearbeiten', title: 'Felder bearbeiten', onclick: () => zeigeKasten(`akte/${bogen.pfad}`) }, '✎'),
       el('button', { 'data-k': 'vor', disabled: i === 0, 'aria-label': 'Vorige Karte', title: i ? name(reihe[i - 1].pfad) : '', onclick: () => schlageAuf(reihe[i - 1]) }, '‹'),
       el('button', { 'data-k': 'nach', disabled: i === reihe.length - 1, 'aria-label': 'Nächste Karte', title: i < reihe.length - 1 ? name(reihe[i + 1].pfad) : '', onclick: () => schlageAuf(reihe[i + 1]) }, '›'),
       el('button', { 'data-k': 'zurueck', className: 'schliesse', onclick: () => schlageAuf(null) }, 'Zurück zum Tisch'),
-    ],
+    ].filter(Boolean),
   });
   b.dataset.pfad = bogen.pfad;
   const bildPfad = lies(text).felder.bild;
@@ -250,6 +294,7 @@ function zeigeBogen(da, gruppen, abend) {
       el('h3', {}, g.name || 'Lose Karten'),
       ...g.karten.map((p) => { const art = artVon(lies(da.get(p).text).felder); return el('button', { 'data-art': art, 'data-k': `rand:${g.id}|${p}`, 'aria-current': String(gleich(bogen, { hand: g.id, pfad: p })), onclick: () => schlageAuf({ hand: g.id, pfad: p }) }, symbol(art), el('span', {}, name(p))); }),
     ])), b);
+  passeEin(feld.querySelector('.rolle'));
   feld.querySelector('.rolle').scrollTop = oben;
   feld.querySelector('.tischrand').scrollTop = randOben;
   stellePrompter(artVon(lies(text).felder) === 'skript' ? {} : { an: false, laeuft: false });
@@ -277,12 +322,34 @@ function gruppe(id, name, spalten, buendel, da, nr, abend) {
       el('button', { onclick: () => ordneNeu(id, 0), title: 'Karten so verteilen, dass wenig Lücken bleiben' }, 'Ordnen'),
       el('button', { onclick: () => ordneNeu(id, 1), 'aria-label': 'Breiter', title: 'Eine Spalte mehr' }, '+'),
       lose ? el('button', { className: 'haupt', onclick: () => (feld.value.trim() ? speichern() : feld.focus()) }, 'Als Hand merken')
-        : el('button', { onclick: () => neueKarte(id), title: 'Neue Karte in dieser Hand' }, '+ Karte'),
+        : el('button', { onclick: (e) => neueKarte(e.currentTarget, id), title: 'Neue Karte in dieser Hand' }, '+ Karte'),
       lose ? null : el('button', { onclick: () => tue([], () => schalteHand(id)) }, 'Einpacken')),
     el('div', { className: 'spalten' },
       ...stuecke(spalten, buendel).map((s) => el('div', { className: 'spalte' }, ...s.map((x) => legeStueck(x, da, id, abend)))),
       el('div', { className: 'spalte neu' })));
 }
+
+/**
+ * Ist auf einem großen Bildschirm Platz übrig, werden die Karten breiter, in Stufen und nur, solange alles nebeneinander passt.
+ * Reicht es für die doppelte Breite, stehen die Seiten einer Karte nebeneinander statt hinter Reitern. `spalten`: Zahl der Spalten je Gruppe.
+ */
+let seitenOffen = false;
+const reiterGewollt = () => localStorage.getItem('brewbox-seiten') === 'reiter';
+function stelleBreite(spalten) {
+  matte.style.removeProperty('--breite');
+  seitenOffen = false;
+  const grund = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--breite')), gruppen = spalten.filter(Boolean);
+  if (innerWidth < 1400 || !gruppen.length || !grund) return;
+  // Gemessen wird am Fenster: Liegt gerade eine Karte aufgeschlagen darüber, hat die Matte selbst keine Breite.
+  const s = getComputedStyle(matte), rand = getComputedStyle(document.body), zahl = (x) => Number.parseFloat(x) || 0, frei = document.body.clientWidth - zahl(rand.paddingLeft) - zahl(rand.paddingRight) - zahl(s.paddingLeft) - zahl(s.paddingRight) - 2, luecke = Number.parseFloat(s.columnGap) || 0;
+  const passt = (f) => gruppen.reduce((sum, n) => sum + n * grund * f + (n - 1) * 10 + 22, 0) + (gruppen.length - 1) * luecke <= frei;
+  const f = (reiterGewollt() ? [] : [2.4, 2.1]).concat([1.5, 1.3, 1.15]).find(passt);
+  if (!f) return;
+  seitenOffen = f > 2;
+  matte.style.setProperty('--breite', `${Math.round(grund * f)}px`);
+}
+let messen = null;
+addEventListener('resize', () => { clearTimeout(messen); messen = setTimeout(() => zeige(true), 200); });
 
 /** Passt der Text nicht auf die Karte, sagt sie das und blättert auf Knopfdruck weiter. */
 function weiter(k, inhalt) {
@@ -294,6 +361,8 @@ function weiter(k, inhalt) {
     knopf.hidden = inhalt.scrollHeight <= inhalt.clientHeight + 4;
     knopf.textContent = inhalt.scrollTop + inhalt.clientHeight >= inhalt.scrollHeight - 4 ? '▴ Anfang' : '▾ Weiter';
   };
+  // Fehlen nur ein paar Zeilen, wächst die Karte. Für so wenig soll niemand in einem Kästchen rollen.
+  if (inhalt.scrollHeight - inhalt.clientHeight > 4 && (inhalt.scrollHeight - inhalt.clientHeight < 170 || inhalt.clientHeight < 150)) k.classList.add('waechst');
   k.querySelector('footer').append(knopf);
   inhalt.addEventListener('scroll', pruefe, { passive: true });
   new ResizeObserver(pruefe).observe(inhalt);
@@ -307,9 +376,10 @@ for (const was of ['pointerup', 'pointercancel']) addEventListener(was, () => se
 async function zeige(nebenbei = false) {
   if (zieht || zug.aktiv) return;
   if (nebenbei === true && gedrueckt) { wartend = true; return; }
-  const [liste, t, abend = {}] = await Promise.all([sichtbare(), tisch(), angabe('abend')]);
+  const [liste, t, abend = {}, sicht] = await Promise.all([sichtbare(), tisch(), angabe('abend'), schirm()]);
   const aktiv = document.activeElement;
   if (zieht || (aktiv?.classList.contains('name') && aktiv.value !== aktiv.defaultValue)) return;
+  gezeigt = sicht;
   const da = new Map(liste.map((e) => [e.pfad, e]));
   regel = await regelzugang(new Map(liste.map((e) => [e.pfad, e.text])));
   if (zieht) return;
@@ -325,6 +395,7 @@ async function zeige(nebenbei = false) {
   if (!fokus && aktiv?.matches('.hinten')) fokus = { was: '.hinten', in: '.hinten', feld: 'pfad', wert: aktiv.dataset.pfad };
   const imNamen = aktiv?.matches('.gruppe .name') ? { id: gruppeVon(aktiv).dataset.id, marke: [aktiv.selectionStart, aktiv.selectionEnd] } : null;
   const seiteOben = scrollY;
+  stelleBreite(reihe.map((id) => (id === LOSE ? stuecke(t.lose, t.buendel) : stuecke(spaltenAus(da.get(id).text), buendelAus(da.get(id).text))).length));
   let nr = 0;
   matte.replaceChildren(...reihe.map((id) => (id === LOSE ? gruppe(id, '', t.lose, t.buendel, da, 0, abend)
     : gruppe(id, lies(da.get(id).text).felder.name ?? '', spaltenAus(da.get(id).text), buendelAus(da.get(id).text), da, nr++, abend))));
@@ -346,6 +417,7 @@ async function zeige(nebenbei = false) {
   merkeLage();
   zeigeFurcht();
   zeigeZeit();
+  zeigeSchirm();
   if (fokus) { [...matte.querySelectorAll(fokus.was)].find((x) => x.closest(fokus.in)?.dataset[fokus.feld] === fokus.wert)?.focus(); fokus = null; }
 }
 

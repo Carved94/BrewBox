@@ -3,12 +3,15 @@
 import { sichtbare, angabe, beiAenderung } from './speicher.js';
 import { ARTEN, artVon, lies, symbol, el } from './eintrag.js';
 import { pegelVon } from './karte.js';
-import { ALLE, tisch, spaltenAus, folgeAus, schalteHand, legeDazu, nimmLose, benenne, neueHand, alleHaende, allePlaymats, playmat, waehlePlaymat, neuePlaymat, abschnitteAus, setzeAbschnitte, inPlaymat, inKorb, dupliziere, weltname } from './haende.js';
+import { ALLE, LOSE, tisch, spaltenAus, folgeAus, schalteHand, legeDazu, nimmLose, benenne, neueHand, alleHaende, allePlaymats, playmat, waehlePlaymat, neuePlaymat, abschnitteAus, setzeAbschnitte, inPlaymat, inKorb, dupliziere, weltname } from './haende.js';
 import { tue } from './zurueck.js';
 import { zug, ziehbar } from './ziehen.js';
 
 export function leiste(wurzel, fenster, { klappbar = true, bearbeiten = false } = {}) {
   const merkname = `brewbox-leiste-${fenster}`;
+  // Auf kleinen Bildschirmen gehört der Platz den Karten: Liegt eine Hand, klappt die Leiste zu, ist der Tisch leer, geht sie auf.
+  const klein = matchMedia('(max-width: 1400px), (max-height: 950px)');
+  let belegt = null, selbst = false; // selbst: hier wurde eben eine einzelne Karte ausgelegt, dann kommt oft noch eine
   let zu = klappbar && localStorage.getItem(merkname) === 'zu', ordnen = bearbeiten, gewollt = bearbeiten, jetzt = null, fokus = null;
 
   const klappe = el('button', { className: 'klappe', onclick: () => { zu = !zu; localStorage.setItem(merkname, zu ? 'zu' : 'auf'); ordnen = false; zeige(); } });
@@ -51,7 +54,7 @@ export function leiste(wurzel, fenster, { klappbar = true, bearbeiten = false } 
     if (!e) return el('div', { className: 'stapel', hidden: true, 'data-pfad': pfad }); // gelöscht: Platz bleibt gemerkt
     const { felder } = lies(e.text), name = felder.name || 'Hand', offen = t.reihe.includes(pfad);
     const karten = folgeAus(e.text).filter((p) => da.has(p)), lose = new Set(t.lose.flat());
-    const schalte = () => tue([], () => schalteHand(pfad));
+    const schalte = () => { if (klappbar && klein.matches && !offen && !ordnen) zu = true; return tue([], () => schalteHand(pfad)); };
     return el('div', { className: `stapel${offen ? ' offen' : ''}`, 'data-pfad': pfad, onclick: (ev) => { if (!ev.target.closest('button, input')) schalte(); } },
       ordnen ? el('div', { className: 'stapelkopf' },
         el('button', { className: 'versetzen', 'data-k': `v|${pfad}`, 'aria-label': `${name} versetzen, mit den Pfeiltasten oder durch Ziehen` }, '⠿'),
@@ -65,10 +68,10 @@ export function leiste(wurzel, fenster, { klappbar = true, bearbeiten = false } 
         const k = lies(da.get(p).text), art = artVon(k.felder), pegel = pegelVon(k.text, abend[p]), liegt = offen || lose.has(p);
         return el('li', {}, el('button', {
           className: `zeilenkarte${liegt ? ' liegt' : ''}`, 'data-art': art, 'data-k': `${pfad}|${p}`, disabled: offen, 'aria-pressed': String(liegt),
-          title: liegt ? 'Liegt im Jetzt. Tippen legt sie zurück.' : 'Nur diese Karte auslegen',
-          onclick: () => tue([], () => (lose.has(p) ? nimmLose : legeDazu)(p)),
+          title: liegt ? 'Liegt auf dem Tisch. Tippen legt sie zurück.' : 'Nur diese Karte auslegen',
+          onclick: () => { selbst = true; return tue([], () => (lose.has(p) ? nimmLose : legeDazu)(p)); },
         }, symbol(art), el('span', { className: 'kartenname' }, k.felder.name || 'Ohne Namen'),
-        el('span', { className: 'wort' }, liegt && !offen ? 'im Jetzt' : ARTEN[art].name),
+        el('span', { className: 'wort' }, liegt && !offen ? 'liegt aus' : ARTEN[art].name),
         pegel ? el('span', { className: 'stufe', 'aria-label': `Pegel ${pegel}`, title: `Pegel ${pegel} von 3` }, '●'.repeat(pegel)) : null));
       }), karten.length ? null : el('li', { className: 'nichts' }, 'Noch leer')));
   }
@@ -89,6 +92,9 @@ export function leiste(wurzel, fenster, { klappbar = true, bearbeiten = false } 
     const drin = abschnitte.flatMap((a) => a.haende).filter((h) => da.has(h));
     const auf = drin.filter((h) => t.reihe.includes(h)).length;
 
+    const liegt = t.reihe.some((x) => x === LOSE || da.has(x));
+    if (klappbar && klein.matches && !ordnen) { if (!belegt && liegt && !selbst) zu = true; else if (!liegt && belegt !== false) zu = false; }
+    belegt = liegt; selbst = false;
     wurzel.classList.toggle('zu', zu);
     klappe.textContent = `${klappbar ? (zu ? '▸ ' : '▾ ') : ''}${drin.length === 1 ? '1 Hand' : `${drin.length} Hände`}${auf ? `, ${auf} offen` : ''}`;
     klappe.setAttribute('aria-expanded', String(!zu));
