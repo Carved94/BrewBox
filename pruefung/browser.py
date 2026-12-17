@@ -138,6 +138,14 @@ try:
   a=ActionChains(d,duration=40).move_to_element(g).click_and_hold(); a.move_by_offset(12,8); m=js("const a=arguments[0].getBoundingClientRect(),b=arguments[1].getBoundingClientRect();return [b.left+b.width/2-a.left-a.width/2,b.bottom-8-a.top-a.height/2]",g,z)
   for i in range(8): a.move_by_offset(int((m[0]-12)/8),int((m[1]-8)/8))
   a.release().perform(); ok(in_repo(lambda r:'## Spalte 2\n' in r[W+'hand/steg.md'] and 'szene/sturm.md' in r[W+'hand/steg.md'].split('## Spalte 2')[1]),'Karte in andere Spalte gezogen')
+  # Akten hintereinander: Olga auf den Reiter einer zweiten Akte, dann nach vorn holen
+  put('/_set',{'p':W+'hand/steg.md','t':repo()[W+'hand/steg.md'].rstrip()+'\n- '+P+'till.md\n'}); js("import('./js/abgleich.js').then(m=>m.abgleichen())"); ok(bis("document.querySelectorAll('#matte .karte.akte').length===2"),'zwei Akten'); time.sleep(.5)
+  g,z=[k.find_element(By.CSS_SELECTOR,'.griff') for k in d.find_elements(By.CSS_SELECTOR,'#matte .karte.akte')]
+  js("arguments[0].scrollIntoView({block:'center'})",g); a=ActionChains(d,duration=40).move_to_element(g).click_and_hold(); a.move_by_offset(12,8).perform()
+  for _ in range(4): ActionChains(d,duration=80).move_to_element(z).perform()
+  ActionChains(d).release().perform(); ok(in_repo(lambda r:'\nbuendel: ' in r[W+'hand/steg.md']),'Akten hintereinander gelegt'); time.sleep(.4)
+  if bis("document.querySelector('.hinten')"):
+    h=js("return document.querySelector('.hinten').textContent"); klick('.hinten'); ok(bis(f"document.querySelector('.buendel .karte h2').textContent==={json.dumps(h)}"),'hintere nach vorn geholt')
   klick('#furchtdazu'); ok(bis("document.querySelector('#furcht b').textContent==='1'"),'Furcht')
   x=next(k for k in d.find_elements(By.CSS_SELECTOR,'#matte .karte') if 'Nebelrede' in k.text).find_element(By.CSS_SELECTOR,'.auf'); js("arguments[0].scrollIntoView({block:'center'})",x); x.click(); klick('[data-p=prompter]'); time.sleep(.3); s="document.querySelector('#bogen .rolle').scrollTop"; a0=js('return '+s); tippe(' '); time.sleep(1.6); a1=js('return '+s); tippe(' '); ok(a1>a0+12,f'Teleprompter läuft: {a0:.0f} -> {a1:.0f}'); time.sleep(.2); a1=js('return '+s); time.sleep(.5); ok(abs(js('return '+s)-a1)<2,'und hält an'); tippe(Keys.ESCAPE); tippe(Keys.ESCAPE)
   klick('.karte .kartenstift'); d.switch_to.frame(E('#seitenkasten iframe')); ok(bis("document.querySelector('#name')?.value?.length>2"),'Kasten daneben'); d.switch_to.default_content(); klick('#seitenzu')

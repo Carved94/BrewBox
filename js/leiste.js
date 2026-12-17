@@ -3,7 +3,7 @@
 import { sichtbare, angabe, beiAenderung } from './speicher.js';
 import { ARTEN, artVon, lies, symbol, el } from './eintrag.js';
 import { pegelVon } from './karte.js';
-import { ALLE, tisch, spaltenAus, reihum, schalteHand, legeDazu, nimmLose, benenne, neueHand, alleHaende, allePlaymats, playmat, waehlePlaymat, neuePlaymat, abschnitteAus, setzeAbschnitte, inPlaymat, inKorb, dupliziere, weltname } from './haende.js';
+import { ALLE, tisch, spaltenAus, folgeAus, schalteHand, legeDazu, nimmLose, benenne, neueHand, alleHaende, allePlaymats, playmat, waehlePlaymat, neuePlaymat, abschnitteAus, setzeAbschnitte, inPlaymat, inKorb, dupliziere, weltname } from './haende.js';
 import { tue } from './zurueck.js';
 import { zug, ziehbar } from './ziehen.js';
 
@@ -50,7 +50,7 @@ export function leiste(wurzel, fenster, { klappbar = true, bearbeiten = false } 
   function stapel(pfad, e, da, t, abend) {
     if (!e) return el('div', { className: 'stapel', hidden: true, 'data-pfad': pfad }); // gelöscht: Platz bleibt gemerkt
     const { felder } = lies(e.text), name = felder.name || 'Hand', offen = t.reihe.includes(pfad);
-    const karten = reihum(spaltenAus(e.text)).filter((p) => da.has(p)), lose = new Set(t.lose.flat());
+    const karten = folgeAus(e.text).filter((p) => da.has(p)), lose = new Set(t.lose.flat());
     const schalte = () => tue([], () => schalteHand(pfad));
     return el('div', { className: `stapel${offen ? ' offen' : ''}`, 'data-pfad': pfad, onclick: (ev) => { if (!ev.target.closest('button, input')) schalte(); } },
       ordnen ? el('div', { className: 'stapelkopf' },

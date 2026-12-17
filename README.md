@@ -15,7 +15,7 @@ Karteikasten für Spielleiter: Welten bauen im Kasten, Karten ausspielen auf dem
 | `spieltisch.html`, `kasten.html` | Die zwei Fenster. Ihre Titel „BrewBox Spieltisch“ und „BrewBox Kasten“ sind fest, BrewBot erkennt sie daran |
 | `js/speicher.js` | Kopie auf dem Gerät, meldet Änderungen an alle Fenster |
 | `js/abgleich.js` | Abgleich mit GitHub, zwei Fassungen bei gleichzeitiger Änderung |
-| `js/haende.js` | Hände: Dateien mit dem Raster der Karten, und was gerade auf dem Tisch liegt |
+| `js/haende.js` | Hände: Dateien mit dem Raster der Karten, und was gerade auf dem Tisch liegt. Akten hintereinander stehen im Kopf: `buendel: pfad, pfad / pfad, pfad` |
 | `js/leiste.js` | Die Playmat als Leiste geschlossener Hände: unten auf dem Spieltisch, im Kasten als Fenster „Hände bearbeiten“ |
 | `js/vorbereiten.js` | „Session vorbereiten“: Karten auf die Hände der Playmat verteilen. Folgt der gewählten Welt, der Spieltisch behält seine Playmat |
 | `js/werkstatt.js` | „Welt bauen“: links Orte und Sammlungen, Mitte die Akte, rechts die Zusammenhänge |

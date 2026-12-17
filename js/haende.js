@@ -16,6 +16,24 @@ export function spaltenAus(text) {
   }
   return s.filter((x) => x.length);
 }
+// ---- Bündel: Akten, die hintereinander liegen. Sie stehen im Kopf der Hand (buendel: a, b / c, d), die Spalten bleiben einfache Listen. ----
+export const liesBuendel = (wert) => (wert ?? '').split(' / ').map((b) => b.split(', ').map((p) => p.trim()).filter(Boolean)).filter((b) => b.length > 1);
+export const schreibeBuendel = (liste) => liste.map((b) => b.join(', ')).join(' / ');
+export const buendelAus = (text) => liesBuendel(lies(text).felder.buendel);
+/** Nur was noch in der Hand liegt, jede Karte höchstens einmal. Ein Bündel aus einer Karte ist keines. */
+function gueltige(buendel, spalten) {
+  const da = new Set(spalten.flat());
+  return (buendel ?? []).map((b) => b.filter((p) => da.delete(p))).filter((b) => b.length > 1);
+}
+/** Spalten aus Stücken: ein Stück ist eine Karte oder ein ganzes Bündel, dort wo dessen erste Karte liegt. */
+export function stuecke(spalten, buendel) {
+  const zu = new Map(gueltige(buendel, spalten).flatMap((b) => b.map((p) => [p, b]))), fertig = new Set();
+  return spalten.map((s) => s.map((p) => zu.get(p) ?? [p]).filter((x) => !fertig.has(x[0]) && fertig.add(x[0]))).filter((s) => s.length);
+}
+/** Alle Karten einer Hand in Leserichtung, Gebündeltes beieinander. */
+export const folge = (spalten, buendel) => reihum(stuecke(spalten, buendel)).flat();
+export const folgeAus = (text) => folge(spaltenAus(text), buendelAus(text));
+
 /** Alle Karten in Leserichtung: Zeile für Zeile über die Spalten. */
 export function reihum(spalten) {
   const aus = [];
@@ -30,6 +48,7 @@ export async function aendereTisch(f) {
   await aendereAngabe('tisch', (t) => {
     const neu = f(structuredClone(ordne(t)));
     neu.lose = neu.lose.filter((x) => x.length);
+    neu.buendel = gueltige(neu.buendel, neu.lose);
     if (neu.lose.length && !neu.reihe.includes(LOSE)) neu.reihe.push(LOSE);
     if (!neu.lose.length) neu.reihe = neu.reihe.filter((x) => x !== LOSE);
     return neu;
@@ -37,11 +56,13 @@ export async function aendereTisch(f) {
   melden({ art: 'tisch' });
 }
 
-export async function setzeSpalten(gruppe, spalten) {
-  if (gruppe === LOSE) return aendereTisch((t) => ({ ...t, lose: spalten }));
+/** Ohne `buendel` bleiben die Bündel, wie sie sind. */
+export async function setzeSpalten(gruppe, spalten, buendel = null) {
+  if (gruppe === LOSE) return aendereTisch((t) => ({ ...t, lose: spalten, buendel: buendel ?? t.buendel }));
   const e = await hole(gruppe);
-  if (e) await speichere(gruppe, schreibe({ felder: lies(e.text).felder, text: alsText(spalten) }));
+  if (e) await speichere(gruppe, schreibe({ felder: mitBuendel(lies(e.text).felder, gueltige(buendel ?? buendelAus(e.text), spalten)), text: alsText(spalten) }));
 }
+function mitBuendel({ buendel: _, ...felder }, liste) { return liste.length ? { ...felder, buendel: schreibeBuendel(liste) } : felder; }
 export async function benenne(gruppe, name) {
   const e = await hole(gruppe);
   if (e && name) await speichere(gruppe, schreibe({ felder: { ...lies(e.text).felder, name }, text: lies(e.text).text }));
@@ -59,16 +80,16 @@ export const nimmLose = (pfad) => aendereTisch((t) => ({ ...t, lose: t.lose.map(
 export async function schalteHand(pfad) {
   const eigene = new Set(spaltenAus((await hole(pfad))?.text ?? '').flat());
   await aendereTisch((t) => (t.reihe.includes(pfad) ? { ...t, reihe: t.reihe.filter((x) => x !== pfad) }
-    : { reihe: [...t.reihe, pfad], lose: t.lose.map((s) => s.filter((p) => !eigene.has(p))) }));
+    : { ...t, reihe: [...t.reihe, pfad], lose: t.lose.map((s) => s.filter((p) => !eigene.has(p))) }));
 }
 
 /** Legt eine Karte in eine Hand, auch in eine geschlossene: unter die Spalte mit den wenigsten Karten. */
-export async function karteInHand(hand, karte) {
-  const spalten = spaltenAus((await hole(hand))?.text ?? '');
-  if (spalten.flat().includes(karte)) return;
-  if (spalten.length < 3) spalten.push([karte]);
-  else spalten.reduce((a, b) => (b.length < a.length ? b : a)).push(karte);
-  await setzeSpalten(hand, spalten);
+export async function karteInHand(hand, ...karten) {
+  const text = (await hole(hand))?.text ?? '', spalten = spaltenAus(text), neu = karten.filter((k) => !spalten.flat().includes(k));
+  if (!neu.length) return;
+  if (spalten.length < 3) spalten.push(neu);
+  else spalten.reduce((a, b) => (b.length < a.length ? b : a)).push(...neu);
+  await setzeSpalten(hand, spalten, [...buendelAus(text), neu]); // mehrere auf einmal waren ein Bündel und bleiben eines
 }
 
 export const neuerPfad = (welt, art, name) => {
@@ -77,17 +98,17 @@ export const neuerPfad = (welt, art, name) => {
 };
 
 /** Legt eine neue Hand an und hängt sie an die gewählte Playmat. */
-export async function neueHand(name, spalten = [], welt = null) {
+export async function neueHand(name, spalten = [], welt = null, buendel = []) {
   let p = await playmat();
   if (p && welt && p.pfad.split('/')[0] !== welt) p = null; // Welten bleiben getrennt
   const pfad = neuerPfad(welt ?? (p ? weltVon(p.pfad) : gebunden() ?? WELT), 'hand', name);
-  await speichere(pfad, schreibe({ felder: { art: 'hand', name }, text: alsText(spalten) }));
+  await speichere(pfad, schreibe({ felder: mitBuendel({ art: 'hand', name }, gueltige(buendel, spalten)), text: alsText(spalten) }));
   if (p) await inPlaymat(p.pfad, pfad);
   return pfad;
 }
 export async function merkeAlsHand(name) {
-  const { lose } = await tisch();
-  const pfad = await neueHand(name, lose);
+  const { lose, buendel } = await tisch();
+  const pfad = await neueHand(name, lose, null, buendel);
   await aendereTisch((t) => ({ reihe: t.reihe.map((x) => (x === LOSE ? pfad : x)), lose: [] }));
 }
 
@@ -164,7 +185,7 @@ export async function inKorb(pfad, hinein = true) {
   const { felder, text } = lies(e.text);
   if (hinein) felder.papierkorb = new Date().toLocaleDateString('sv'); else delete felder.papierkorb;
   await speichere(pfad, schreibe({ felder, text }));
-  if (hinein) await aendereTisch((t) => ({ reihe: t.reihe.filter((x) => x !== pfad), lose: t.lose.map((s) => s.filter((x) => x !== pfad)) }));
+  if (hinein) await aendereTisch((t) => ({ ...t, reihe: t.reihe.filter((x) => x !== pfad), lose: t.lose.map((s) => s.filter((x) => x !== pfad)) }));
 }
 /** Neue Playmat mit denselben Händen. Die Hände werden nicht kopiert, sie liegen dann in beiden. */
 export async function dupliziere(pfad) {

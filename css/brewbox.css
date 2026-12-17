@@ -516,9 +516,27 @@ li:is([data-haken="1"], .haken-voll)::before { content: "☑"; }
 .wandert { outline: 3px solid var(--fokus); }
 .geist { position: fixed; left: 0; top: 0; z-index: 9; pointer-events: none; box-shadow: 0 14px 34px rgb(0 0 0 / .5); }
 :is(.spalte, .geist) .karte { zoom: var(--mass); }
+/* Akten hintereinander: Jede hintere ist ein Blatt, von dem nur Oberkante und Reiter herausschauen. Die Reiter sind versetzt wie in einer Hängemappe. */
+.buendel { display: flex; flex-direction: column; min-width: 0; }
+.buendel[hidden] { display: none; }
+.reihe-hinten { display: flex; flex-direction: column; }
+.hinten { --kopf: var(--notiz); --auf-kopf: var(--auf-notiz); display: flex; justify-content: flex-start; align-items: stretch; width: 100%; min-height: 44px; padding: 4px 0 0; border: 0; border-bottom: 4px solid var(--kopf); border-radius: 0; background: none; text-align: left; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; }
+.hinten + .hinten, .reihe-hinten + .karte { background: var(--blatt); }
+.reihe-hinten + .karte { border-radius: 0 0 10px 10px; }
+.reihe-hinten + .karte header { margin-top: 4px; }
+.hinten > span { display: flex; gap: 8px; align-items: center; max-width: 60%; margin-left: 40%; padding: 0 16px; border-radius: 10px 10px 0 0; background: var(--kopf); color: var(--auf-kopf); font-size: var(--klein); font-weight: 600; }
+.hinten:nth-child(even) > span { margin-left: 20%; }
+.hinten b { font-weight: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hinten svg { flex: none; }
+button.hinten:is(:hover, :focus, :active) { border-color: var(--kopf); background-image: none; }
+.hinten:hover > span { text-decoration: underline; }
+.hinten.gezogen { opacity: .35; }
+.geist > .hinten { background: var(--blatt); }
+.davor { outline: 3px solid var(--fokus); outline-offset: 3px; border-radius: 10px; }
+.geist.dahinter { opacity: .75; }
 .karte { --kopf: var(--notiz); --auf-kopf: var(--auf-notiz); display: flex; flex-direction: column; max-height: 590px; }
-.karte[data-art=person] { --kopf: var(--person); --auf-kopf: var(--auf-person); }
-.karte[data-art=ort] { --kopf: var(--ort); --auf-kopf: var(--auf-ort); }
+:is(.karte, .hinten)[data-art=person] { --kopf: var(--person); --auf-kopf: var(--auf-person); }
+:is(.karte, .hinten)[data-art=ort] { --kopf: var(--ort); --auf-kopf: var(--auf-ort); }
 .karte[data-art=szene] { --kopf: var(--szene); --auf-kopf: var(--auf-szene); }
 .karte[data-art=skript] { --kopf: var(--skript); --auf-kopf: var(--auf-skript); }
 .karte:is([data-art=statblock], [data-art=encounter]) { --kopf: var(--statblock); --auf-kopf: var(--auf-statblock); }

@@ -1,7 +1,7 @@
 // „Session vorbereiten“: links alle Einträge, rechts die Hände der Playmat als Spalten. Hier wird verteilt, am Tisch wird angeordnet.
 import { sichtbare } from './speicher.js';
 import { ARTEN, INTERN, artVon, lies, symbol, el } from './eintrag.js';
-import { ALLE, spaltenAus, reihum, karteInHand, nimmAusHand, neueHand, alleHaende, allePlaymats, playmat, waehlePlaymat, abschnitteAus, tischPlaymat, legeAuf, weltname } from './haende.js';
+import { ALLE, spaltenAus, folgeAus, karteInHand, nimmAusHand, neueHand, alleHaende, allePlaymats, playmat, waehlePlaymat, abschnitteAus, tischPlaymat, legeAuf, weltname } from './haende.js';
 import { tue } from './zurueck.js';
 import { zug, ziehbar } from './ziehen.js';
 import { istRegelwerk } from './regeln.js';
@@ -64,7 +64,7 @@ export function vorbereiten(wurzel, auswahl, f) {
     anlegen.textContent = auswahl.size ? `Hand mit ${auswahl.size} ${auswahl.size === 1 ? 'Karte' : 'Karten'} anlegen` : 'Hand anlegen';
 
     const spalte = (pfad) => {
-      const h = nachPfad.get(pfad), drin = reihum(spaltenAus(h.text)).filter((x) => da.has(x)), name = h.felder.name || 'Hand';
+      const h = nachPfad.get(pfad), drin = folgeAus(h.text).filter((x) => da.has(x)), name = h.felder.name || 'Hand';
       const text = drin.map((x) => `${da.get(x).name}\n${da.get(x).text}`).join('\n');
       // Wer im Text vorkommt, aber nicht dabei ist, fehlt am Abend am ehesten.
       const fehlt = karten.filter((k) => !drin.includes(k.pfad) && [...k.worte].some((w) => new RegExp(`(?<!\\p{L})${maskiere(w)}s?(?!\\p{L})`, 'u').test(text)));

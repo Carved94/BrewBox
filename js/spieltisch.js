@@ -1,7 +1,7 @@
 import { sichtbare, hole, angabe, aendereAngabe, beiAenderung, melden } from './speicher.js';
 import { artVon, lies, schreibe, symbol, el } from './eintrag.js';
 import { karte, aufgeschlagen } from './karte.js';
-import { LOSE, tisch, aendereTisch, spaltenAus, reihum, setzeSpalten, benenne, nimmLose, legeDazu, schalteHand, merkeAlsHand, karteInHand, playmat, neuerPfad } from './haende.js';
+import { LOSE, tisch, aendereTisch, spaltenAus, buendelAus, stuecke, folge, reihum, setzeSpalten, benenne, nimmLose, legeDazu, schalteHand, merkeAlsHand, karteInHand, playmat, neuerPfad } from './haende.js';
 import { speichere } from './abgleich.js';
 import { starte } from './rahmen.js';
 import { tue, rueckKnopf } from './zurueck.js';
@@ -141,6 +141,34 @@ const merker = (pfad) => async (neu) => {
   melden({ art: 'tisch' });
 };
 
+/** Ein Stück auf der Matte: eine Karte oder mehrere Akten hintereinander. Vorn liegt eine, von den anderen schaut der Reiter heraus. */
+function legeStueck(pfade, da, id, abend) {
+  if (pfade.length === 1) return lege(pfade[0], da.get(pfade[0]), id, abend);
+  // Wer vorn liegt, gilt für diesen Abend auf diesem Gerät. Die nach vorn Geholte tauscht den Platz mit der bisherigen, sonst bewegt sich nichts.
+  const gemerkt = (abend[pfade[0]]?.ordnung ?? []).filter((p) => pfade.includes(p));
+  const ordnung = [...gemerkt, ...pfade.filter((p) => !gemerkt.includes(p))].filter((p) => da.has(p));
+  const b = el('div', { className: 'buendel', 'data-pfade': pfade.join(', ') });
+  if (!ordnung.length) { b.hidden = true; return b; }
+  const vorn = ordnung[0];
+  const reiter = ordnung.slice(1).map((p, i) => {
+    const { felder } = lies(da.get(p).text), art = artVon(felder), name = felder.name || 'Ohne Namen';
+    return el('button', {
+      className: 'hinten', 'data-pfad': p, 'data-art': art, 'aria-label': `${name} nach vorn holen`, title: `${name}: antippen holt nach vorn, ziehen löst heraus`,
+      onclick: async () => {
+        const neu = [...ordnung];
+        [neu[0], neu[i + 1]] = [neu[i + 1], neu[0]];
+        fokus = { was: '.hinten', in: '.hinten', feld: 'pfad', wert: vorn };
+        await merker(pfade[0])({ ordnung: neu });
+      },
+    }, el('span', {}, symbol(art), el('b', {}, name)));
+  });
+  const k = lege(vorn, da.get(vorn), id, abend);
+  k.querySelector('.griff').title = 'Ziehen verschiebt alle Akten zusammen';
+  k.querySelector('footer')?.append(el('button', { 'data-k': 'loesen', title: 'Diese Akte einzeln hinlegen', onclick: () => loese(b, vorn) }, 'Einzeln legen'));
+  b.append(...(reiter.length ? [el('div', { className: 'reihe-hinten' }, ...reiter)] : []), k);
+  return b;
+}
+
 function lege(pfad, eintrag, gruppe, abend) {
   if (!eintrag) return el('article', { className: 'karte', hidden: true, 'data-pfad': pfad }); // gelöscht: Platz in der Hand bleibt gemerkt
   const { felder } = lies(eintrag.text);
@@ -167,7 +195,8 @@ function lege(pfad, eintrag, gruppe, abend) {
   kopf.classList.add('griff');
   kopf.tabIndex = 0;
   kopf.dataset.k = 'griff';
-  kopf.setAttribute('aria-label', `${felder.name ?? 'Karte'} verschieben, auch mit den Pfeiltasten`);
+  kopf.setAttribute('aria-label', `${felder.name ?? 'Karte'} verschieben, auch mit den Pfeiltasten${k.matches('.akte') ? '. Umschalt und Pfeil hoch legt sie hinter die Akte darüber, Umschalt und Pfeil runter löst sie' : ''}`);
+  if (k.matches('.akte')) kopf.title = 'Auf den Reiter einer anderen Akte ziehen: legt beide hintereinander';
   return k;
 }
 
@@ -230,7 +259,7 @@ addEventListener('keydown', (e) => {
   $(`#bogen [data-k=${knopf}]`)?.click();
 });
 
-function gruppe(id, name, spalten, da, nr, abend) {
+function gruppe(id, name, spalten, buendel, da, nr, abend) {
   const lose = id === LOSE;
   const feld = el('input', { className: 'name', value: name, placeholder: lose ? 'Lose Karten: Name für neue Hand' : '', 'aria-label': 'Name der Hand', autocomplete: 'off' });
   const speichern = async () => { const n = feld.value.trim(); if (!n) return; feld.blur(); const p = await playmat(); await tue(p ? [p.pfad] : [], () => merkeAlsHand(n)); };
@@ -247,7 +276,7 @@ function gruppe(id, name, spalten, da, nr, abend) {
         : el('button', { onclick: () => neueKarte(id), title: 'Neue Karte in dieser Hand' }, '+ Karte'),
       lose ? null : el('button', { onclick: () => tue([], () => schalteHand(id)) }, 'Einpacken')),
     el('div', { className: 'spalten' },
-      ...spalten.map((s) => el('div', { className: 'spalte' }, ...s.map((p) => lege(p, da.get(p), id, abend)))),
+      ...stuecke(spalten, buendel).map((s) => el('div', { className: 'spalte' }, ...s.map((x) => legeStueck(x, da, id, abend)))),
       el('div', { className: 'spalte neu' })));
 }
 
@@ -289,16 +318,17 @@ async function zeige(nebenbei = false) {
   const stand = new Map([...matte.querySelectorAll('.karte:not([hidden])')].map((k) => [schluessel(k), { seite: k.dataset.seite, oben: k.querySelector('.inhalt').scrollTop }]));
   const wo = aktiv?.dataset?.k && aktiv.closest('.karte') ? { karte: schluessel(aktiv.closest('.karte')), knopf: aktiv.dataset.k } : null;
   if (!fokus && aktiv?.matches('.ganz')) fokus = { was: '.ganz', in: '.gruppe', feld: 'id', wert: gruppeVon(aktiv).dataset.id };
+  if (!fokus && aktiv?.matches('.hinten')) fokus = { was: '.hinten', in: '.hinten', feld: 'pfad', wert: aktiv.dataset.pfad };
   const imNamen = aktiv?.matches('.gruppe .name') ? { id: gruppeVon(aktiv).dataset.id, marke: [aktiv.selectionStart, aktiv.selectionEnd] } : null;
   const seiteOben = scrollY;
   let nr = 0;
-  matte.replaceChildren(...reihe.map((id) => (id === LOSE ? gruppe(id, '', t.lose, da, 0, abend)
-    : gruppe(id, lies(da.get(id).text).felder.name ?? '', spaltenAus(da.get(id).text), da, nr++, abend))));
+  matte.replaceChildren(...reihe.map((id) => (id === LOSE ? gruppe(id, '', t.lose, t.buendel, da, 0, abend)
+    : gruppe(id, lies(da.get(id).text).felder.name ?? '', spaltenAus(da.get(id).text), buendelAus(da.get(id).text), da, nr++, abend))));
   matte.querySelectorAll('.name').forEach((f) => {
     f.defaultValue = f.value;
     if (imNamen?.id === gruppeVon(f).dataset.id) { f.focus({ preventScroll: true }); f.setSelectionRange(...imNamen.marke); }
   });
-  zeigeBogen(da, reihe.map((id) => ({ id, name: id === LOSE ? '' : lies(da.get(id).text).felder.name, karten: reihum(id === LOSE ? t.lose : spaltenAus(da.get(id).text)).filter((p) => da.has(p)) })), abend);
+  zeigeBogen(da, reihe.map((id) => ({ id, name: id === LOSE ? '' : lies(da.get(id).text).felder.name, karten: (id === LOSE ? folge(t.lose, t.buendel) : folge(spaltenAus(da.get(id).text), buendelAus(da.get(id).text))).filter((p) => da.has(p)) })), abend);
   for (const k of matte.querySelectorAll('.karte:not([hidden], .zu)')) {
     const alt = stand.get(schluessel(k)), inhalt = k.querySelector('.inhalt');
     if (alt?.seite === k.dataset.seite) inhalt.scrollTop = alt.oben;
@@ -317,33 +347,58 @@ async function zeige(nebenbei = false) {
 
 // ---- Anordnen ----
 const gruppeVon = (x) => x.closest('.gruppe');
-const spaltenIn = (g) => [...g.querySelectorAll('.spalte')].map((s) => [...s.querySelectorAll('.karte')].map((k) => k.dataset.pfad)).filter((s) => s.length);
+const stueckVon = (x) => x.closest('.buendel') ?? x.closest('.karte');
+const pfadeVon = (s) => (s.matches('.buendel') ? s.dataset.pfade.split(', ').filter(Boolean) : [s.dataset.pfad]);
+const setzePfade = (s, pfade) => { s.dataset.pfade = pfade.join(', '); };
+const stueckeIn = (g) => [...g.querySelectorAll('.spalte')].map((s) => [...s.querySelectorAll(':scope > :is(.karte, .buendel)')]).filter((s) => s.length);
+const spaltenIn = (g) => stueckeIn(g).map((s) => s.flatMap(pfadeVon)).filter((s) => s.length);
+const buendelIn = (g) => stueckeIn(g).flat().map(pfadeVon).filter((b) => b.length > 1);
+const istAkte = (s) => !!s && !s.hidden && (s.matches('.buendel') || s.matches('.akte'));
+/** Ein Platzhalter für die Reihenfolge, gezeichnet wird er nie: Nach dem Speichern entsteht der Tisch neu. */
+const alsStueck = (pfade) => { const b = el('div', { className: 'buendel', hidden: true }); setzePfade(b, pfade); return b; };
+/** Nimmt Karten aus einer Gruppe heraus, aus Bündeln wie einzeln. */
+function nimmHeraus(g, pfade, ausser = null) {
+  for (const s of stueckeIn(g).flat()) {
+    if (s === ausser) continue;
+    const rest = pfadeVon(s).filter((p) => !pfade.includes(p));
+    if (!rest.length) s.remove(); else if (rest.length < pfadeVon(s).length) setzePfade(s, rest);
+  }
+}
+/** Löst eine Akte aus ihrem Bündel und legt sie direkt darunter. */
+async function loese(b, pfad) {
+  const g = gruppeVon(b);
+  setzePfade(b, pfadeVon(b).filter((p) => p !== pfad));
+  b.after(alsStueck([pfad]));
+  fokus = { was: '.griff', in: '.karte', feld: 'pfad', wert: pfad };
+  await tue([g.dataset.id].filter((x) => x !== LOSE), () => sichereGruppen(g));
+}
 
 /** Verteilt die Karten der Reihe nach auf die jeweils kürzeste Spalte. */
 async function ordneNeu(id, dazu) {
   const g = [...matte.children].find((x) => x.dataset.id === id);
   if (!g.querySelector('.karte')) return;
-  const jetzt = spaltenIn(g), hoch = new Map([...g.querySelectorAll('.karte')].map((k) => [k.dataset.pfad, k.offsetHeight]));
-  const reihenfolge = reihum(jetzt);
+  const jetzt = stueckeIn(g), reihenfolge = reihum(jetzt), buendel = buendelIn(g);
   const zahl = Math.min(reihenfolge.length, Math.max(1, jetzt.length + dazu));
   const neu = Array.from({ length: zahl }, () => ({ h: 0, p: [] }));
-  for (const p of reihenfolge) { const s = neu.reduce((a, b) => (b.h < a.h ? b : a)); s.p.push(p); s.h += (hoch.get(p) ?? 0) + 10; }
-  await tue([id], () => setzeSpalten(id, neu.map((s) => s.p)));
+  for (const x of reihenfolge) { const s = neu.reduce((a, b) => (b.h < a.h ? b : a)); s.p.push(...pfadeVon(x)); s.h += x.offsetHeight + 10; }
+  await tue([id], () => setzeSpalten(id, neu.map((s) => s.p), buendel));
 }
 
 async function sichereGruppen(...gs) {
-  for (const g of new Set(gs)) await setzeSpalten(g.dataset.id, spaltenIn(g));
+  for (const g of new Set(gs)) await setzeSpalten(g.dataset.id, spaltenIn(g), buendelIn(g));
 }
 const sichereReihe = () => { const r = [...matte.children].map((g) => g.dataset.id); return aendereTisch((t) => ({ ...t, reihe: r })); };
 
 // ---- Ziehen mit Maus und Finger ----
 matte.addEventListener('pointerdown', (e) => {
-  if (e.button > 0 || e.target.closest('button:not(.ganz), input')) return;
-  const griff = e.target.closest('.griff'), ganz = e.target.closest('.ganz');
+  if (e.button > 0 || e.target.closest('button:not(.ganz, .hinten), input')) return;
+  const reiter = e.target.closest('.hinten'), griff = reiter ?? e.target.closest('.griff'), ganz = e.target.closest('.ganz');
   if (!griff && !ganz) return;
-  const ding = griff ? griff.closest('.karte') : gruppeVon(ganz), von = gruppeVon(ding);
+  // Ein hinterer Reiter zieht nur seine Akte heraus, der vordere das ganze Bündel.
+  const ding = reiter ?? (griff ? stueckVon(griff) : gruppeVon(ganz)), von = gruppeVon(ding), pfade = ganz ? [] : reiter ? [reiter.dataset.pfad] : pfadeVon(ding);
+  const akte = !ganz && (reiter || istAkte(ding));
   const x0 = e.clientX, y0 = e.clientY, r = ding.getBoundingClientRect(), zeiger = e.pointerId;
-  let geist = null, luecke = null, rolle = 0, letzt = e, stapel = null;
+  let geist = null, luecke = null, rolle = 0, letzt = e, stapel = null, davor = null;
 
   function beginne() {
     if (!ding.isConnected) return ende(null, false); // inzwischen neu gezeichnet
@@ -354,14 +409,13 @@ matte.addEventListener('pointerdown', (e) => {
     geist.style.width = `${r.width}px`;
     luecke = el('div', { className: 'luecke' });
     luecke.style.height = `${r.height}px`;
-    ding.after(luecke);
-    ding.hidden = true;
+    if (reiter) ding.classList.add('gezogen'); else { ding.after(luecke); ding.hidden = true; }
     document.body.append(geist);
   }
   function bewege(ev) {
     if (ev.pointerId !== zeiger) return;
-    letzt = ev;
-    if (!zieht) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 6) return; beginne(); if (!zieht) return; }
+    letzt = ev; // hintere Reiter sind vor allem zum Antippen da, darum brauchen sie mehr Weg
+    if (!zieht) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < (reiter ? 24 : 6)) return; beginne(); if (!zieht) return; }
     ev.preventDefault();
     ziele();
   }
@@ -371,7 +425,14 @@ matte.addEventListener('pointerdown', (e) => {
     // Über einem geschlossenen Stapel: Die Karte geht hinein, ohne ihn zu öffnen.
     stapel = geist ? stapelBei(x, y) : null;
     markiere(stapel);
-    if (stapel) return;
+    // Auf dem Reiter einer anderen Akte: dahinterlegen. Solange rückt nichts.
+    davor = akte && !stapel ? davorBei(x, y) : null;
+    for (const s of matte.querySelectorAll('.davor')) if (s !== davor) s.classList.remove('davor');
+    davor?.classList.add('davor');
+    geist?.classList.toggle('dahinter', !!davor);
+    if (stapel || davor) return;
+    // Ein verwackelter Tipp löst nichts heraus: Erst neben dem eigenen Bündel entsteht eine Lücke.
+    if (reiter && innen(ding.closest('.buendel'), x, y)) { luecke.remove(); return; }
     // Knapp daneben zählt auch: sonst muss man auf den Millimeter in die Hand treffen.
     const weit = (n) => { const q = n.getBoundingClientRect(); return Math.hypot(Math.max(q.left - x, x - q.right, 0), Math.max(q.top - y, y - q.bottom, 0)); };
     const g = [...matte.children].reduce((a, b) => (weit(b) < weit(a) ? b : a));
@@ -388,8 +449,18 @@ matte.addEventListener('pointerdown', (e) => {
     const spalten = [...g.querySelectorAll('.spalte')];
     const abstand = (s) => { const q = s.getBoundingClientRect(); return Math.max(q.left - x, x - q.right, 0) + (y < q.top - 60 ? 1e4 : 0) + (spalten.length > 1 && y > q.bottom + 400 ? 10 : 0); };
     const s = spalten.reduce((a, b) => (abstand(b) < abstand(a) ? b : a));
-    const vor = [...s.querySelectorAll('.karte:not([hidden])')].find((k) => { const q = k.getBoundingClientRect(); return y < q.top + q.height / 2; });
-    if (vor ? luecke.nextElementSibling !== vor : luecke.parentNode !== s || s.lastElementChild !== luecke) s.insertBefore(luecke, vor ?? null);
+    // Akte auf Akte: darüber heißt davor, auf dem Reiter dahinterlegen, auf dem Blatt darunter. So läuft der Reiter nie vor dem Zeiger weg.
+    const vor = [...s.querySelectorAll(':scope > :is(.karte, .buendel):not([hidden])')].find((k) => { const q = k.getBoundingClientRect(); return y < q.top + (akte && istAkte(k) ? 0 : q.height / 2); });
+    if (vor ? luecke.nextElementSibling !== vor : luecke.parentNode !== s || s.lastElementChild !== luecke) {
+      s.insertBefore(luecke, vor ?? null);
+      if (akte) luecke.style.height = `${Math.min(r.height, 60)}px`; // schmal, damit die Reiter darunter nicht weit wegrücken
+    }
+  }
+  const innen = (n, x, y) => { const q = n.getBoundingClientRect(); return x >= q.left && x <= q.right && y >= q.top && y <= q.bottom; };
+  /** Die Akte, deren Reiter unter dem Zeiger liegt. Aus dem eigenen Bündel heraus zählt erst ein anderes Ziel. */
+  function davorBei(x, y) {
+    const kopf = document.elementsFromPoint(x, y).map((n) => n.closest('#matte :is(.karte.akte > header, .reihe-hinten)')).find(Boolean), s = kopf && stueckVon(kopf);
+    return s && s !== ding && !s.contains(ding) && istAkte(s) ? s : null;
   }
   const uhr = setInterval(() => {
     if (!zieht) return;
@@ -404,19 +475,21 @@ matte.addEventListener('pointerdown', (e) => {
     try {
       if (gilt && ganz) await tue([], sichereReihe);
       else if (gilt && stapel) {
-        const ziel = stapel.dataset.pfad, karte = ding.dataset.pfad, her = von.dataset.id;
+        const ziel = stapel.dataset.pfad, her = von.dataset.id;
         if (ziel !== her) {
           await tue([her, ziel].filter((x) => x !== LOSE), async () => {
-            await karteInHand(ziel, karte);
-            if (her === LOSE) await nimmLose(karte);
-            else await setzeSpalten(her, spaltenAus((await hole(her)).text).map((s) => s.filter((p) => p !== karte)));
+            await karteInHand(ziel, ...pfade);
+            nimmHeraus(von, pfade);
+            await sichereGruppen(von);
           });
         }
-      } else if (gilt) {
-        const nach = gruppeVon(luecke);
+      } else if (gilt && (davor || luecke.isConnected)) {
+        const ziel = davor ?? luecke, nach = gruppeVon(ziel);
+        nimmHeraus(von, pfade);
         // liegt die Karte dort schon, bleibt sie nur einmal
-        if (nach !== von) nach.querySelectorAll('.karte').forEach((k) => k.dataset.pfad === ding.dataset.pfad && k.remove());
-        luecke.replaceWith(ding);
+        nimmHeraus(nach, pfade, davor);
+        if (davor) { const neu = alsStueck([...new Set([...pfadeVon(davor), ...pfade])]); davor.replaceWith(neu); }
+        else luecke.replaceWith(alsStueck(pfade));
         await tue([von.dataset.id, nach.dataset.id].filter((x) => x !== LOSE), () => sichereGruppen(von, nach));
       }
     } finally {
@@ -448,7 +521,18 @@ matte.addEventListener('keydown', async (e) => {
     await tue([], sichereReihe);
     return;
   }
-  const k = griff.closest('.karte'), g = gruppeVon(k), s = k.parentNode;
+  const karte = griff.closest('.karte'), k = stueckVon(griff), g = gruppeVon(k), s = k.parentNode;
+  if (e.shiftKey && e.key === 'ArrowDown') { if (k.matches('.buendel')) await loese(k, karte.dataset.pfad); return; }
+  if (e.shiftKey && e.key === 'ArrowUp') {
+    const vor = k.previousElementSibling;
+    if (!istAkte(k) || !istAkte(vor)) return;
+    vor.replaceWith(alsStueck([...pfadeVon(vor), ...pfadeVon(k)]));
+    k.remove();
+    // Jetzt liegt die obere vorn, dorthin geht auch der Fokus.
+    fokus = { was: '.griff', in: '.karte', feld: 'pfad', wert: (vor.querySelector('.karte') ?? vor).dataset.pfad };
+    await tue([g.dataset.id].filter((x) => x !== LOSE), () => sichereGruppen(g));
+    return;
+  }
   if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
     const n = zurueckHin ? k.previousElementSibling : k.nextElementSibling;
     if (!n) return;
@@ -458,7 +542,7 @@ matte.addEventListener('keydown', async (e) => {
     if (!ziel || (ziel.classList.contains('neu') && s.children.length === 1)) return;
     ziel.insertBefore(k, ziel.children[[...s.children].indexOf(k)] ?? null);
   }
-  fokus = { was: '.griff', in: '.karte', feld: 'pfad', wert: k.dataset.pfad };
+  fokus = { was: '.griff', in: '.karte', feld: 'pfad', wert: karte.dataset.pfad };
   await tue([g.dataset.id].filter((x) => x !== LOSE), () => sichereGruppen(g));
 });
 

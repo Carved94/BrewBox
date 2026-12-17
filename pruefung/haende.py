@@ -58,7 +58,7 @@ async def main():
     cd=await c2.new_cdp_session(i); await i.bring_to_front(); q=await i.locator('.karte:has(h2:text-is("Der Keller")) .griff').bounding_box(); m=await i.locator('.karte:has(h2:text-is("Mila, die Magd"))').bounding_box()
     T=lambda a,x,y: cd.send('Input.dispatchTouchEvent',{'type':a,'touchPoints':[] if a=='touchEnd' else [{'x':x,'y':y}]})
     await T('touchStart',q['x']+40,q['y']+15)
-    for s in range(1,13): await T('touchMove',q['x']+40+(m['x']+80-q['x']-40)*s/12,q['y']+15+(m['y']+20-q['y']-15)*s/12)
+    for s in range(1,13): await T('touchMove',q['x']+40+(m['x']+80-q['x']-40)*s/12,q['y']+15+(m['y']-4-q['y']-15)*s/12)
     await T('touchEnd',0,0); await i.wait_for_timeout(400); r=await i.evaluate(R); ok(['Der Keller','Mila, die Magd'] in [s[:2] for s in r[0][1]],'iPad: Karte mit dem Finger gezogen'); await i.screenshot(path=B+'ipad.png')
     ok(await i.evaluate("document.documentElement.scrollWidth<=innerWidth"),'iPad kein Querscroll'); ok(not err,'keine Programmfehler '+str(err)); await b.close()
 asyncio.run(main()); print('Fehler Hände:',n); raise SystemExit(n>0)

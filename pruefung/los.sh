@@ -9,6 +9,7 @@ python3 "$hier/server.py" "$T/app" & dienst=$!
 trap 'kill $dienst' EXIT
 sleep 1; python3 "$hier/pruefung.py"
 python3 "$hier/haende.py"
+python3 "$hier/buendel.py"
 python3 "$hier/playmat.py"
 python3 "$hier/vorbereiten.py"
 
