@@ -1330,6 +1330,19 @@ body[data-hintergrund].session #hintergrund { display: none; }
 .phasenwahl [aria-pressed=true] { background: var(--haupt); color: var(--auf-haupt); border-color: var(--haupt); } .phasenwahl .phasenwechsel { background: var(--warnung); border: 2px solid var(--warnung-linie); font-weight: 650; }
 .gegner.nuransicht { border-style: dashed !important; } @media (pointer: coarse) { .phasenwahl button { min-height: 44px; } }
 
+/* Ordner in Sammlungen */
+.fachleiste { margin: 6px 0 4px; } .fachleiste.ordnet { position: sticky; top: 0; z-index: 3; padding: 8px 10px; background: var(--feld); border: 1px solid var(--haupt); border-radius: 10px; }
+.fachziele { margin-top: 8px; align-items: center; } .fachziele > span { flex: none; width: auto; max-width: 100%; } .fachziele select { max-width: 240px; min-height: 44px; }
+.fach { margin-top: 10px; border-radius: 10px; border: 1px solid transparent; } .fach.ziel { border-color: var(--haupt); background: color-mix(in srgb, var(--haupt) 14%, transparent); }
+.fachkopf { display: flex; align-items: center; gap: 8px; min-height: 44px; border-bottom: 1px solid var(--linie); } .fachkopf small { color: var(--leise); } .lose > .fachkopf { padding-left: 4px; color: var(--leise); }
+.fachfalte { flex: 1; justify-content: flex-start; gap: 8px; min-height: 44px; padding: 2px 4px; border: 0; background: none; text-align: left; font-size: 19px; } .fachkopf:has(.fachname) .fachfalte { flex: none; min-width: 44px; }
+.fachfalte i { font-style: normal; width: 14px; } .fachplus { min-width: 44px; min-height: 44px; padding: 0; border: 0; background: none; font-size: 22px; }
+.fachname { flex: 1; min-width: 80px; min-height: 44px; font-weight: 650; } .fachkopf .rueckt { min-width: 44px; min-height: 44px; }
+.fach > .nichts { margin: 8px 6px; } .fach .listen { margin: 4px 0 2px; }
+.listentitel:has(.sammlungsname) { display: flex; gap: 12px; align-items: center; } .sammlungsname { flex: 1; min-width: 0; max-width: 560px; font-size: 24px; font-weight: 650; min-height: 48px; }
+.fachwahl .bezug { width: 100%; } .neukarte > input { width: 100%; min-height: 44px; margin: 8px 0; } .fachwahl .frage { margin: 8px 0 4px; }
+.fachorte li { display: flex; align-items: center; justify-content: space-between; gap: 8px; } .fachorte .leise { text-align: left; } select:is([data-k=insfach], [data-k=andere]) { font: inherit; font-size: 16px; min-height: 44px; padding: 4px 10px; color: var(--tinte); background: var(--feld); border: 1px solid var(--linie); border-radius: 8px; } select[data-k=insfach] { width: 100%; }
+
 /* Kampf zugeklappt: eine Zeile je Gegner, gezählt wird trotzdem */
 .gzeile[data-key] { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(130px, 1.1fr) minmax(120px, 1.2fr) minmax(0, 2.4fr) minmax(0, 1.4fr); gap: 2px 12px; align-items: center; padding: 2px 8px; border: 1px solid var(--linie); background: var(--blatt); font-weight: 400; }
 .gzeile[data-key] .gname { justify-content: flex-start; text-align: left; border: 0; background: none; padding: 4px 0; line-height: 1.2; }

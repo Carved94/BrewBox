@@ -35,6 +35,7 @@ Alle Farben stehen als Variablen oben in `css/brewbox.css`.
 26. **Was die Spieler sehen, ist immer eine ausdrückliche Handlung.** Gezeigt wird nur Freigegebenes, und am Tisch steht, was gerade zu sehen ist.
 27. **Der zweite Monitor bleibt ruhig.** Ein Fenster zeichnet nur neu, wenn sich etwas geändert hat, das es zeigt. Ein Tipp am Tisch lässt den Kasten nie blitzen.
 28. **Antippen zeigt, es versetzt nicht.** Im Beziehungsnetz öffnet ein Tipp rechts die Kurzakte, das Netz bleibt stehen. Umbauen ist immer ein eigener Knopf.
+29. **Aufräumen ändert keine Akte.** Ordner und eigene Sammlungen sind Listen von Verweisen. Auflösen oder Löschen nimmt nie einen Eintrag mit. Ordner haben eine Ebene, die Ebene darüber ist die Sammlung.
 
 ## Beziehungen und Zeit
 

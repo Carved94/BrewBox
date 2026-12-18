@@ -30,6 +30,7 @@ import { karten } from './jetzt.js';
 import { istRegelwerk } from './regeln.js';
 import { ANREDEN } from './vorbereiten.js';
 import { artband } from './legende.js';
+import { ordnerPfad, sammlungen } from './sammlung.js';
 
 const SAMMLUNGEN = [
   ['sc', 'Die Gruppe', ['sc']], ['person', 'Personen', ['person']], ['fraktion', 'Fraktionen', ['fraktion']], ['plot', 'Plots und Geheimnisse', ['plot']], ['lore', 'Lore', ['lore']],
@@ -73,7 +74,7 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
     if (decodeURIComponent(location.hash) !== neu) {
       if (ersetze) history.replaceState({ ...history.state }, '', neu);
       else history.pushState({ tiefe: tiefe() + 1, von: titelVon(hier) }, '', neu);
-      verbindet = null; aendert = false; stapelName = false; ganz.clear();
+      verbindet = null; aendert = false; stapelName = false; ganz.clear(); dieSammlungen.verlasse();
       mitte.scrollTop = 0; rechts.scrollTop = 0; blende = true;
     }
     suche.value = '';
@@ -86,7 +87,7 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
     if (w !== welt && !istRegelwerk(pfad)) waehleWelt(w);
     return gehe('akte', pfad);
   };
-  const titelVon = (z) => (z.was === 'geschichte' ? 'Geschichte' : istUhr(z.was) ? 'Weltenuhr' : z.was === 'netz' ? (da.get(z.wert)?.art === 'netz' ? da.get(z.wert).name : 'Beziehungsnetz') : z.was === 'akte' ? da.get(z.wert)?.name ?? 'Akte' : SAMMLUNGEN.find(([k]) => k === z.wert)?.[1] ?? REGELNAMEN[z.wert] ?? { netz: 'Beziehungsnetz', alle: 'Alle Einträge', jetzt: 'Passend zum Tisch', spieler: 'Für Spieler', druck: 'Drucken', review: 'Review', eingang: 'Eingang', korb: 'Papierkorb', zwei: 'Zwei Fassungen' }[z.wert] ?? 'Zurück');
+  const titelVon = (z) => (z.was === 'geschichte' ? 'Geschichte' : istUhr(z.was) ? 'Weltenuhr' : z.was === 'netz' ? (da.get(z.wert)?.art === 'netz' ? da.get(z.wert).name : 'Beziehungsnetz') : z.was === 'akte' || z.was === 'eigene' ? da.get(z.wert)?.name ?? 'Akte' : SAMMLUNGEN.find(([k]) => k === z.wert)?.[1] ?? REGELNAMEN[z.wert] ?? { netz: 'Beziehungsnetz', alle: 'Alle Einträge', jetzt: 'Passend zum Tisch', spieler: 'Für Spieler', druck: 'Drucken', review: 'Review', eingang: 'Eingang', korb: 'Papierkorb', zwei: 'Zwei Fassungen' }[z.wert] ?? 'Zurück');
   addEventListener('popstate', async () => { await sichere(); verbindet = null; aendert = false; stapelName = false; suche.value = ''; zeige(); });
 
   // ---- Bestand lesen ----
@@ -198,14 +199,15 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
       const oben = mitte.scrollTop;
       mitte.dataset.art = e?.art ?? '';
       mitte.id = 'mitte';
-      const inhalt = akte ? await zeigeAkte() : sucht ? zeigeTreffer(sucht) : istUhr(z.was) ? [z.was === 'uhr' && !eingebettet ? dieStimmung.kopf() : null, ...await dieUhr.zeige(z.was, lebende())].filter(Boolean) : z.wert === 'eingang' ? zeigeEingang() : z.wert === 'jetzt' ? await zeigeJetzt() : z.wert in REGELNAMEN ? regelwerk.liste(z.wert) : zeigeSammlung(z.wert);
+      const inhalt = akte ? await zeigeAkte() : sucht ? zeigeTreffer(sucht) : istUhr(z.was) ? [z.was === 'uhr' && !eingebettet ? dieStimmung.kopf() : null, ...await dieUhr.zeige(z.was, lebende())].filter(Boolean) : z.was === 'eigene' ? dieSammlungen.seite(z.wert) : z.wert === 'eingang' ? zeigeEingang() : z.wert === 'jetzt' ? await zeigeJetzt() : z.wert in REGELNAMEN ? regelwerk.liste(z.wert) : zeigeSammlung(z.wert);
       // Im Eingang bleibt das Schreibfeld stehen, nur die Liste darunter wird neu. Sonst risse jeder Abgleich den Strich heraus.
       // Dasselbe gilt für den Namen eines neuen Pins auf der Karte.
-      const tippt = document.activeElement, gleicheKarte = (mitte.contains(tippt) && tippt.closest('.titelfeld, .quellenfeld:has(input:focus)')?.dataset.pfad === (e?.pfad ?? '')) || (akte && regelwerk.tippt(e.pfad)) || tippt?.closest?.('.neuerpin') && inhalt?.some((n) => n.contains(tippt));
+      const tippt = document.activeElement, gleicheKarte = (mitte.contains(tippt) && tippt.closest('.titelfeld, .quellenfeld:has(input:focus)')?.dataset.pfad === (e?.pfad ?? '')) || (akte && regelwerk.tippt(e.pfad)) || tippt?.closest?.('.neuerpin') && inhalt?.some((n) => n.contains(tippt)) || tippt?.matches?.('.fachname, .sammlungsname') && mitte.contains(tippt);
       if (inhalt && !gleicheKarte && (!schreibt || schreibt.pfad !== e?.pfad)) mitte.replaceChildren(...inhalt);
       mitte.scrollTop = oben;
     } else if (e.konflikt) zeigeKonflikt();
     if (blende) { blende = false; mitte.classList.remove('kommt-neu'); void mitte.offsetWidth; mitte.classList.add('kommt-neu'); }
+    dieSammlungen.nachZeichnen(mitte);
     if (akte) await zeigeRechts(); else rechts.replaceChildren();
     if (fokus && document.activeElement === document.body) wurzel.querySelector(`[data-k="${CSS.escape(fokus)}"]`)?.focus({ preventScroll: true });
     if (namenNeu && akte) { namenNeu = false; $('#name')?.focus(); $('#name')?.select(); }
@@ -256,6 +258,7 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
     quellen: () => {
       const gut = (x) => x && !x.tot && ['person', 'sc', 'fraktion', 'ort', 'plot'].includes(x.art), aus = (xs) => [...new Set(xs.filter(gut).map((x) => x.pfad))];
       return [...liste.filter((h) => h.art === 'hand' && !h.tot && !h.felder.archiv).sort(nachName).map((h) => { const k = spaltenAus(h.roh).flat().map((p) => da.get(p)).filter(Boolean); return { name: `Stapel: ${h.name}`, pfade: aus([...k, ...k.filter((x) => x.art === 'szene' || x.art === 'skript').flatMap((x) => wer(x.text))]) }; }),
+        ...eigeneSammlungen().map((s) => ({ name: `Sammlung: ${s.name}`, pfade: aus(dieSammlungen.faecher(s.pfad).flatMap((y) => y.drin).map((p) => da.get(p))) })),
         ...lebende().filter((x) => x.art === 'plot').sort(nachName).map((x) => ({ name: `Plot: ${x.name}`, pfade: aus([x, ...wer(x.text), ...x.verbindungen.map((v) => da.get(v.ziel)), ...lebende().filter((y) => y.verbindungen.some((v) => v.ziel === x.pfad))]) })),
         ...lebende().filter((x) => x.art === 'ort').sort(nachName).map((x) => { const b = bereich(x.pfad); return { name: `Ort: ${x.kurz}`, pfade: aus(lebende().filter((y) => y.art === 'person' && b.has(y.felder.ort))) }; })].filter((q) => q.pfade.length);
     },
@@ -285,6 +288,9 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
   const traegtBanner = (x) => !eingebettet && !!x.felder.bild && x.art !== 'landkarte' && !istRegelwerk(x.pfad) && !INTERN.has(x.art);
   const regelwerk = regelakte({ da: () => da, welt: () => welt, oeffne: (p) => oeffne(p), gehe: (was, wert) => gehe(was, wert), zeige: () => zeige() });
   let zeitKurz = '', stehtAn = 0;
+  const eigeneSammlungen = () => liste.filter((x) => x.art === 'sammlung' && !x.tot && !x.felder.von).sort(nachName);
+  const dieSammlungen = sammlungen({ welt: () => welt, da: (p) => da.get(p), eigene: eigeneSammlungen, alle: () => [...lebende(), ...regeln.filter((x) => !x.tot)], gehe: (was, wert) => gehe(was, wert), zeige: () => zeige(), treffer: (x) => treffer(x, hier.was === 'sammlung' && SAMMLUNGEN.find(([k]) => k === hier.wert)?.[2].length === 1 ? unterzeile(x).split(' · ').slice(1).join(' · ') : undefined), eingebaut: SAMMLUNGEN,
+    anlegbar: ['notiz', 'plot', 'person', 'ort', 'fraktion', 'lore', 'szene'] });
   const interne = (art) => liste.filter((x) => x.art === art && !x.tot).map((x) => ({ pfad: x.pfad, roh: x.roh, name: x.name }));
   const review = reviewansicht({ oeffne: (p) => oeffne(p), gehe: () => gehe('sammlung', 'review'), name: () => welten.get(welt)?.titel ?? '', eingang: () => lebende().filter(imEingang).length, zumEingang: () => gehe('sammlung', 'eingang'), zeige: () => zeige(), welt: () => welt, alle: () => [...lebende(), ...regeln.filter((x) => !x.tot)], da: (p) => (da.get(p)?.tot ? null : da.get(p) ?? null), vorschlaege: () => interne('vorschlag'), freie: () => interne('auftrag') });
   // Ein Vermerk in der Akte, damit sie später sagen kann: seit dem Druck geändert. Das Regelwerk bleibt, wie es ist.
@@ -327,6 +333,7 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
       gruppen: [
         { k: 'orte', name: 'Orte', inhalt: [wurzeln.length ? el('ul', { className: 'baum' }, ...wurzeln.map((o) => knoten(o, 0, new Set()))) : el('p', { className: 'nichts' }, 'Noch kein Ort.')] },
         { k: 'sammlungen', name: 'Sammlungen', zeilen: [...SAMMLUNGEN.map(([k, name, arten]) => zeile(k, name, arten[0], lebende().filter((x) => arten.includes(x.art)).length)), zeile('encounter', 'Encounter', 'encounter', regelwerk.zahl('encounter')), zeile('beute', 'Beute', 'beute', regelwerk.beutezahl()), zeile('alle', 'Alle Einträge', 'alle', lebende().length, {})] },
+        { k: 'eigene', name: 'Eigene Sammlungen', zeilen: [...eigeneSammlungen().map((s) => eigen(`eigene:${s.pfad}`, s.name, 'sammlung', dieSammlungen.anzahl(s.pfad), z.was === 'eigene' && z.wert === s.pfad, () => gehe('eigene', s.pfad))), eigen('sammlungneu', '+ Neue Sammlung', 'sammlung', null, false, () => dieSammlungen.neueSammlung())] },
         { k: 'ueberblick', name: 'Überblick', zeilen: [eigen('geschichte', 'Geschichte', 'geschichte', lebende().filter((x) => x.art === 'geschichte').length, z.was === 'geschichte', () => gehe('geschichte', '')),
           eigen('sammlung:netz', 'Beziehungsnetz', 'netz', null, (z.was === 'netz' && da.get(z.wert)?.art !== 'netz') || (z.was === 'sammlung' && z.wert === 'netz'), () => gehe('sammlung', 'netz')),
           ...eigeneNetze().map((n) => eigen(`netz:${n.pfad}`, n.name, 'netz', null, z.was === 'netz' && z.wert === n.pfad, () => gehe('netz', n.pfad), 'unter')), zeile('jetzt', 'Passend zum Tisch', 'jetzt')] },
@@ -375,8 +382,8 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
     });
     const leer = { eingang: 'Der Eingang ist leer. Hier landen Notizen, die noch zu nichts gehören. Ordnest du eine zu, verschwindet sie von hier.', korb: 'Der Papierkorb ist leer.' }[k] ?? 'Noch nichts da. Leg oben mit „+ Neu“ los.';
     const geheimes = k === 'plot' || k === 'lore' ? lebende().filter((x) => istThema(x.art) === (k === 'lore')).flatMap((x) => geheimnisse(feldWert(x.roh, 'seite:Geheimnisse')).map((g) => ({ ...g, x }))).sort((a, b) => a.enthuellt - b.enthuellt || deutsch(a.x.name, b.x.name)) : [];
-    return [el('h1', { className: 'listentitel' }, name, el('small', {}, hier.length === gesamt ? `${gesamt}` : `${hier.length} von ${gesamt}`)), k === 'lore' ? leitfaden(gesamt) : null, ...filterzeilen,
-      hier.length ? el('div', { className: 'listen', id: 'liste' }, ...hier.map((x) => treffer(x, arten?.length === 1 ? unterzeile(x).split(' · ').slice(1).join(' · ') : undefined))) : el('p', { className: 'nichts' }, leer),
+    return [el('h1', { className: 'listentitel' }, name, el('small', {}, hier.length === gesamt ? `${gesamt}` : `${hier.length} von ${gesamt}`)), k === 'lore' ? leitfaden(gesamt) : null, arten && gesamt ? dieSammlungen.leiste(ordnerPfad(welt, k), dieSammlungen.faecher(ordnerPfad(welt, k)), hier) : null, ...filterzeilen,
+      hier.length || (arten && gesamt) ? el('div', { id: 'liste' }, ...(arten ? dieSammlungen.fachliste(ordnerPfad(welt, k), hier, hier.length !== gesamt) : [el('div', { className: 'listen' }, ...hier.map((x) => treffer(x)))])) : el('p', { className: 'nichts' }, leer),
       ...(geheimes.length ? [el('h1', { className: 'listentitel' }, k === 'lore' ? 'Häppchen' : 'Geheimnisse', el('small', {}, `${geheimes.filter((g) => !g.enthuellt).length} offen`)),
         el('div', { className: 'listen breit' }, ...geheimes.map((g) => treffer(g.x, `${g.enthuellt ? 'Enthüllt: ' : ''}${ohneZeichen(g.text)}`)))] : [])].filter(Boolean);
   }
@@ -917,6 +924,7 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
         f.querySelector('input').focus();
       } }, '+ Verbinden'),
       ['person', 'sc', 'ort', 'fraktion', 'plot'].includes(x.art) && !verbindet ? el('button', { className: 'plus imnetz', 'data-k': 'imnetz', onclick: () => gehe('netz', x.pfad) }, 'Im Netz zeigen') : null,
+      ...(istRegelwerk(x.pfad) ? [] : dieSammlungen.block(x)),
       el('hr'), el('h2', {}, 'Liegt bereit für'),
       bereit.length ? el('ul', { className: 'bereit' }, ...bereit.map((t) => el('li', {}, t))) : el('p', { className: 'frage' }, 'Liegt in keinem Stapel.'),
       ...(regelwerk.kennt(x.art) ? [] : [el('hr'), el('h2', {}, 'Fehlt noch'),
@@ -1016,5 +1024,5 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
     if (ev.key === 'Escape') { if (!neuliste.hidden) { neuZu(); neu.focus(); } else if (ev.target === suche && suche.value) { suche.value = ''; zeige(); } else klappeZu(); }
     if (ev.key === 'Enter' && ev.target === suche && suche.value.trim()) mitte.querySelector('.treffer')?.click();
   });
-  return { zeige, oeffne, sichere, lade, welt: () => welt };
+  return { zeige, oeffne, sichere, lade, welt: () => welt, fallen: (fach, pfad) => dieSammlungen.fallen(fach, pfad) };
 }

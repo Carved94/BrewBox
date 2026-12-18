@@ -193,6 +193,12 @@ export async function abgleichen({ sofort = false } = {}) {
 
 /** Was beim Ändern mitgeschrieben wird: basis ist der letzte Stand, den auch GitHub kennt. Damit lassen sich zwei Fassungen zusammenführen. */
 const frisch = (e) => ({ wartet: true, geaendert: Date.now(), ...(e?.wartet ? {} : { seit: Date.now(), basis: e?.sha ? e.text : undefined }) });
+/** Viele Dateien in einem Zug, ganz oder gar nicht. Gezeichnet wird danach nur einmal. */
+export async function speichereViele(paare) {
+  await aendereViele(paare.map(([pfad, text]) => [pfad, (e) => (e?.text === text ? undefined : { ...(e ?? { pfad }), text, ...frisch(e) })]));
+  melden({ art: 'eintraege' });
+  bald();
+}
 export async function speichere(pfad, text) {
   let anders = false;
   await aendere(pfad, (e) => {

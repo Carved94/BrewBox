@@ -29,10 +29,11 @@ export const ARTEN = {
   vorschlag: { name: 'Vorschlag', familie: 'spiel', bild: 'M4 5h16v11H9l-5 4z' },
   stimmung: { name: 'Stimmung', familie: 'spiel', bild: 'M12 3a9 9 0 1 0 0 18q2 0 1-3t2-3h3q3 0 3-4-1-8-9-8M8 10h.1M12 7h.1M16 9h.1' },
   kartenstil: { name: 'Kartenentwurf', familie: 'spiel', bild: 'M5 3h14v18H5zM8 6h8v7H8zM8 16h8M8 18.500h5' },
+  sammlung: { name: 'Sammlung', familie: 'spiel', bild: 'M3 6h7l2 3h9v11H3z' },
   abend: { name: 'Abend', familie: 'spiel', bild: 'M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9' },
 };
 /** Arbeitsdateien des Programms. Sie stehen in keiner Liste und keiner Suche. */
-export const INTERN = new Set(['hand', 'playmat', 'netz', 'abend', 'zeit', 'beute', 'auftrag', 'vorschlag', 'stimmung', 'kartenstil']);
+export const INTERN = new Set(['hand', 'playmat', 'netz', 'abend', 'zeit', 'beute', 'auftrag', 'vorschlag', 'stimmung', 'kartenstil', 'sammlung']);
 
 export function lies(text) {
   const t = text.replace(/\r\n/g, '\n');

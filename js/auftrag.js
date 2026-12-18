@@ -1,7 +1,7 @@
 // Review: der Ort für alles Unfertige. Vorgemerktes steht als „auftrag: …“ in der Akte, Entwürfe als „status: entwurf“.
 // Eine überarbeitete Fassung, egal von wem, liegt als Vorschlag daneben (welt/vorschlag/name.md). Übernommen wird nur, was Daniel antippt, Feld für Feld.
 import { hole } from './speicher.js';
-import { speichere } from './abgleich.js';
+import { speichere, speichereViele } from './abgleich.js';
 import { ARTEN, artVon, lies, schreibe, symbol, el } from './eintrag.js';
 import { felderVon, setzeFeld } from './akte.js';
 import { inKorb, neuerPfad } from './haende.js';
@@ -69,6 +69,10 @@ export function review(f) {
     form.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); zu(); } });
     return form;
   }
+  /** Viele neue Akten auf einmal, etwa nach einem Umzug. Ein Schritt, also auch mit einem Tipp zurück. */
+  async function alleAnlegen(neue) {
+    await tue([...neue.map(([y]) => y.pfad)], () => speichereViele(neue.flatMap(([y, v]) => { const l = lies(v.neu), w = lies(y.roh); delete l.felder.auftrag; w.felder.papierkorb = new Date().toLocaleDateString('sv'); return [[v.ziel, schreibe(l)], [y.pfad, schreibe(w)]]; })), () => neue.map(([, v]) => v.ziel));
+  }
   async function uebernimm(y, v, felder) {
     const neuer = !f.da(v.ziel);
     await tue([y.pfad, v.ziel], async () => {
@@ -85,7 +89,7 @@ export function review(f) {
     const v = vorschlagAus(y.roh), x = f.da(v.ziel), neuer = !x, us = neuer ? [] : unterschiede(v, x.roh), aus = weg.get(y.pfad) ?? new Set(us.filter((u) => u.jetzt !== u.alt).map((u) => u.k)), art = artVon(lies(neuer ? v.neu : x.roh).felder), name = neuer ? lies(v.neu).felder.name : x.name;
     const an = us.filter((u) => !aus.has(u.k)), um = (k) => { aus.has(k) ? aus.delete(k) : aus.add(k); weg.set(y.pfad, aus); f.zeige(); };
     return el('article', { className: 'vorschlag', 'data-pfad': y.pfad }, el('h3', {}, el('button', { className: 'bezug', 'data-art': art, disabled: neuer, onclick: () => f.oeffne(v.ziel) }, symbol(art), el('span', {}, name, el('small', {}, neuer ? `Neu: ${ARTEN[art].name}` : v.auftrag)))), v.grund ? el('p', {}, v.grund) : null,
-      ...(neuer ? [el('div', { className: 'neufassung wert' }, ...alsElemente(lies(v.neu).text))] : us.map((u) => el('section', { className: `aenderung${aus.has(u.k) ? ' aus' : ''}` }, el('div', { className: 'aenderungskopf' }, el('h4', {}, u.name), el('button', { 'aria-pressed': String(!aus.has(u.k)), 'data-k': `uv:${y.pfad}:${u.k}`, onclick: () => um(u.k) }, aus.has(u.k) ? 'bleibt wie es ist' : 'übernehmen')),
+      ...(neuer ? [art === 'sammlung' ? el('p', { className: 'frage' }, `Ordner: ${v.neu.split('\n').filter((z) => z.startsWith('## ')).map((z) => z.slice(3)).join(', ') || 'keine'}. Einträge: ${v.neu.split('\n').filter((z) => z.startsWith('- ')).length}.`) : el('div', { className: 'neufassung wert' }, ...alsElemente(lies(v.neu).text))] : us.map((u) => el('section', { className: `aenderung${aus.has(u.k) ? ' aus' : ''}` }, el('div', { className: 'aenderungskopf' }, el('h4', {}, u.name), el('button', { 'aria-pressed': String(!aus.has(u.k)), 'data-k': `uv:${y.pfad}:${u.k}`, onclick: () => um(u.k) }, aus.has(u.k) ? 'bleibt wie es ist' : 'übernehmen')),
         u.jetzt !== u.alt ? el('p', { className: 'hinweis' }, 'Das hast du inzwischen selbst geändert. Verglichen wird mit deiner Fassung.') : null,
         el('p', { className: 'vergleich' }, ...vergleiche(u.jetzt, u.neu).map(([s, t]) => (s === '=' ? t : el(s === '-' ? 'del' : 'ins', {}, t))))))),
       neuer || us.length ? null : el('p', { className: 'frage' }, 'Es gibt nichts mehr zu ändern, deine Akte ist schon so.'),
@@ -100,7 +104,7 @@ export function review(f) {
     wurzel, block,
     zahl: () => offene().length + f.freie().length + f.vorschlaege().length, vorschlaege: () => f.vorschlaege().length,
     zeige() {
-      const o = offene(), fr = f.freie(), vs = f.vorschlaege(), ein = f.eingang(), roh = f.alle().filter((x) => unfertig(x) && !x.felder.auftrag), nachArt = new Map();
+      const o = offene(), fr = f.freie(), vs = f.vorschlaege(), ein = f.eingang(), neue = vs.map((y) => [y, vorschlagAus(y.roh)]).filter(([, v]) => !f.da(v.ziel)), roh = f.alle().filter((x) => unfertig(x) && !x.felder.auftrag), nachArt = new Map();
       for (const x of roh) nachArt.set(x.art, [...(nachArt.get(x.art) ?? []), x]);
       const punkt = (x, klein, ...knoepfe) => el('li', {}, el('button', { className: 'bezug', 'data-art': x.art, onclick: () => f.oeffne(x.pfad) }, symbol(x.art), el('span', {}, x.name, klein ? el('small', {}, klein) : null)), ...knoepfe);
       const luecken = (x) => { const l = felderVon(x.roh).filter((y) => y.fehlt && !y.wert).map((y) => y.fehltName ?? y.name ?? y.gruppe); return l.length ? `fehlt: ${l.slice(0, 3).join(', ')}${l.length > 3 ? ` und ${l.length - 3} mehr` : ''}` : 'alles ausgefüllt'; };
@@ -108,7 +112,7 @@ export function review(f) {
       kopf.replaceChildren(el('h1', { className: 'listentitel' }, 'Review'), el('p', { className: 'frage' }, 'Hier liegt alles, woran noch zu arbeiten ist. Vormerken kannst du in jeder Akte rechts unter „Zum Review …“.'));
       const tippt = document.activeElement === frei && [frei.selectionStart, frei.selectionEnd]; // der Abgleich darf den Strich nicht aus dem Feld reißen
       liste.replaceChildren(...[ein ? el('button', { className: 'eingangzeile', 'data-k': 'zumeingang', onclick: f.zumEingang }, `${ein} ${ein === 1 ? 'Notiz wartet' : 'Notizen warten'} im Eingang aufs Einsortieren ›`) : null,
-        vs.length ? el('h3', {}, `Vorschläge (${vs.length})`) : null, ...vs.map(vorschlag), el('h3', {}, `Zu bearbeiten (${o.length + fr.length})`),
+        vs.length ? el('h3', {}, `Vorschläge (${vs.length})`) : null, neue.length > 2 ? el('button', { className: 'haupt', 'data-k': 'alleneuen', onclick: () => alleAnlegen(neue) }, `Alle ${neue.length} neuen anlegen`) : null, ...vs.map(vorschlag), el('h3', {}, `Zu bearbeiten (${o.length + fr.length})`),
         o.length + fr.length ? el('ul', { className: 'beuteliste' }, ...o.map((x) => punkt(x, x.felder.auftrag, el('button', { className: 'leise', 'data-k': `erledigt:${x.pfad}`, onclick: () => setzeAuftrag(x.pfad, '') }, 'Erledigt'))), ...fr.map((x) => el('li', {}, el('span', {}, x.name), el('button', { className: 'leise', 'data-k': `erledigt:${x.pfad}`, onclick: () => tue([x.pfad], () => inKorb(x.pfad)) }, 'Erledigt')))) : el('p', { className: 'frage' }, 'Nichts vorgemerkt.'),
         freiform, o.length + fr.length ? el('div', { className: 'chips' }, el('button', { 'data-k': 'listekopieren', onclick: async () => { const t = alsText(); try { await navigator.clipboard.writeText(t); meldung.textContent = 'Liste kopiert.'; } catch { meldung.textContent = t; } } }, 'Als Liste kopieren')) : null, meldung,
         el('h3', {}, `Unfertig (${roh.length})`), roh.length ? el('p', { className: 'frage' }, 'Neue Akten gelten als Entwurf, bis du sie als fertig merkst.') : el('p', { className: 'frage' }, 'Keine Entwürfe.'),

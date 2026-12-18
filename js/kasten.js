@@ -86,11 +86,14 @@ document.querySelectorAll('[data-modus]').forEach((b) => b.addEventListener('cli
 $('#suche').addEventListener('input', () => (modus() === 'session' ? zeigeListe() : bau.zeige()));
 
 // Treffer auf einen geschlossenen Stapel oder eine Hand ziehen
+const fachBei = (x, y) => document.elementsFromPoint(x, y).map((e) => e.closest('.fach:not(.geist *)')).find(Boolean) ?? null;
+const markiereFach = (s) => { document.querySelectorAll('.fach.ziel').forEach((z) => z !== s && z.classList.remove('ziel')); s?.classList.add('ziel'); };
 ziehbar($('main'), '.treffer:not([data-art=hand])', {
-  bewege: (x, y) => { const s = stapelBei(x, y); markiere(s); brett.markiere(s ? null : brett.spalteBei(x, y)); },
+  bewege: (x, y) => { const s = stapelBei(x, y); markiere(s); brett.markiere(s ? null : brett.spalteBei(x, y)); markiereFach(s ? null : fachBei(x, y)); },
   ende: async (gilt, x, y, ding) => {
-    const hand = (stapelBei(x, y) ?? brett.spalteBei(x, y))?.dataset.pfad, pfad = ding.dataset.pfad;
-    markiere(null);
+    const hand = (stapelBei(x, y) ?? brett.spalteBei(x, y))?.dataset.pfad, pfad = ding.dataset.pfad, fach = hand ? null : fachBei(x, y);
+    markiere(null); markiereFach(null);
+    if (gilt && fach && fach !== ding.closest('.fach')) return bau.fallen(fach, pfad);
     brett.markiere(null);
     if (!gilt || !hand) return;
     const karten = auswahl.has(pfad) ? [...auswahl] : [pfad]; // gehört sie zur Auswahl, kommt die ganze Auswahl mit
