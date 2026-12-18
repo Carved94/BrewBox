@@ -31,6 +31,9 @@ function rueck(k, s, um) {
   if (s.genau === 'monat') { const n = s.jahr * k.monate.length + s.monat + Math.round(um * k.monate.length); return { ...s, jahr: Math.floor(n / k.monate.length), monat: mod(n, k.monate.length) }; }
   return ausAbTag(k, abTag(k, s) + Math.round(um * jahrLang(k)));
 }
+// In Listen steht Vergangenes in der Reihenfolge, in der es geschah, hinter allem anderen. Ohne Zeitpunkt zuletzt.
+const rangZeit = (x) => (x.art !== 'geschichte' ? -Infinity : /^-?\d/.test(x.felder.von ?? '') ? x.felder.von.split('/').map(Number).reduce((s, n, i) => s + (i ? n / 100 ** i : n), 0) : Infinity);
+export const nachZeit = (a, b) => { const p = rangZeit(a), q = rangZeit(b); return p === q ? 0 : p < q ? -1 : 1; };
 export const lesbar = (k, s) => (s.genau === 'jahr' ? `Jahr ${s.jahr}` : `${s.genau === 'tag' ? `${s.tag}. ` : ''}${k.monate[s.monat].name} ${s.jahr}`);
 const kurz = (k, s) => (s.genau === 'jahr' ? String(s.jahr) : lesbar(k, s));
 /** Was im Feld steht, so wie man es wieder eintippen könnte. */
@@ -109,24 +112,34 @@ export function geschichte(f) {
   const dauer = (e) => { if (!e.bis || e.bis.genau !== 'jahr' || e.von.genau !== 'jahr') return ''; const n = e.bis.jahr - e.von.jahr; return n ? `${n} ${n === 1 ? 'Jahr' : 'Jahre'}` : ''; };
 
   // ---- Balkenansicht: s.ab ist das Jahr am linken Rand, s.z sind Bildpunkte je Jahr ----
-  const achse = el('div', { className: 'zlachse' }), baender = el('div', { className: 'zlbaender' }), inhalt = el('div', { className: 'zlinhalt' }), rolle = el('div', { className: 'zlrolle' }, inhalt), strich = el('div', { className: 'zljetzt' }, el('b', {}, 'heute')), geist = el('div', { className: 'zlgeist', hidden: true });
-  const rahmen = el('div', { className: 'zeitleiste', tabIndex: 0, role: 'group', 'aria-label': 'Zeitleiste. Ziehen verschiebt, Mausrad oder zwei Finger zoomen, Pfeiltasten und Plus und Minus gehen auch.' }, baender, achse, rolle, strich, geist);
+  const achse = el('div', { className: 'zlachse' }), baender = el('div', { className: 'zlbaender' }), inhalt = el('div', { className: 'zlinhalt' }), rolle = el('div', { className: 'zlrolle' }, inhalt), strich = el('div', { className: 'zljetzt' }, el('b', {}, 'heute')), geist = el('div', { className: 'zlgeist', hidden: true }), rand = el('div', { className: 'zlrand', title: 'Hier beginnt die Zeitleiste' }), schluss = el('div', { className: 'zlrand zlschluss' });
+  const rahmen = el('div', { className: 'zeitleiste', tabIndex: 0, role: 'group', 'aria-label': 'Zeitleiste. Ziehen verschiebt, Mausrad oder zwei Finger zoomen, Pfeiltasten und Plus und Minus gehen auch.' }, rand, schluss, baender, achse, rolle, strich, geist);
   const stift = document.createElement('canvas').getContext('2d'), breiten = new Map();
   const breite = (t) => { if (!breiten.has(t)) { stift.font = '600 16px "Source Sans 3", sans-serif'; breiten.set(t, stift.measureText(t).width); } return breiten.get(t); };
   const b = () => rahmen.clientWidth || 800;
   const zMax = () => jahrLang(k) * 70, zMin = () => 0.002;
   const sicht = () => alle.filter((e) => !aus.has(e.gruppe));
-  function passe(liste = [...alle, ...alter]) {
-    const h = jetztPunkt(k), p0 = Math.min(h, ...liste.map((e) => e.p0)), p1 = Math.max(h, ...liste.map((e) => e.p1)), spanne = Math.max(p1 - p0, liste.length > 1 ? 2 / jahrLang(k) : 100);
-    // Rechts ist mehr Luft, damit der Name des Letzten noch hineinpasst.
-    s = { z: Math.min(zMax(), Math.max(zMin(), (b() - 60) / (spanne * 1.22))), ab: 0 };
-    s.ab = p0 - 40 / s.z - (liste.length > 1 ? 0 : spanne);
+  // Die Leiste hat einen Anfang und ein Ende: vom festgelegten Beginn oder dem frühesten Eintrag bis heute oder zum letzten. Weiter lässt sie sich weder schieben noch zoomen.
+  const LINKS = 40, RECHTS = () => Math.min(b() * 0.3, 320);
+  function grenzen() {
+    const liste = [...alle, ...alter], h = jetztPunkt(k), p1 = Math.max(h, ...liste.map((e) => e.p1)), frueh = Math.min(h, ...liste.map((e) => e.p0)), fest = k.anfang == null ? Infinity : k.erster[2] + k.anfang;
+    const p0 = Math.min(fest, liste.length > 1 ? frueh : frueh - 100);
+    return [p0, Math.max(p1, p0 + 2 / jahrLang(k))];
   }
+  function halte() {
+    const [p0, p1] = grenzen();
+    s.z = Math.min(zMax(), Math.max(s.z, (b() - LINKS - RECHTS()) / (p1 - p0)));
+    s.ab = Math.max(p0 - LINKS / s.z, Math.min(s.ab, p1 + (RECHTS() - b()) / s.z));
+    return [p0, p1];
+  }
+  const passe = () => { s = { z: 0, ab: -Infinity }; halte(); }; // alles auf einen Blick
   function zoom(um, x = b() / 2) { const z = Math.min(zMax(), Math.max(zMin(), s.z * um)), p = s.ab + x / s.z; s = { z, ab: p - x / z }; male(); }
   let merkUhr = null;
   function male() {
     if (!rahmen.isConnected || rahmen.hidden || !k || !s) return;
-    const x = (p) => (p - s.ab) * s.z, w = b();
+    const [beginn, ende] = halte(), x = (p) => (p - s.ab) * s.z, w = b();
+    rand.hidden = x(beginn) <= 0; rand.style.width = `${Math.max(0, x(beginn))}px`;
+    schluss.hidden = x(ende) >= w; schluss.style.left = `${Math.max(0, x(ende))}px`;
     clearTimeout(merkUhr); merkUhr = setTimeout(() => lager(`brewbox-leiste-${welt}`, JSON.stringify(s)), 400);
     // Zeitalter als Flächen. Überschneiden sie sich, stehen ihre Namen untereinander.
     const enden = [];
@@ -143,26 +156,41 @@ export function geschichte(f) {
     }));
     const kopf = enden.length * 30;
     rahmen.style.setProperty('--kopf', `${kopf}px`);
-    maleAchse(x, w);
+    maleAchse(x, w, beginn, ende);
     const jetzt = x(jetztPunkt(k));
     strich.hidden = jetzt < 0 || jetzt > w; strich.style.left = `${jetzt}px`;
     // Je Gruppe eine Bahn. Gepackt wird über alles, nicht nur das Sichtbare, sonst spränge es beim Schieben.
-    let oben = 6;
-    const teile = [];
-    for (const g of gruppen().filter((y) => !aus.has(y))) {
-      const es = alle.filter((e) => e.gruppe === g), stuecke = [], gi = gruppen().indexOf(g);
+    // Passt nicht alles untereinander ins Bild, wird eng Liegendes großzügiger zu einer Zahl gebündelt. So sieht man jede Gruppe ohne zu scrollen.
+    const breiteVon = (t, e) => breite(t.e ? e.name : `${t.haufen.length} Ereignisse`) + 42;
+    function packe(eng) {
+      let oben = 6;
+      const bahnen = gruppen().filter((y) => !aus.has(y)).map((g) => {
+        const es = alle.filter((e) => e.gruppe === g), stuecke = [], enden_ = [], von = oben;
+        for (let i = 0; i < es.length; i++) { // drei und mehr Punkte fast auf derselben Stelle werden eine Zahl
+          let j = i;
+          while (es[j + 1] && es[j].pfad !== gewaehlt && es[j + 1].pfad !== gewaehlt && es[j].p0 === es[j].p1 && es[j + 1].p0 === es[j + 1].p1 && x(es[j + 1].p0) - x(es[j].p0) < eng) j++;
+          if (j - i > 2 || (eng > 14 && j > i)) { stuecke.push({ haufen: es.slice(i, j + 1) }); i = j; } else stuecke.push({ e: es[i] });
+        }
+        for (const t of stuecke) {
+          const e = t.e ?? t.haufen[0], l = x(e.p0), bb = t.e && e.p1 > e.p0 ? Math.max(6, (e.p1 - e.p0) * s.z) : 0, lb = breiteVon(t, e), r = l + (bb > lb ? bb : bb + lb);
+          t.reihe = enden_.findIndex((z) => z < l - 10);
+          if (t.reihe < 0) t.reihe = enden_.push(0) - 1;
+          enden_[t.reihe] = r;
+        }
+        oben += 26 + enden_.length * 38 + 12;
+        return { g, von, stuecke };
+      });
+      return { bahnen, oben };
+    }
+    const platz = rahmen.clientHeight - kopf - 34;
+    const pack = [14, 26, 44, 70, 110].reduce((da, eng) => (da.oben <= platz ? da : packe(eng)), { oben: Infinity }), gut = pack.oben <= platz ? pack : packe(26);
+    const teile = [], { bahnen, oben: hoehe } = gut;
+    for (const { g, von: oben, stuecke } of bahnen) {
+      const gi = gruppen().indexOf(g);
       teile.push(Object.assign(el('div', { className: 'zlgruppe' }, g), { style: `top:${oben}px` }));
-      for (let i = 0; i < es.length; i++) { // vier und mehr Punkte fast auf derselben Stelle werden eine Zahl
-        let j = i;
-        while (es[j + 1] && es[j].p0 === es[j].p1 && es[j + 1].p0 === es[j + 1].p1 && x(es[j + 1].p0) - x(es[j].p0) < 14) j++;
-        if (j - i > 2) { stuecke.push({ haufen: es.slice(i, j + 1) }); i = j; } else stuecke.push({ e: es[i] });
-      }
-      const reihen = [];
       for (const t of stuecke) {
-        const e = t.e ?? t.haufen[0], l = x(e.p0), text = t.e ? e.name : `${t.haufen.length} Ereignisse`, balken = t.e && e.p1 > e.p0, bb = balken ? Math.max(6, (e.p1 - e.p0) * s.z) : 0, lb = breite(text) + 42, drin = bb > lb, r = l + (drin ? bb : bb + lb);
-        let reihe = reihen.findIndex((z) => z < l - 10);
-        if (reihe < 0) reihe = reihen.push(0) - 1;
-        reihen[reihe] = r;
+        const e = t.e ?? t.haufen[0], l = x(e.p0), text = t.e ? e.name : `${t.haufen.length} Ereignisse`, balken = t.e && e.p1 > e.p0, bb = balken ? Math.max(6, (e.p1 - e.p0) * s.z) : 0, lb = breiteVon(t, e), drin = bb > lb, r = l + (drin ? bb : bb + lb);
+        const { reihe } = t;
         if (r < -40 || l > w + 40) continue;
         const n = el('button', { className: `zlding g${gi % 5}${balken ? ' balken_' : ''}${drin ? ' drin' : ''}${e.um ? ' ungefaehr' : ''}${t.haufen ? ' haufen' : ''}${e.kommt ? ' kommt_' : ''}${t.e && e.pfad === gewaehlt ? ' gewaehlt' : ''}`, 'data-k': `zl:${t.haufen ? 'h' : ''}${e.pfad}`, 'data-pfad': t.haufen ? '' : e.pfad, title: t.haufen ? t.haufen.slice(0, 12).map((y) => y.name).join('\n') : `${e.name}\n${wannText(e)}`, onclick: () => { if (t.haufen) naheran(t.haufen); else waehle(e.pfad); } },
           balken ? el('i', { className: 'zlbalken' }) : null, el('span', { className: 'zlmarke' }, t.haufen ? '⋯' : zeichen(e.zeichen)), el('span', { className: 'zlname' }, text));
@@ -171,15 +199,14 @@ export function geschichte(f) {
         if (balken) { n.firstChild.style.width = `${br - bl}px`; n.style.paddingLeft = `${drin ? Math.min(Math.max(0, 4 - bl), Math.max(0, br - bl - lb)) : br - bl + 4}px`; /* der Name bleibt im Bild oder steht hinter dem kurzen Balken */ }
         teile.push(n);
       }
-      oben += 26 + reihen.length * 38 + 12;
     }
     const fokus = document.activeElement?.dataset?.k, drin = rahmen.contains(document.activeElement);
-    inhalt.replaceChildren(...teile); inhalt.style.height = `${oben}px`;
+    inhalt.replaceChildren(...teile); inhalt.style.height = `${hoehe}px`;
     if (drin && fokus) rahmen.querySelector(`[data-k="${CSS.escape(fokus)}"]`)?.focus({ preventScroll: true });
     if (drin && !rahmen.contains(document.activeElement)) rahmen.focus({ preventScroll: true });
   }
-  function maleAchse(x, w) {
-    const lang = jahrLang(k), striche = [], jahr0 = Math.floor(s.ab), jahr1 = Math.ceil(s.ab + w / s.z), strichAn = (p, t, dick, l = x(p)) => { if (l < -120 || l > w) return; const n = el('span', { className: dick ? 'dick' : '' }, t); n.style.left = `${l}px`; striche.push(n); };
+  function maleAchse(x, w, beginn, ende) {
+    const lang = jahrLang(k), striche = [], jahr0 = Math.floor(s.ab), jahr1 = Math.ceil(s.ab + w / s.z), strichAn = (p, t, dick, l = x(p)) => { if (l < -120 || l > w || p > ende || (p < beginn && x(beginn) > l + 1)) return; const n = el('span', { className: dick ? 'dick' : '' }, t); n.style.left = `${l}px`; striche.push(n); };
     const tagpx = s.z / lang, monpx = s.z / k.monate.length;
     if (tagpx >= 9 || monpx >= 74) {
       const jeder = [1, 2, 5, 10].find((n) => n * tagpx >= 30) ?? 0;
@@ -338,13 +365,13 @@ export function geschichte(f) {
   function maleKopf() {
     const g = gruppen(), jahr = el('input', { type: 'number', inputMode: 'numeric', value: k.erster[2], 'aria-label': 'In welchem Jahr beginnt eure Geschichte?', 'data-k': 'zljahr', onchange: async () => { const n = Number.parseInt(jahr.value, 10); if (!Number.isFinite(n) || n === k.erster[2]) return; const um = n - k.erster[2]; if (s) s.ab += um; jahr.blur(); await speichereKalender(welt, { ...k, erster: [k.erster[0], k.erster[1], n] }); f.zeige(); } });
     const modus = (a, n) => el('button', { 'aria-pressed': String(ansicht === a), 'data-k': `zla:${a}`, onclick: () => { ansicht = a; setzt = false; lager('brewbox-geschichte', a); zeichne(); } }, n);
-    const fokus = document.activeElement === kopf.querySelector('[data-k=zljahr]');
-    if (fokus) return;
+    const anfang = el('input', { type: 'number', inputMode: 'numeric', value: k.anfang == null ? '' : k.erster[2] + k.anfang, placeholder: s || alle.length + alter.length ? String(Math.floor(grenzen()[0])) : '', title: 'Leer heißt: beim frühesten Eintrag. Liegt ein Eintrag noch davor, beginnt sie dort.', 'aria-label': 'In welchem Jahr beginnt die Zeitleiste?', 'data-k': 'zlanfang', onchange: async () => { const n = Number.parseInt(anfang.value, 10), neu = Number.isFinite(n) ? n - k.erster[2] : null; if (neu === k.anfang) return; anfang.blur(); await speichereKalender(welt, { ...k, anfang: neu }); s = null; f.zeige(); } });
+    if (['zljahr', 'zlanfang'].some((n) => document.activeElement === kopf.querySelector(`[data-k=${n}]`))) return;
     kopf.replaceChildren(...[el('div', { className: 'modus', role: 'group', 'aria-label': 'Darstellung' }, modus('balken', 'Zeitleiste'), modus('liste', 'Liste')),
       el('button', { className: 'haupt', 'data-k': 'zlneu', onclick: () => schreibe({}) }, '+ Eintragen'),
       ansicht === 'balken' && alle.length + alter.length ? el('button', { 'aria-pressed': String(setzt), className: setzt ? 'an' : '', 'data-k': 'zlsetzen', onclick: () => { setzt = !setzt; maleKopf(); } }, setzt ? 'Abbrechen' : 'Auf die Leiste zeichnen') : null,
       ansicht === 'balken' && alle.length + alter.length ? el('div', { className: 'zlzoom' }, el('button', { 'aria-label': 'Weiter weg', 'data-k': 'zlweg', onclick: () => zoom(1 / 1.6) }, '−'), el('button', { 'aria-label': 'Näher heran', 'data-k': 'zlnah', onclick: () => zoom(1.6) }, '+'), el('button', { 'data-k': 'zlalles', onclick: () => { passe(); male(); } }, 'Alles'), el('button', { 'data-k': 'zlheute', onclick: () => { const h = jetztPunkt(k); s.z = Math.max(s.z, jahrLang(k) * 2); s.ab = h - b() * 0.5 / s.z; male(); } }, 'Heute')) : null,
-      el('label', { className: 'zljahr' }, 'Eure Geschichte beginnt im Jahr', jahr),
+      ansicht === 'balken' ? el('label', { className: 'zljahr' }, 'Leiste ab Jahr', anfang) : null, el('label', { className: 'zljahr' }, 'Eure Geschichte beginnt im Jahr', jahr),
       g.length > 1 ? el('div', { className: 'chips zlgruppen', role: 'group', 'aria-label': 'Gruppen zeigen' }, ...g.map((n, i) => el('button', { 'aria-pressed': String(!aus.has(n)), 'data-k': `zg:${n}`, onclick: () => { aus.has(n) ? aus.delete(n) : aus.add(n); zeichne(); } }, el('i', { className: `g${i % 5}` }), n))) : null].filter(Boolean));
     rahmen.classList.toggle('setzt', setzt);
     tipps.hidden = ansicht !== 'balken' || !(alle.length + alter.length); tipps.textContent = setzt ? 'Antippen setzt einen Zeitpunkt, ziehen eine Dauer. Je näher du heranzoomst, desto genauer: Jahre, Monate, Tage.' : 'Ziehen verschiebt, Mausrad oder zwei Finger zoomen, von Jahrhunderten bis zum einzelnen Tag.';

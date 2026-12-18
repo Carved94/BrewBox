@@ -145,4 +145,4 @@ Nur in Skripten:
 
 Variante und Pegel gelten nur für den Abend, auf allen Geräten. Die offene Seite gilt je Gerät. Die Datei der Karte ändert sich dadurch nie.
 
-`welt/abend/jetzt.md` hält Tisch, Pegel, Varianten und Furcht. Treffen hier zwei Fassungen aufeinander, gilt je Stück die spätere Änderung. `welt/netz/plaetze.md` merkt sich festgehaltene Plätze im Netz, jede andere Datei dort ist ein eigenes Netz mit einer Liste von Einträgen. `welt/zeit/kalender.md` hält Tag, Tageszeit und alle Namen.
+`welt/abend/jetzt.md` hält Tisch, Pegel, Varianten und Furcht. Treffen hier zwei Fassungen aufeinander, gilt je Stück die spätere Änderung. `welt/netz/plaetze.md` merkt sich festgehaltene Plätze im Netz, jede andere Datei dort ist ein eigenes Netz mit einer Liste von Einträgen. `welt/zeit/kalender.md` hält Tag, Tageszeit und alle Namen. Mit `anfang: -954` beginnt die Zeitleiste so viele Jahre vor eurer Geschichte, ohne Angabe beim frühesten Eintrag. Weiter zurück oder über heute hinaus lässt sie sich nicht schieben.

@@ -20,9 +20,10 @@ export function kalenderAus(text) {
   const e = teile(f.erster).map(Number);
   k.stufe = Math.min(Math.max(0, ganz(f.stufe, 0)), k.zeiten.length - 1);
   k.erster = e.length === 3 && e.every(Number.isFinite) ? [e[0], Math.min(e[1], k.monate.length), e[2]] : [1, 1, 1];
+  k.anfang = ganz(f.anfang, null); // Wo die Zeitleiste beginnt: Jahre seit Beginn eurer Geschichte. Leer: beim frühesten Eintrag
   return k;
 }
-export const kalenderText = (k) => schreibe({ felder: { art: 'zeit', name: 'Kalender', tag: k.tag, stufe: k.stufe, tageszeiten: k.zeiten.join(' | '), woche: k.woche.join(' | '), monate: k.monate.map((m) => `${m.name} = ${m.tage}`).join(' | '), erster: k.erster.join(' | ') }, text: '' });
+export const kalenderText = (k) => schreibe({ felder: { art: 'zeit', name: 'Kalender', tag: k.tag, stufe: k.stufe, tageszeiten: k.zeiten.join(' | '), woche: k.woche.join(' | '), monate: k.monate.map((m) => `${m.name} = ${m.tage}`).join(' | '), erster: k.erster.join(' | '), ...(k.anfang == null ? {} : { anfang: k.anfang }) }, text: '' });
 
 export const punkt = (k, tag, stufe = 0) => tag * k.zeiten.length + stufe;
 export const ausPunkt = (k, p) => [Math.floor(p / k.zeiten.length), ((p % k.zeiten.length) + k.zeiten.length) % k.zeiten.length];

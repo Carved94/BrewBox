@@ -84,6 +84,16 @@ async def main():
     ok(len(zahl)==0,'solange geschrieben wird, geht nichts hoch'); ok(await repo_bis(lambda r:'Satz 0 1 2 3 4 5' in r[P+'till.md'],15) and len(zahl)==1,f'danach einmal: {len(zahl)}')
     await setze(g,P+'till.md','zeile:Will','Fische'); zahl.clear(); await jetzt(g); ok('Will: Fische' in repo()[P+'till.md'],'ein Tipp auf den Stand lädt sofort hoch')
     bremse[0]=True; await setze(g,P+'till.md','zeile:Will','Krebse'); await jetzt(g); ok(await bis(g,"document.querySelector('#stand').textContent.includes('GitHub bremst')"),'Bremse wird erklärt'); zahl.clear(); await jetzt(g); await jetzt(g); ok(len(zahl)==0,'und nicht weiter angeklopft'); bremse[0]=False; ok(await repo_bis(lambda r:'Krebse' in r[P+'till.md'],40),'danach geht es von selbst weiter'); await c3.close()
+    # ---- Die Antwort auf ein Hochladen geht verloren, gleich danach wird es zurückgenommen
+    verloren=[False]
+    async def schluckt(x):
+      async def api(r):
+        if verloren[0] and r.request.method=='PUT' and 'till.md' in r.request.url: verloren[0]=False; await r.fetch(); return await r.abort()
+        await r.continue_()
+      await x.route('http://127.0.0.1:8902/**',api)
+    c4,g=await geraet(1422,900,vor=schluckt,service_workers='block'); await g.wait_for_timeout(1500); vorher=repo()[P+'till.md']; verloren[0]=True
+    await g.evaluate("([p,a])=>Promise.all([import('./js/speicher.js'),import('./js/abgleich.js')]).then(async([s,m])=>{await m.speichere(p,a.replace('Krebse','Muscheln'));await m.abgleichen({sofort:true});await m.speichere(p,a);await m.abgleichen({sofort:true});})",[P+'till.md',vorher])
+    ok(not verloren[0] and await repo_bis(lambda r:r[P+'till.md']==vorher,15),'Antwort verloren: die jüngere eigene Fassung gilt'); ok(await g.evaluate("p=>import('./js/speicher.js').then(s=>s.hole(p)).then(e=>e.text)",P+'till.md')==vorher,'und bleibt auch hier stehen'); await c4.close()
     # ---- Nachtrag
     await t.evaluate("scrollTo(0,0)"); await t.click('#nachtragknopf'); await t.wait_for_selector('.nachkarte'); ok(await t.locator('.nachinhalt > textarea').count()==3 and await t.locator('.nachkarte[open]').count()==0,'Nachtrag: drei Fragen, Karten zugeklappt'); await t.fill('[data-k=nsteht]','- Der Leuchtturm ruft.'); await t.screenshot(path=B+'nachtrag.png'); await t.click('.nachfuss .haupt'); await t.click('.nachfuss .haupt'); ok(await repo_bis(lambda r:any(x.startswith(W+'protokoll/') and '## Was ansteht\n\n- Der Leuchtturm ruft.' in v for x,v in r.items())),'was ansteht, liegt im Protokoll')
     await k.click('[data-modus=session]'); ok(await bis(k,"document.querySelector('.stehtan')?.textContent.includes('Leuchtturm')"),'und beim nächsten Vorbereiten oben')

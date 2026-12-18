@@ -86,6 +86,8 @@ async function herunter() {
       schritte.push([pfad, (jetzt) => {
         if (!jetzt || !jetzt.wartet || jetzt.text === text) return { pfad, text, sha, wartet: false };
         if (istAbend(pfad)) { const m = mische(text, jetzt.text); return { pfad, text: m, sha, wartet: m !== text }; }
+        // Eine eigene Fassung, deren Antwort verloren ging (Seite neu geladen): keine fremde Änderung, die jüngere eigene gilt.
+        if (jetzt.gesendet?.includes(text)) return { ...jetzt, sha, basis: text, vorher: undefined, gesendet: undefined, konflikt: undefined, wartet: true };
         const beides = jetzt.basis == null || jetzt.konflikt ? null : fuehreZusammen(jetzt.basis, jetzt.text, text);
         if (beides != null) return beides === text ? { pfad, text, sha, wartet: false } : { ...jetzt, text: beides, sha, basis: text, vorher: undefined, wartet: true };
         return { ...jetzt, konflikt: { text, sha } };
@@ -147,6 +149,7 @@ async function hinauf(sofort) {
     }
     // Am Abend ändert sich ständig etwas. Höchstens alle zehn Sekunden, sonst bremst GitHub irgendwann.
     if (istAbend(pfad) && Date.now() - (e.hochgeladen ?? 0) < 10_000) { abendSpaeter = true; continue; }
+    await aendere(pfad, (jetzt) => ({ ...jetzt, gesendet: [...new Set([...(jetzt.gesendet ?? []), e.text])] }));
     let antwort;
     try {
       antwort = await api(`/repos/${REPO}/contents/${pfad.split('/').map(encodeURIComponent).join('/')}`, {
@@ -158,11 +161,14 @@ async function hinauf(sofort) {
       });
     } catch (f) {
       // Dort liegt inzwischen eine andere Fassung. Der nächste Durchlauf holt sie und meldet den Konflikt.
-      if (f.status === 409 || f.status === 422) { bald(1500); continue; }
+      if (f.status === 409 || f.status === 422) {
+        await aendere(pfad, (jetzt) => ({ ...jetzt, gesendet: e.gesendet })); // kam sicher nicht an
+        bald(1500); continue;
+      }
       throw f;
     }
     await aendere(pfad, (jetzt) => ({
-      ...jetzt, sha: antwort.content.sha, vorher: e.sha, hochgeladen: Date.now(), wartet: jetzt.text !== e.text, basis: jetzt.text !== e.text ? e.text : undefined, seit: Date.now(),
+      ...jetzt, gesendet: undefined, sha: antwort.content.sha, vorher: e.sha, hochgeladen: Date.now(), wartet: jetzt.text !== e.text, basis: jetzt.text !== e.text ? e.text : undefined, seit: Date.now(),
     }));
     melden({ art: 'eintraege' });
   }

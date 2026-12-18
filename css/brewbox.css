@@ -967,6 +967,8 @@ li:is([data-haken="1"], .haken-voll)::before { content: "☑"; }
 .zlding:not(.balken_) .zlmarke { margin-left: -2px; } .zlname { text-shadow: 0 0 4px var(--feld), 0 0 4px var(--feld), 0 0 2px var(--feld); } .zlding:hover .zlname { text-decoration: underline; }
 .ungefaehr .zlbalken { border-style: dashed; } .ungefaehr:not(.balken_) .zlmarke { background: none; border: 2px dashed var(--g); color: var(--tinte) !important; } .kommt_ .zlmarke { background: none; border: 2px solid var(--g); color: var(--tinte) !important; } .haufen .zlmarke { border-radius: 8px; }
 .zlding.gewaehlt { outline: 3px solid var(--fokus); outline-offset: 2px; cursor: ew-resize; touch-action: none; z-index: 1; }
+/* Links vom Beginn ist nichts: schraffiert, damit klar ist, dass es hier nicht weitergeht. */
+.zlrand { position: absolute; top: 0; bottom: 0; left: 0; pointer-events: none; border-right: 2px solid var(--leise); background: repeating-linear-gradient(135deg, transparent 0 6px, color-mix(in srgb, var(--leise) 22%, transparent) 6px 8px); } .zlschluss { left: auto; right: 0; border: 0; }
 .zljetzt { position: absolute; top: var(--kopf); bottom: 0; width: 0; border-left: 2px solid var(--fokus); pointer-events: none; z-index: 2; } .zljetzt b { position: absolute; bottom: 4px; left: 4px; font-size: 14px; background: var(--feld); padding: 0 5px; border-radius: 4px; }
 .zlgeist { position: absolute; top: var(--kopf); bottom: 0; background: color-mix(in srgb, var(--fokus) 25%, transparent); border-inline: 2px solid var(--fokus); pointer-events: none; z-index: 4; } .zlgeist b { position: absolute; top: 34px; left: 4px; background: var(--fokus); color: #14181d; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
 .klein { font-size: 15px; } .zltipp { margin-top: 6px; }

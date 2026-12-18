@@ -7,6 +7,7 @@ import { speichere } from './abgleich.js';
 import { neuerPfad } from './haende.js';
 import { sage, tue } from './zurueck.js';
 import { klappeAuf, klappeOffen, klappeZu } from './klappe.js';
+import { nachZeit } from './geschichte.js';
 
 const sauber = (n) => n.replace(/[#|\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60);
 /** [{ name, drin }], das erste Fach ohne Namen ist „Ohne Ordner“ und immer da. */
@@ -145,7 +146,7 @@ export function sammlungen(f) {
   function seite(datei) {
     const s = lebt(datei);
     if (!s) return [el('h1', { className: 'listentitel' }, 'Diese Sammlung gibt es nicht mehr')];
-    const xs = [...new Set(faecher(datei).flatMap((x) => x.drin))].map(lebt).filter(Boolean).sort((a, b) => a.name.localeCompare(b.name, 'de', { numeric: true }));
+    const xs = [...new Set(faecher(datei).flatMap((x) => x.drin))].map(lebt).filter(Boolean).sort((a, b) => nachZeit(a, b) || a.name.localeCompare(b.name, 'de', { numeric: true }));
     const name = el('input', { className: 'sammlungsname', value: s.name, 'data-k': 'sammlungsname', 'aria-label': 'Name der Sammlung', autocomplete: 'off', onkeydown: (ev) => { if (ev.key === 'Enter') name.blur(); }, onchange: () => { const n = sauber(name.value); if (n) tue([datei], async () => { const l = lies((await hole(datei)).text); l.felder.name = n; await speichere(datei, schreibe(l)); }); } });
     return [ordnet ? el('div', { className: 'listentitel' }, name, el('button', { className: 'leise', 'data-k': 'sammlungweg', title: 'In den Papierkorb. Die Einträge darin bleiben.', onclick: async () => { ordnet = null; await tue([datei], async () => { const l = lies((await hole(datei)).text); l.felder.papierkorb = new Date().toLocaleDateString('sv'); await speichere(datei, schreibe(l)); }); f.gehe('sammlung', 'alle'); } }, 'Sammlung löschen'))
       : el('h1', { className: 'listentitel' }, s.name, el('small', {}, String(xs.length))), leiste(datei, faecher(datei), xs),

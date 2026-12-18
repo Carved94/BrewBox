@@ -65,7 +65,20 @@ async def main():
     ok(await bis(k,"/Nebel|Frost/.test(document.querySelector('.zlachse').textContent)"),'Mausrad zoomt bis zu Monaten und Tagen'); await k.click('[data-k=zlheute]'); 
     for _ in range(8): await k.click('[data-k=zlnah]')
     ok(await bis(k,"[...document.querySelectorAll('.zlname')].some(x=>x.textContent==='Vorfall 3')") and await k.evaluate("/\\d\\./.test(document.querySelector('.zlachse').textContent)"),'ganz nah stehen die Tage einzeln'); ok(await k.evaluate(eng),'auch dort überdeckt sich nichts'); await k.screenshot(path=B+'tage.png'); await k.click('[data-k=zlalles]'); ok(await bis(k,"document.querySelectorAll('.zlalter span').length===2"),'Alles')
-    await k.mouse.move(r0['x']+500,r0['y']+500); await k.mouse.down(); await k.mouse.move(r0['x']+300,r0['y']+500,steps=5); await k.mouse.up(); ok(await k.inner_text('.zlachse')!=a0,'Ziehen verschiebt'); await k.click('[data-k=zlalles]')
+    await k.click('[data-k=zlnah]'); await k.click('[data-k=zlnah]'); a0=await k.inner_text('.zlachse'); await k.mouse.move(r0['x']+500,r0['y']+500); await k.mouse.down(); await k.mouse.move(r0['x']+300,r0['y']+500,steps=5); await k.mouse.up(); ok(await k.inner_text('.zlachse')!=a0,'Ziehen verschiebt'); await k.click('[data-k=zlalles]')
+    # Fester Anfang und festes Ende: weder Schieben noch Zoomen führt darüber hinaus
+    rand="document.querySelector('.zlrand')"; lage="(()=>{const r=document.querySelector('.zeitleiste').getBoundingClientRect();return [...document.querySelectorAll('.zlalter')].map(x=>Math.round(x.getBoundingClientRect().left-r.left))[0]})()"
+    vor=await k.evaluate(lage); mitte=lambda: k.mouse.move(r0['x']+600,r0['y']+420); await mitte()
+    for _ in range(12): await k.mouse.wheel(0,600)
+    await k.wait_for_timeout(100); ok(await k.evaluate(lage)==vor and abs(await k.evaluate(rand+'.offsetWidth')-vor)<3,f'weiter weg als „Alles“ geht nicht {vor}')
+    for _ in range(3): await k.click('[data-k=zlnah]')
+    await mitte()
+    for _ in range(40): await k.mouse.wheel(-900,0)
+    await k.wait_for_timeout(100); ok(abs(await k.evaluate(lage)-vor)<3,'links ist am Beginn Schluss')
+    for _ in range(60): await k.mouse.wheel(900,0)
+    await k.wait_for_timeout(100); ok(await k.evaluate("(()=>{const j=document.querySelector('.zljetzt');return !j.hidden&&j.offsetLeft>400})()"),'rechts ist bei heute Schluss')
+    await k.fill('[data-k=zlanfang]','100'); await k.keyboard.press('Enter'); ok(await repo_bis(lambda r:'anfang: -635' in r[W+'zeit/kalender.md']) and await bis(k,"document.querySelector('.zlalter').offsetLeft>150"),'früherer Beginn festgelegt')
+    await k.fill('[data-k=zlanfang]',''); await k.keyboard.press('Enter'); ok(await repo_bis(lambda r:'anfang' not in r[W+'zeit/kalender.md']) and await bis(k,lage+'==='+str(vor)),'leer: wieder beim frühesten Eintrag')
     # Auswählen und verschieben
     await k.click('[data-pfad$="/e.md"]'); t=await k.inner_text('.zlseite'); ok('um Jahr 615' in t and 'vor 120 Jahren' in t and 'drei Wochen' in t and 'Hafen' in t,'Einzelheiten daneben'); await k.screenshot(path=B+'auswahl.png')
     q=await k.locator('.zlding.gewaehlt').bounding_box(); await k.mouse.move(q['x']+14,q['y']+14); await k.mouse.down(); await k.mouse.move(q['x']-30,q['y']+14,steps=6); await k.mouse.up(); ok(await repo_bis(lambda r:'von: -120' not in r[G('e')] and 'nahm die halbe Stadt' in r[G('e')]) and int(repo()[G('e')].split('von: ')[1].split()[0])<-125,'Ausgewähltes lässt sich verschieben'); await k.click('#rueck'); ok(await repo_bis(lambda r:r[G('e')]==D['geschichte/e.md']),'Rückgängig'); ok('um Jahr 615' in await k.inner_text('.zlseite') or await bis(k,"document.querySelector('.zlseite').textContent.includes('um Jahr 615')"),'Anzeige folgt'); await k.click('[data-k=zlzu]'); ok(await bis(k,"document.querySelector('.zlseite').hidden"),'Seite zu')
@@ -81,7 +94,13 @@ async def main():
     # Ein Abgleich reißt das Formular nicht weg
     await k.click('[data-k=zlalles]'); await k.fill('[data-k="zf:name"]','Halb getippt'); put('/_set',{'p':G('f'),'t':D['geschichte/f.md'].replace('Salzkrieg','Der Salzkrieg')}); await k.evaluate("import('./js/abgleich.js').then(m=>m.abgleichen())"); ok(await bis(k,"document.querySelector('.zeitleiste').textContent.includes('Der Salzkrieg')",15) and await k.input_value('[data-k="zf:name"]')=='Halb getippt','Abgleich lässt halb Getipptes stehen'); await k.click('[data-k=zfab]')
     # Jahr eurer Geschichte ändern: Abstände bleiben
-    await k.fill('[data-k=zljahr]','1000'); await k.keyboard.press('Tab'); ok(await repo_bis(lambda r:'erster: 8 | 1 | 1000' in r[W+'zeit/kalender.md']) and repo()[G('c')]==D['geschichte/c.md'],'Anfangsjahr geändert, die Einträge bleiben gleich'); await k.click('[data-k=zlalles]'); await k.click('[data-pfad$="/c.md"]'); ok(await bis(k,"/Jahr 612[^]*vor 388 Jahren/.test(document.querySelector('.zlseite').textContent)"),'Abstand stimmt weiter'); await k.click('#rueck'); await repo_bis(lambda r:'| 735' in r[W+'zeit/kalender.md'])
+    await k.fill('[data-k=zljahr]','1000'); await k.keyboard.press('Tab'); ok(await repo_bis(lambda r:'erster: 8 | 1 | 1000' in r[W+'zeit/kalender.md']) and repo()[G('c')]==D['geschichte/c.md'],'Anfangsjahr geändert, die Einträge bleiben gleich'); await k.click('[data-k=zlalles]')
+    ok(await k.evaluate("(()=>{const z=document.querySelector('.zeitleiste');return z.querySelector('.haufen')&&z.scrollHeight<=z.clientHeight+2})()"),'viele Einträge: eng Liegendes ist gebündelt, nichts muss scrollen')
+    for _ in range(6):
+      if await k.locator('[data-pfad$="/c.md"]').count(): break
+      await k.locator('.haufen').first.click(); await k.wait_for_timeout(150)
+    ok(await k.locator('[data-pfad$="/c.md"]').count()==1,'ein Tipp auf das Bündel zeigt, was darin liegt')
+    await k.click('[data-pfad$="/c.md"]'); ok(await bis(k,"/Jahr 612[^]*vor 388 Jahren/.test(document.querySelector('.zlseite').textContent)"),'Abstand stimmt weiter'); await k.click('#rueck'); await repo_bis(lambda r:'| 735' in r[W+'zeit/kalender.md'])
     # Gruppen, Liste, Akte, Kalender
     await k.click('[data-k="zg:Kriege"]'); ok(await bis(k,"!document.querySelector('.zeitleiste').textContent.includes('Pestjahre')"),'Gruppe ausgeblendet'); await k.click('[data-k="zg:Kriege"]'); await k.click('[data-k="zla:liste"]'); await k.wait_for_selector('.zlliste li'); t=await k.inner_text('.zlliste'); ok(t.index('Zeit der Könige')<t.index('Gründung des Hafens')<t.index('Die stillen Jahre')<t.index('Olgas Geburt')<t.index('heute')<t.index('Vorfall 5'),'Liste von früher nach heute'); await k.screenshot(path=B+'liste.png'); await k.reload(); await k.wait_for_selector('.zlliste li'); ok(True,'Neuladen bleibt in der Liste'); await k.click('[data-k="zla:balken"]')
     await zu('#akte/'+G('h')); await k.wait_for_selector('.zeitblock'); ok('3. Frost 697' in await k.inner_text('.zeitblock') and 'vor 38 Jahren' in await k.inner_text('.zeitblock'),'Akte zeigt, wann'); await k.click('[data-k=zbzeigen]'); ok(await bis(k,"document.querySelector('.zlding.gewaehlt .zlname')?.textContent==='Olgas Geburt'"),'von der Akte auf die Leiste'); await k.click('[data-k=zlkalender]'); ok(await bis(k,"document.querySelector('.monatskopf h2')?.textContent==='Frost, Jahr 697'") and 'Olgas Geburt' in await k.inner_text('.kalender'),'derselbe Tag im Kalender')
