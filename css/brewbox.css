@@ -1429,3 +1429,30 @@ body.schirm #vollbild { position: fixed; right: 14px; bottom: 14px; opacity: .85
 .kampfbrett[data-eng="3"] .kampftafel .gegner { padding: 6px 14px; } .kampfbrett[data-eng="3"] .kampftafel .spur button, .kampfbrett[data-eng="3"] .kampftafel .gzustand { min-height: 34px; }
 .kampfsicht .gzeile .spur > div { row-gap: 2px; }
 @media (pointer: coarse) { .kampfbrett .kampfsicht :is(.gzeile[data-key] .gname, .gzeile .spur button), .kampfbrett .kampftafel :is(.spur button, .gzustand) { min-height: 44px !important; } }
+
+/* ---- Chronik: alle Sessions an einem Ort ---- */
+.chronik { max-width: 1060px; margin: 0 auto; }
+.ckopf { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 10px; } .ckopf h1 { margin: 0; }
+.cfilter { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 14px; } .cfilter input { flex: 1 1 220px; min-width: 0; } .cfilter select { max-width: 260px; min-height: var(--knopf, 44px); font: inherit; font-size: 16px; color: var(--tinte); background: var(--blatt); border: 1px solid var(--linie); border-radius: 8px; padding: 3px 8px; }
+.csession { border-top: 1px solid var(--linie); } .csession:last-child { border-bottom: 1px solid var(--linie); }
+.csession > summary { display: grid; grid-template-columns: 74px minmax(0, 1fr) 24px; gap: 12px; align-items: center; padding: 12px 6px; cursor: pointer; list-style: none; } .csession > summary::-webkit-details-marker { display: none; }
+.csession > summary::after { content: '▸'; color: var(--leise); } .csession[open] > summary::after { content: '▾'; }
+.csession > summary:hover { background: var(--feld); }
+.cnr { text-align: center; font: 600 30px/1 var(--vorlesen); } .cnr small { display: block; font: 13px/1.3 var(--nachschlagen); color: var(--leise); }
+.ctitel strong { display: block; font: 600 21px/1.3 var(--vorlesen); } .ctitel small { color: var(--leise); font-size: 15px; }
+.cinhalt { padding: 2px 6px 22px 92px; }
+.csumme { max-width: 68ch; line-height: 1.5; } .csumme p { margin: 0 0 .7em; } .csumme.knapp { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; } .csumme + .leise { padding-left: 0; }
+.cliste { list-style: none; margin: 14px 0 0; padding: 0; } .cliste > li { position: relative; border-left: 2px solid var(--linie); padding: 0 0 18px 20px; } .cliste > li:last-child { padding-bottom: 6px; }
+.cliste > li::before { content: ''; position: absolute; left: -7px; top: 7px; width: 12px; height: 12px; border-radius: 50%; background: var(--blatt); border: 2px solid var(--leise); box-sizing: border-box; }
+.ctext { max-width: 68ch; line-height: 1.5; } .ctext p { margin: 0 0 .5em; } .ctext ul, .ctext ol, .csumme ul, .csumme ol, .cseite ul, .cseite ol { margin: 0 0 .5em; padding-left: 22px; } .ctext ul, .csumme ul, .cseite ul { list-style: disc; }
+.cfuss { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; font-size: 15px; } .cfuss .leise { font-size: 15px; }
+.akteverweis { display: inline-flex; align-items: center; gap: 6px; background: none; font-size: 15px; min-height: 32px; padding: 2px 10px 2px 5px; } .akteverweis svg { box-sizing: content-box; width: 14px; height: 14px; padding: 3px; border-radius: 5px; background: var(--notiz); color: var(--auf-notiz); }
+.ohneakte { border: 1px dashed var(--linie); border-radius: 7px; padding: 3px 10px; color: var(--leise); } .weiss { color: var(--leise); } .weiss b { color: var(--tinte); }
+.cereignis.gefunden { animation: cfund 2.4s ease-out; } @keyframes cfund { 0%, 40% { background: color-mix(in srgb, var(--fokus) 22%, transparent); } }
+.cseite { margin: 4px 0; max-width: 68ch; line-height: 1.5; } .cseite summary { cursor: pointer; min-height: 34px; align-content: center; font-weight: 600; }
+.chronikkopf { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 10px 0 14px; color: var(--leise); } .chronikkopf label { white-space: nowrap; display: flex; align-items: center; gap: 8px; } .chronikkopf input[type=number] { width: 78px; }
+.chronikform { display: grid; gap: 8px; max-width: 68ch; background: var(--feld); border: 1px solid var(--linie); border-radius: 10px; padding: 12px; } .chronikform label { color: var(--leise); font-size: 15px; } .chronikform .chips { margin: 0; } .chronikform textarea { min-height: 96px; resize: vertical; } .chronikform input, .chronikform textarea { width: 100%; box-sizing: border-box; }
+.inchronik ul { list-style: none; margin: 0; padding: 0; } .inchronik .bezug { height: auto; } .inchronik b { margin-right: 4px; } .inchronik summary, .abschrift summary { cursor: pointer; color: var(--leise); min-height: 34px; align-content: center; }
+@media (pointer: coarse) { .akteverweis, .cfuss .leise, .cseite summary, .inchronik summary, .abschrift summary { min-height: 44px; } }
+@media (max-width: 700px) { .csession > summary { grid-template-columns: 58px minmax(0, 1fr) 20px; } .cinhalt { padding-left: 6px; } .cfilter select { max-width: 100%; flex: 1 1 100%; } }
+@media (prefers-reduced-motion: reduce) { .cereignis.gefunden { animation: none; background: var(--feld); } }

@@ -5,6 +5,7 @@ import { LOSE, tisch, aendereTisch, spaltenAus, buendelAus, stuecke, folge, reih
 import { speichere } from './abgleich.js';
 import { starte } from './rahmen.js';
 import { tue, rueckKnopf, sage } from './zurueck.js';
+import { mitChronik } from './chronik.js';
 import { waehleKarte } from './neuekarte.js';
 import { schalteSchirm, schirm, stelleSchirm, zeigbar } from './zeigen.js';
 import { zug, stapelBei, markiere } from './ziehen.js';
@@ -380,7 +381,7 @@ async function zeige(nebenbei = false) {
   const aktiv = document.activeElement;
   if (zieht || (aktiv?.classList.contains('name') && aktiv.value !== aktiv.defaultValue)) return;
   gezeigt = sicht;
-  const da = new Map(liste.map((e) => [e.pfad, e]));
+  const gespielt = mitChronik(liste), da = new Map(liste.map((e) => [e.pfad, gespielt(e)]));
   regel = await regelzugang(new Map(liste.map((e) => [e.pfad, e.text])));
   if (zieht) return;
   if (nebenbei === true && gedrueckt) { wartend = true; return; }

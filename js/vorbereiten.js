@@ -6,6 +6,7 @@ import { tue } from './zurueck.js';
 import { archivGefuellt, legeInsArchiv, zeigeArchiv } from './archiv.js';
 import { zug, ziehbar } from './ziehen.js';
 import { istRegelwerk } from './regeln.js';
+import { nachAbend } from './chronik.js';
 import { alsElemente } from './schreibfeld.js';
 
 const feldWertAus = (text, seite) => (`${lies(text).text}\n## `.match(new RegExp(`(?:^|\\n)## ${seite}\\n([\\s\\S]*?)\\n## `))?.[1] ?? '').trim();
@@ -73,7 +74,7 @@ export function vorbereiten(wurzel, auswahl, f) {
     // Wer aus der Gruppe kommt an diesem Abend vor? Gezählt wird, welche verteilten Karten den Charakter nennen oder mit ihm verbunden sind.
     const roh = new Map(liste.map((e) => [e.pfad, e.text])), scs = karten.filter((k) => k.art === 'sc' && !['verstorben', 'ausgestiegen'].includes(lies(roh.get(k.pfad)).felder.zustand));
     const bezug = (k) => [...verteilt].filter((x) => x !== k.pfad && da.has(x) && ((roh.get(x) ?? '').includes(k.pfad) || roh.get(k.pfad).includes(x) || [...k.worte].some((w) => new RegExp(`(?<!\\p{L})${maskiere(w)}s?(?!\\p{L})`, 'u').test(da.get(x).text)))).map((x) => da.get(x).name);
-    const letzter = liste.filter((e) => e.pfad.startsWith(`${welt}/protokoll/`)).sort((a, b) => a.pfad.localeCompare(b.pfad)).at(-1), steht = letzter ? feldWertAus(letzter.text, 'Was ansteht') : '';
+    const letzter = liste.filter((e) => e.pfad.startsWith(`${welt}/protokoll/`)).map((e) => ({ ...e, art: 'protokoll', felder: lies(e.text).felder })).sort(nachAbend).at(-1), steht = letzter ? feldWertAus(letzter.text, 'Was ansteht') : '';
     gruppe.replaceChildren(...[
       scs.length ? el('div', { className: 'chips' }, el('span', {}, 'Die Gruppe:'), ...scs.map((k) => { const b = bezug(k); return el('button', { 'data-art': 'sc', className: b.length ? '' : 'ohnebezug', title: b.length ? `Kommt vor in: ${b.join(', ')}` : 'An diesem Abend hat noch keine Karte mit dieser Figur zu tun', onclick: () => f.zeige(k.pfad) }, symbol('sc'), k.name, el('small', {}, b.length ? `${b.length} ${b.length === 1 ? 'Karte' : 'Karten'}` : 'noch ohne Bezug')); })) : null,
       steht ? el('details', { className: 'stehtan' }, el('summary', {}, 'Vom letzten Abend steht an'), ...alsElemente(steht)) : null].filter(Boolean));

@@ -24,7 +24,8 @@ Karteikasten für Spielleiter: Welten bauen im Kasten, Karten ausspielen auf dem
 | `js/bilder.js` | Bilder: verkleinern, auf dem Gerät aufheben, anzeigen |
 | `js/netz.js`, `js/landkarte.js`, `js/zoomen.js` | Beziehungsnetz aus den Akten, Landkarten mit Pins, gemeinsames Zoomen |
 | `js/abend.js` | Der laufende Abend als Datei: Tisch, Pegel, Furcht auf allen Geräten gleich |
-| `js/nachtrag.js` | Nach dem Abend: Chronik, Zustand, enthüllte Geheimnisse, Protokoll |
+| `js/nachtrag.js` | Nach dem Abend: legt die Session in der Chronik an, setzt Zustand und enthüllte Geheimnisse |
+| `js/chronik.js` | Die Chronik: alle Sessions an einem Ort, jedes Ereignis mit Verweisen auf seine Akten. Akten und Tischkarten zeigen es von dort |
 | `js/zeit.js` | Kalender, Ereignisse, Countdowns, Fenster „Zeit vergeht“ und „Eingriff der Spieler“ |
 | `js/uhr.js` | Weltenuhr (Startseite), Kalender, Ablaufplan |
 | `js/geschichte.js` | Die Vergangenheit: Zeitleiste, Liste, Zeitalter, Zeitangaben lesen |
@@ -93,6 +94,7 @@ Für die Werkstatt, im Kopf der Datei:
 | `unterart: Legende` | Sorte einer Lore. Häppchen für den Tisch liegen unter `## Geheimnisse` |
 | `verbindung1: betrifft \| …` | Lore oder Vergangenes gehört zu diesem Eintrag. Die Zeile steht immer bei der Lore |
 | `von: -400`, `bis: -380/2/14` | Vergangenes: Jahre seit Beginn eurer Geschichte, wahlweise `/Monat/Tag`. Dazu `ungefaehr: ja`, `gruppe: Kriege`, `zeichen: Krieg`, `zeitalter: ja` |
+| `art: protokoll`, `nummer: 3`, `tag: 2026-01-20` | Eine Session. Unter `## Ereignisse` steht `- Was geschah`, darunter eingerückt `→ betrifft: welt/person/name.md \| Mara` (Akte oder bloßer Name) und `→ weiß davon: Der Graf über seine Möwen` |
 | `pin1: welt/ort/name.md \| 0.25 \| 0.5` | Pin auf einer Landkarte, als Anteil von Breite und Höhe |
 | `alias: Kurzname, Rufname` | Daran werden Namen im Text erkannt. Bei Orten steht der erste im Baum |
 | `tag: 3`, `stufe: 2`, `laeuft: allein` oder `gruppe`, `nach: welt/ereignis/name.md` | Ereignis: wann, ob es auf die Gruppe wartet, woran es hängt. `stufe` zählt die Tageszeiten ab 0 |

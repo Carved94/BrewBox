@@ -97,13 +97,21 @@ export const VORLAGEN = {
     { k: `seite:${BLICK}`, gruppe: BLICK, frage: 'Das Wichtigste in zwei Sätzen.' },
     erzaehlt, stimmt, ...lang('lore'), happen, spieler,
   ],
+  // Die Ereignisse liest und schreibt js/chronik.js.
+  protokoll: [
+    { k: `seite:${BLICK}`, gruppe: BLICK, frage: 'Die Session in ein paar Sätzen.' },
+    { k: 'seite:Ereignisse', gruppe: 'Ereignisse' },
+    { k: 'seite:Was ansteht', gruppe: 'Was ansteht', frage: 'Wo geht es weiter, was ist versprochen, was rückt näher?' },
+    { k: 'seite:Hinter den Kulissen', gruppe: 'Hinter den Kulissen', frage: 'Was hat das Gegenüber daraus gelernt, und was tut es als Nächstes?' },
+    { k: 'seite:Dabei', gruppe: 'Dabei', frage: 'Wer und was kam vor?' }, spieler,
+  ],
   geschichte: [
     { k: `seite:${BLICK}`, gruppe: BLICK, frage: 'Was ist geschehen, in zwei Sätzen?' },
     erzaehlt, stimmt, ...lang('geschichte'), happen, spieler,
   ],
 };
 /** Diese Gruppen stehen auch leer da, mit ihrer Frage. Alles andere Leere wartet als Knopf. */
-export const IMMER = new Set([BLICK, GEHEIM, HAPPEN, CHRONIK, SPIELER, 'Werte für dich', 'Offene Fäden', 'Auslöser', 'Wenn die Gruppe eingreift', 'Wenn nicht', 'Ausgang']);
+export const IMMER = new Set([BLICK, GEHEIM, HAPPEN, CHRONIK, SPIELER, 'Was ansteht', 'Hinter den Kulissen', 'Werte für dich', 'Offene Fäden', 'Auslöser', 'Wenn die Gruppe eingreift', 'Wenn nicht', 'Ausgang']);
 export const GRUPPE = { BLICK, GEHEIM, HINTER, CHRONIK, SPIELER, HAPPEN, LANG };
 
 function teileAus(text) {
