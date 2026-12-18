@@ -112,7 +112,7 @@ async function bilderHerunter(dort) {
     for (let naechstes; (naechstes = fehlen.shift());) {
       const [pfad, sha] = naechstes;
       await legeBild({ pfad, daten: bildAusB64((await api(`/repos/${REPO}/git/blobs/${sha}`)).content), wartet: false });
-      melden({ art: 'eintraege' });
+      melden({ art: 'bilder' });
     }
   }));
   for (const pfad of hier) {

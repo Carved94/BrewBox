@@ -192,8 +192,8 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
       const was = z.wert === 'druck' ? druck : review;
       mitte.dataset.art = '';
       if (!mitte.contains(was.wurzel)) { mitte.replaceChildren(was.wurzel); mitte.scrollTop = 0; }
-      if (z.wert === 'review') review.zeige(); else druck.zeige([...lebende().filter(darfHinaus), ...regeln.filter((x) => !x.tot)], liste.filter((h) => h.art === 'hand' && !h.tot).sort(nachName).map((h) => ({ pfad: h.pfad, name: h.name, karten: spaltenAus(h.roh).flat().filter((p) => da.has(p) && !da.get(p).tot) })), welt,
-        liste.filter((m) => m.art === 'playmat' && !m.tot).sort(nachName).map((m) => ({ pfad: m.pfad, name: m.name, karten: [...new Set(abschnitteAus(m.roh).flatMap((a) => a.haende).filter((h) => da.has(h) && !da.get(h).tot).flatMap((h) => spaltenAus(da.get(h).roh).flat()).filter((p) => da.has(p) && !da.get(p).tot))] })).filter((m) => m.karten.length));
+      if (z.wert === 'review') review.zeige(); else druck.zeige([...lebende().filter(darfHinaus), ...regeln.filter((x) => !x.tot)], liste.filter((h) => h.art === 'hand' && !h.tot && !h.felder.archiv).sort(nachName).map((h) => ({ pfad: h.pfad, name: h.name, karten: spaltenAus(h.roh).flat().filter((p) => da.has(p) && !da.get(p).tot) })), welt,
+        liste.filter((m) => m.art === 'playmat' && !m.tot && !m.felder.archiv).sort(nachName).map((m) => ({ pfad: m.pfad, name: m.name, karten: [...new Set(abschnitteAus(m.roh).flatMap((a) => a.haende).filter((h) => da.has(h) && !da.get(h).tot).flatMap((h) => spaltenAus(da.get(h).roh).flat()).filter((p) => da.has(p) && !da.get(p).tot))] })).filter((m) => m.karten.length));
     } else if (!schreibt || schreibt.pfad !== e?.pfad) {
       const oben = mitte.scrollTop;
       mitte.dataset.art = e?.art ?? '';
@@ -255,7 +255,7 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
     // Womit ein eigenes Netz beginnen kann: ein Stapel für den Abend, ein Plot, ein Ort.
     quellen: () => {
       const gut = (x) => x && !x.tot && ['person', 'sc', 'fraktion', 'ort', 'plot'].includes(x.art), aus = (xs) => [...new Set(xs.filter(gut).map((x) => x.pfad))];
-      return [...liste.filter((h) => h.art === 'hand' && !h.tot).sort(nachName).map((h) => { const k = spaltenAus(h.roh).flat().map((p) => da.get(p)).filter(Boolean); return { name: `Stapel: ${h.name}`, pfade: aus([...k, ...k.filter((x) => x.art === 'szene' || x.art === 'skript').flatMap((x) => wer(x.text))]) }; }),
+      return [...liste.filter((h) => h.art === 'hand' && !h.tot && !h.felder.archiv).sort(nachName).map((h) => { const k = spaltenAus(h.roh).flat().map((p) => da.get(p)).filter(Boolean); return { name: `Stapel: ${h.name}`, pfade: aus([...k, ...k.filter((x) => x.art === 'szene' || x.art === 'skript').flatMap((x) => wer(x.text))]) }; }),
         ...lebende().filter((x) => x.art === 'plot').sort(nachName).map((x) => ({ name: `Plot: ${x.name}`, pfade: aus([x, ...wer(x.text), ...x.verbindungen.map((v) => da.get(v.ziel)), ...lebende().filter((y) => y.verbindungen.some((v) => v.ziel === x.pfad))]) })),
         ...lebende().filter((x) => x.art === 'ort').sort(nachName).map((x) => { const b = bereich(x.pfad); return { name: `Ort: ${x.kurz}`, pfade: aus(lebende().filter((y) => y.art === 'person' && b.has(y.felder.ort))) }; })].filter((q) => q.pfade.length);
     },
@@ -873,7 +873,7 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
     for (const z of b) nachArt.set(z.y.art, [...(nachArt.get(z.y.art) ?? []), z]);
     const zeile = (z) => el('li', {}, el('button', { className: 'bezug', 'data-art': z.y.art, 'data-k': `b:${z.von}:${z.k}`, title: ARTEN[z.y.art].name, onclick: () => oeffne(z.y.pfad) }, symbol(z.y.art), el('span', {}, z.y.kurz, z.worte ? el('small', { className: /^(ort|fraktion|pin\d+)$/.test(z.k) ? 'daneben' : '' }, z.worte) : null)),
       aendert && !z.k.startsWith('drin') ? el('button', { className: 'loesen', 'aria-label': `Verbindung zu ${z.y.name} lösen`, onclick: () => tue([z.von], async () => { const t = (await hole(z.von)).text; await speichere(z.von, loese(t, z.k)); }) }, '✕') : null);
-    const haende = liste.filter((h) => h.art === 'hand' && !h.tot), matten = liste.filter((h) => h.art === 'playmat' && !h.tot);
+    const haende = liste.filter((h) => h.art === 'hand' && !h.tot && !h.felder.archiv), matten = liste.filter((h) => h.art === 'playmat' && !h.tot && !h.felder.archiv);
     const stapel = haende.filter((h) => spaltenAus(h.roh).flat().includes(x.pfad));
     const bereit = stapel.flatMap((h) => { const m = matten.filter((p) => abschnitteAus(p.roh).some((a) => a.haende.includes(h.pfad))); return m.length ? m.map((p) => `${p.name}, ${h.name}`) : [h.name]; });
     const druckstand = gedruckt(x);

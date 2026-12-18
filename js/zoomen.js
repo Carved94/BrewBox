@@ -58,10 +58,10 @@ export function zoomen(flaeche, setze, f = {}) {
     get stand() { return s; },
     setze(neu) { s = { ...s, ...neu }; male(); },
     naeher: () => zoomAuf(s.z * 1.3), weiter: () => zoomAuf(s.z / 1.3),
-    /** Zeigt das Rechteck x, y, b, h ganz. */
-    passe(x, y, b, h, rand = 30, hoechstens = max, links = 0) {
-      const w = (flaeche.clientWidth || 800) - links, t = flaeche.clientHeight || 600, z = Math.min(hoechstens, max, Math.max(min, Math.min((w - 2 * rand) / Math.max(1, b), (t - 2 * rand) / Math.max(1, h))));
-      s = { x: links + w / 2 - (x + b / 2) * z, y: t / 2 - (y + h / 2) * z, z };
+    /** Zeigt das Rechteck x, y, b, h ganz. rechts: so viel ist dort verdeckt. */
+    passe(x, y, b, h, rand = 30, hoechstens = max, rechts = 0) {
+      const w = (flaeche.clientWidth || 800) - rechts, t = flaeche.clientHeight || 600, z = Math.min(hoechstens, max, Math.max(min, Math.min((w - 2 * rand) / Math.max(1, b), (t - 2 * rand) / Math.max(1, h))));
+      s = { x: w / 2 - (x + b / 2) * z, y: t / 2 - (y + h / 2) * z, z };
       male();
     },
     /** Bildpunkt auf der Fläche -> Ort in der Zeichnung */

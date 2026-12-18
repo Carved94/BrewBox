@@ -51,7 +51,7 @@ export async function bildAdresse(pfad) {
 export function bildElement(pfad, klasse, alt) {
   const b = new Image();
   b.className = klasse; b.alt = alt; b.draggable = false;
-  if (adressen.has(pfad)) b.src = adressen.get(pfad);
+  if (adressen.has(pfad)) { b.decoding = 'sync'; b.src = adressen.get(pfad); } // sonst zeigt Firefox kurz ein leeres Feld
   else { b.hidden = true; bildAdresse(pfad).then((a) => { if (a) { b.src = a; b.hidden = false; } }); }
   return b;
 }

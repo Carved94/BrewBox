@@ -4,6 +4,8 @@
 import { ARTEN, symbol, el } from './eintrag.js';
 import { BEZIEHUNG } from './akte.js';
 import { zoomen } from './zoomen.js';
+import { alsElemente } from './schreibfeld.js';
+import { bildElement } from './bilder.js';
 
 const NS = 'http://www.w3.org/2000/svg';
 const sv = (name, eig = {}, ...kinder) => {
@@ -93,6 +95,7 @@ export function netz(f) {
   let typen = new Set(merk('typen') ?? ['person', 'sc']), typenKreis = new Set(merk('typenkreis') ?? ['person', 'sc', 'fraktion', 'ort', 'plot']);
   let offenG = new Set(); // im Überblick aufgeklappte Gruppen
   let gewaehlt = null, zentrum = null, schritte = 1, ziehtLinie = false, frage = null; // frage: neue Verbindung { von, nach }
+  let gelesen = ''; // Fassung der Akte, die rechts zu sehen ist
   let wegVon = null, pfadweg = null, buendel = null, formular = null, linienAuf = false; // pfadweg: gezeigter Weg, buendel: angetippte Linie, formular: 'neu' | 'dazu'
   let daten = [], da = new Map(), fest = {}, netze = [], eigen = null, punkte = [], linien = [], gruppen = [], abdruck = '', bild = null, erstes = true;
   const ebene = sv('g'), faden = sv('line', { class: 'faden', visibility: 'hidden' }), flaeche = sv('svg', { class: 'netzbild', tabindex: 0, role: 'group', 'aria-label': 'Beziehungsnetz. Pfeiltasten verschieben, Plus und Minus zoomen.' }, ebene);
@@ -136,8 +139,27 @@ export function netz(f) {
     frage = null; buendel = null;
     if (wegVon && id && id !== wegVon) { pfadweg = { von: wegVon, nach: id, linien: weg(linien, wegVon, id) }; wegVon = null; gewaehlt = null; male(); return; }
     wegVon = null; pfadweg = null; gewaehlt = id;
-    if (blick === 'kreis' && id && id !== zentrum) { zentrum = id; baue(); passe(); return; } // weiterwandern
     male();
+    if (id) holeVor(id);
+  }
+  /** Die Kurzakte soll nichts verdecken: War vorher alles zu sehen, passt es danach daneben. Wer nah dran ist, behält seinen Ausschnitt, nur der angetippte Punkt rückt hervor. */
+  function holeVor(id) {
+    const p = punkte.find((q) => q.id === id);
+    if (!p || seite.hidden || flaeche.clientWidth < 800) return;
+    const { x, y, z } = zoom.stand, rand = seite.offsetLeft - 30, b = flaeche.clientWidth, h = flaeche.clientHeight, lage = punkte.map((q) => [x + q.x * z, y + q.y * z]);
+    if (!lage.some(([u]) => u > rand)) return;
+    if (lage.every(([u, v]) => u > 0 && u < b && v > 0 && v < h)) return passe();
+    const zuviel = x + p.x * z + 20 - rand;
+    if (zuviel > 0) zoom.setze({ x: x - zuviel });
+  }
+  /** Die Akte in Kurzform: Bild, die Zeilen oben, der erste Abschnitt. Alles Weitere klappt auf. */
+  function kurzakte(x) {
+    const [vorn, ...rest] = `\n${x.text}`.split(/\n## /), seiten = rest.map((s) => { const i = s.indexOf('\n'); return [i < 0 ? s : s.slice(0, i), i < 0 ? '' : s.slice(i + 1).trim()]; }).filter(([, t]) => t);
+    const zeilen = vorn.split('\n').map((z) => z.match(/^([\p{L} ]{2,24}): (.+)$/u)).filter(Boolean);
+    return el('div', { className: 'kurzakte' }, x.felder.bild ? bildElement(x.felder.bild, 'kurzbild', x.name) : null,
+      ...zeilen.map(([, k, w]) => el('p', {}, el('b', {}, `${k}: `), w)), ...(zeilen.length ? [] : alsElemente(vorn.trim())),
+      ...seiten.map(([n, t], i) => (i ? el('details', {}, el('summary', {}, n), ...alsElemente(t)) : el('section', {}, el('h4', {}, n), ...alsElemente(t)))),
+      x.text.trim() ? null : el('p', { className: 'frage' }, 'In dieser Akte steht noch nichts.'));
   }
   const inGruppe = (x) => (nach && da.has(x.felder[nach]) ? x.felder[nach] : OHNE);
   const meineTypen = () => (blick === 'kreis' ? typenKreis : typen);
@@ -299,7 +321,7 @@ export function netz(f) {
     if (blick === 'ueberblick') offenG.add(x.art === nach ? x.pfad : g);
     gewaehlt = x.pfad; baue();
     const p = punkte.find((q) => q.id === x.pfad) ?? gruppen.find((q) => q.id === x.pfad);
-    if (p) zoom.passe(p.x - 260, p.y - 200, 520, 400, 10, 1.3, seite.hidden || flaeche.clientWidth < 800 ? 0 : 350);
+    if (p) zoom.passe(p.x - 260, p.y - 200, 520, 400, 10, 1.3, seite.hidden || flaeche.clientWidth < 800 ? 0 : seite.offsetWidth + 24);
   };
   const dasSuchfeld = sucher('Jemanden finden', 'Im Netz suchen', finde);
 
@@ -373,23 +395,26 @@ export function netz(f) {
       seite.replaceChildren(zu, el('h3', {}, `Von ${rufname(pfadweg.von)} zu ${rufname(pfadweg.nach)}`), pfadweg.linien ? el('ol', {}, ...pfadweg.linien.map((l) => { const a = von, b = l.von === von ? l.nach : l.von; von = b; return el('li', { className: 'bund' }, el('b', {}, `${rufname(a)} – ${rufname(b)}`), el('small', {}, l.zahl > 1 ? `${l.zahl} Verbindungen` : wortlaut(l))); })) : el('p', { className: 'frage' }, 'Über die sichtbaren Linien gibt es keinen Weg. Vielleicht hilft es, oben weitere Arten einzuschalten.'));
       return;
     }
-    const meine = linien.filter((l) => l.von === x.pfad || l.nach === x.pfad);
-    seite.replaceChildren(...[zu, el('h3', {}, x.name), x.felder.rolle || x.felder.zustand ? el('p', { className: 'frage' }, [x.felder.rolle, x.felder.zustand].filter(Boolean).join(' · ')) : null,
+    const meine = linien.filter((l) => l.von === x.pfad || l.nach === x.pfad), dieselbe = seite.dataset.pfad === x.pfad, oben_ = dieselbe ? seite.scrollTop : 0, auf = dieselbe ? new Set([...seite.querySelectorAll('.kurzakte details[open] > summary')].map((s) => s.textContent)) : new Set();
+    seite.dataset.pfad = x.pfad;
+    seite.replaceChildren(...[zu, el('div', { className: 'kurzkopf' }, el('h3', {}, x.name), el('button', { 'data-k': 'volleakte', title: 'Die ganze Akte öffnen und bearbeiten', onclick: () => f.oeffne(x.pfad) }, 'Volle Akte')), x.felder.rolle || x.felder.zustand ? el('p', { className: 'frage' }, [x.felder.rolle, x.felder.zustand].filter(Boolean).join(' · ')) : null,
       wegVon ? el('p', { className: 'hinweis' }, 'Tipp jetzt an, zu wem der Weg führen soll.') : null,
+      kurzakte(x), meine.length ? el('h4', {}, 'Verbindungen') : null,
       el('ul', {}, ...meine.map((l) => { const hin = l.von === x.pfad, id = (hin ? l.nach : l.von).replace(/^G:/, ''), y = da.get(id); return el('li', {}, el('button', { className: 'bezug', 'data-art': y?.art ?? 'notiz', onclick: () => waehle(punkte.some((p) => p.id === id && p.art !== 'gruppe') ? id : gewaehlt) }, symbol(y?.art ?? 'notiz'), el('span', {}, y?.kurz ?? '?', el('small', {}, l.zahl > 1 ? `${l.zahl} Verbindungen` : `${LINIEN[l.art] ?? l.art} ${l.worte ? `${hin ? '→' : '←'} ${l.worte}` : ''}`)))); })),
       meine.length ? null : el('p', { className: 'frage' }, 'Hier ohne sichtbare Verbindung.'),
-      el('div', { className: 'tunreihe' }, el('button', { className: 'haupt', onclick: () => f.oeffne(x.pfad) }, 'Akte öffnen'), el('button', { onclick: () => f.tisch(x.pfad) }, 'Auf den Tisch'),
-        blick === 'kreis' ? null : el('button', { onclick: () => { zentrum = x.pfad; zuBlick('kreis'); } }, 'In die Mitte'),
+      el('div', { className: 'tunreihe' }, blick === 'kreis' && zentrum === x.pfad ? null : el('button', { className: 'haupt', 'data-k': 'seinnetz', title: `Alles rund um ${x.kurz}`, onclick: () => { zentrum = x.pfad; zuBlick('kreis'); } }, 'Netz ansehen'), el('button', { onclick: () => f.tisch(x.pfad) }, 'Auf den Tisch'),
         el('button', { 'aria-pressed': String(wegVon === x.pfad), onclick: () => { wegVon = wegVon ? null : x.pfad; male(); } }, 'Weg zu …'),
         eigen && eigen.mitglieder.includes(x.pfad) ? el('button', { onclick: () => { gewaehlt = null; f.netzSetze(eigen.pfad, { mitglieder: eigen.mitglieder.filter((p) => p !== x.pfad) }); } }, 'Herausnehmen') : null,
         eigen ? el('button', { onclick: () => { const dazu = alleLinien().filter((l) => !aus.has(sorte(l.art)) && l.art !== 'gehoert').flatMap((l) => (l.von === x.pfad ? [l.nach] : l.nach === x.pfad ? [l.von] : [])); f.netzSetze(eigen.pfad, { mitglieder: [...new Set([...eigen.mitglieder, ...dazu])] }); } }, 'Verbundene dazuholen') : null,
         blick !== 'kreis' && punkte.find((p) => p.id === x.pfad)?.fest ? el('button', { onclick: () => f.plaetze(eigen?.pfad ?? null, nach || 'frei', x.pfad, null) }, 'Platz freigeben') : null)].filter(Boolean));
+    for (const d of seite.querySelectorAll('.kurzakte details')) d.open = auf.has(d.querySelector('summary').textContent);
+    seite.scrollTop = oben_;
   }
   function passe() {
     if (!punkte.length) return;
     const k = blick === 'kreis' || !nach ? punkte.map((p) => ({ ...p, r: 60 })) : gruppen.map((g) => (g.m[0]?.art === 'gruppe' ? { x: g.x, y: g.y, r: 64 } : g));
     const x = Math.min(...k.map((g) => g.x - g.r)), y = Math.min(...k.map((g) => g.y - g.r)), X = Math.max(...k.map((g) => g.x + g.r)), Y = Math.max(...k.map((g) => g.y + g.r));
-    zoom.passe(x, y - 20, X - x, Y - y + 30, 20, 1.5, seite.hidden || flaeche.clientWidth < 800 ? 0 : 350);
+    zoom.passe(x, y - 20, X - x, Y - y + 30, 20, 1.5, seite.hidden || flaeche.clientWidth < 800 ? 0 : seite.offsetWidth + 24);
   }
   return {
     wurzel,
@@ -403,7 +428,7 @@ export function netz(f) {
         if (eigenNeu) { if (blick === 'kreis') blick = 'gruppen'; } else if (ziel && da.has(ziel)) { blick = 'kreis'; zentrum = gewaehlt = ziel; schritte = 1; }
       }
       bild = ziel; eigen = eigenNeu;
-      if (neu === abdruck) return;
+      if (neu === abdruck) { if (da.has(gewaehlt) && da.get(gewaehlt).roh !== gelesen) maleSeite(); gelesen = da.get(gewaehlt)?.roh; return; }
       abdruck = neu; fest = neuFest;
       if (gewaehlt && !da.has(gewaehlt)) gewaehlt = null;
       baue();

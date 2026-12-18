@@ -33,6 +33,8 @@ Alle Farben stehen als Variablen oben in `css/brewbox.css`.
 24. **Übersicht heißt: nichts rollt.** Solange auf dem Bildschirm Platz ist, steht kein Text in einem Kästchen mit eigenem Rollbalken. Reicht die Breite, werden Karten breiter und zeigen alle Seiten nebeneinander statt hinter Reitern. Auf kleinen Geräten gehört der Platz den Karten, die Leiste der Hände klappt zu.
 25. **Jede Art hat eine Farbe, überall dieselbe:** auf der Karte, im Zeichen der Listen und als Band über der Akte im Kasten. Das Band hat die Form der Familie. Die Legende „Kartenarten“ steht an Tisch und Kasten.
 26. **Was die Spieler sehen, ist immer eine ausdrückliche Handlung.** Gezeigt wird nur Freigegebenes, und am Tisch steht, was gerade zu sehen ist.
+27. **Der zweite Monitor bleibt ruhig.** Ein Fenster zeichnet nur neu, wenn sich etwas geändert hat, das es zeigt. Ein Tipp am Tisch lässt den Kasten nie blitzen.
+28. **Antippen zeigt, es versetzt nicht.** Im Beziehungsnetz öffnet ein Tipp rechts die Kurzakte, das Netz bleibt stehen. Umbauen ist immer ein eigener Knopf.
 
 ## Beziehungen und Zeit
 
@@ -53,6 +55,7 @@ Alle Farben stehen als Variablen oben in `css/brewbox.css`.
 
 - **Im Kampf zählt der eine Tipp.** Treffer und Stress sind Kästchen, die sofort reagieren. Treffer eckig, Stress rund. Ein Tipp füllt bis dorthin, ein Tipp auf das letzte volle nimmt es zurück.
 - **Der Kampf ist eine Übersicht:** links alle Gegner in Zeilen, dort wird gezählt, rechts der gewählte mit allem, was er kann. Reicht der Platz nicht, rückt alles stufenweise zusammen, bis nichts mehr rollt, aber nie unter 15 px.
+- **Ansehen ist nicht Wechseln:** Jede Phase eines Gegners lässt sich lesen, ohne den Kampf zu ändern. Gewechselt wird mit eigenem Knopf, vor und zurück, Treffer und Stress bleiben gemerkt.
 - „Rückgängig“ nimmt genau den letzten Tipp zurück und sagt, welcher es war.
 - Besiegt heißt gestrichelter Rand, durchgestrichener Name und das Wort „Besiegt“. Der Gegner bleibt an seinem Platz.
 - Fähigkeiten erkennt man am Rand: Aktion durchgezogen, Reaktion gestrichelt, Passiv gepunktet. Das Wort steht immer dabei.

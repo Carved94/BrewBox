@@ -1,7 +1,7 @@
 // Eine Hand ist eine Datei (art: hand): je Spalte eine Überschrift, darunter die Pfade der Karten.
 // So öffnet sie überall im selben Raster. Eine Playmat ist eine Datei (art: playmat): je Zwischenüberschrift die Pfade der Hände.
 // Dieselbe Hand darf in mehreren Playmats liegen. Der Tisch selbst und die gewählte Playmat gelten nur auf diesem Gerät.
-import { angabe, setzeAngabe, aendereAngabe, sichtbare, hole, imKorb, melden } from './speicher.js';
+import { angabe, setzeAngabe, aendereAngabe, sichtbare, hole, imKorb, imArchiv, melden } from './speicher.js';
 import { speichere } from './abgleich.js';
 import { WELT } from './config.js';
 import { lies, schreibe } from './eintrag.js';
@@ -153,8 +153,30 @@ const nachArt = async (art) => {
     .sort((a, b) => (a.felder.name ?? '').localeCompare(b.felder.name ?? '', 'de', { numeric: true }));
 };
 const inWelt = (liste) => { const w = gebunden(); return w ? liste.filter((e) => weltVon(e.pfad) === w) : liste; };
-export const alleHaende = async () => inWelt(await nachArt('hand'));
-export const allePlaymats = async () => inWelt(await nachArt('playmat'));
+const aktive = async (art) => (await nachArt(art)).filter((e) => !e.felder.archiv);
+export const alleHaende = async () => inWelt(await aktive('hand'));
+export const allePlaymats = async () => inWelt(await aktive('playmat'));
+
+// ---- Archiv: gespielte Hände und Playmats. Im Kopf steht „archiv: Datum“, sonst ändert sich nichts. ----
+export const archivierte = async (art) => inWelt(await nachArt(art)).filter((e) => e.felder.archiv);
+/** Was mit ins Archiv geht oder mit zurückkommt: bei einer Playmat auch ihre Hände, außer eine andere aktive Playmat braucht sie noch. */
+export async function mitgehende(pfad, hinein = true) {
+  const e = await hole(pfad);
+  if (!e || lies(e.text).felder.art !== 'playmat') return e ? [pfad] : [];
+  const eigene = [...new Set(abschnitteAus(e.text).flatMap((a) => a.haende))], gebraucht = new Set(hinein ? (await aktive('playmat')).filter((p) => p.pfad !== pfad).flatMap((p) => abschnitteAus(schreibe(p)).flatMap((a) => a.haende)) : []);
+  const da = await Promise.all(eigene.map(async (p) => [p, (await hole(p))?.text]));
+  return [pfad, ...da.filter(([p, t]) => t && !imKorb(t) && imArchiv(t) !== hinein && !gebraucht.has(p)).map(([p]) => p)];
+}
+export async function setzeArchiv(pfade, hinein = true) {
+  for (const p of pfade) {
+    const e = await hole(p);
+    if (!e) continue;
+    const { felder, text } = lies(e.text);
+    if (hinein) felder.archiv = new Date().toLocaleDateString('sv'); else delete felder.archiv;
+    await speichere(p, schreibe({ felder, text }));
+  }
+  if (hinein) await aendereTisch((t) => ({ ...t, reihe: t.reihe.filter((x) => !pfade.includes(x)) }));
+}
 /** Angezeigter Name einer Welt. */
 export async function weltname(welt) {
   const t = (await hole(`${welt}/stimmung/stimmung.md`))?.text;
@@ -165,7 +187,7 @@ export async function weltname(welt) {
 export async function tischPlaymat() {
   const wahl = await angabe('playmat');
   if (wahl === ALLE) return null;
-  const da = await nachArt('playmat');
+  const da = await aktive('playmat');
   return da.find((p) => p.pfad === wahl) ?? da[0] ?? null;
 }
 /** Dasselbe für dieses Fenster. Im Kasten: was in dieser Welt auf dem Tisch liegt, sonst was dort zuletzt gewählt war. */

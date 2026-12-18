@@ -1,10 +1,11 @@
 // Die Playmat als vorbereiteter Abend: alle Hände geschlossen nebeneinander, mit Namen, Anzahl und Kartenliste.
 // Liegt unten auf dem Spieltisch, einklappbar. Im Kasten steckt sie im Fenster „Hände bearbeiten“.
-import { sichtbare, angabe, beiAenderung } from './speicher.js';
+import { sichtbare, angabe, beiAenderung, imArchiv } from './speicher.js';
 import { ARTEN, artVon, lies, symbol, el } from './eintrag.js';
 import { pegelVon } from './karte.js';
 import { ALLE, LOSE, tisch, spaltenAus, folgeAus, schalteHand, legeDazu, nimmLose, benenne, neueHand, alleHaende, allePlaymats, playmat, waehlePlaymat, neuePlaymat, abschnitteAus, setzeAbschnitte, inPlaymat, inKorb, dupliziere, weltname } from './haende.js';
 import { tue } from './zurueck.js';
+import { archivGefuellt, legeInsArchiv, zeigeArchiv } from './archiv.js';
 import { zug, ziehbar } from './ziehen.js';
 
 export function leiste(wurzel, fenster, { klappbar = true, bearbeiten = false } = {}) {
@@ -37,6 +38,7 @@ export function leiste(wurzel, fenster, { klappbar = true, bearbeiten = false } 
     const wert = wahl.value;
     wahl.blur();
     ordnen = gewollt;
+    if (wert === 'archiv') { wahl.value = jetzt?.pfad ?? ALLE; return zeigeArchiv(); }
     if (wert !== 'neu') return waehlePlaymat(wert);
     await neuePlaymat('Neue Playmat');
     ordnen = true;
@@ -59,6 +61,7 @@ export function leiste(wurzel, fenster, { klappbar = true, bearbeiten = false } 
       ordnen ? el('div', { className: 'stapelkopf' },
         el('button', { className: 'versetzen', 'data-k': `v|${pfad}`, 'aria-label': `${name} versetzen, mit den Pfeiltasten oder durch Ziehen` }, '⠿'),
         el('input', { value: name, 'data-k': `n|${pfad}`, 'aria-label': 'Name der Hand', autocomplete: 'off', onchange: (ev) => { const n = ev.target.value.trim(); if (n) tue([pfad], () => benenne(pfad, n)); } }),
+        el('button', { 'aria-label': `${name} ins Archiv`, title: 'Ins Archiv. Dort holst du die Hand jederzeit zurück.', onclick: () => legeInsArchiv(pfad, name) }, 'Archiv'),
         jetzt ? el('button', { 'aria-label': `${name} aus der Playmat nehmen`, title: 'Aus der Playmat nehmen. Die Hand selbst bleibt erhalten.',
           onclick: () => speichere(ausAnsicht().map((a) => ({ ...a, haende: a.haende.filter((h) => h !== pfad) }))) }, '✕')
           : el('button', { 'aria-label': `${name} löschen`, title: 'In den Papierkorb. Die Karten darin bleiben.', onclick: () => tue([pfad], () => inKorb(pfad)) }, 'Löschen'))
@@ -78,7 +81,7 @@ export function leiste(wurzel, fenster, { klappbar = true, bearbeiten = false } 
 
   async function zeige() {
     if (zug.aktiv) return;
-    const [liste, t, abend, haende, playmats, p] = await Promise.all([sichtbare(), tisch(), angabe('abend'), alleHaende(), allePlaymats(), playmat()]);
+    const [liste, t, abend, haende, playmats, p] = await Promise.all([sichtbare(), tisch(), angabe('abend'), alleHaende(), allePlaymats(), playmat()]), archiv = await archivGefuellt();
     const welten = [...new Set(playmats.map((x) => x.pfad.split('/')[0]))], namen = welten.length > 1 ? await Promise.all(welten.map(weltname)) : [];
     if (zug.aktiv) return;
     const aktiv = document.activeElement;
@@ -87,7 +90,7 @@ export function leiste(wurzel, fenster, { klappbar = true, bearbeiten = false } 
     const weiter = fokus ?? (inhalt.contains(aktiv) && aktiv.dataset.k ? `[data-k="${CSS.escape(aktiv.dataset.k)}"]` : null), oben = inhalt.scrollTop;
     const marke = !fokus && aktiv.matches('input') ? [aktiv.selectionStart, aktiv.selectionEnd] : null, ausdruecklich = !!fokus;
     jetzt = p;
-    const da = new Map(liste.map((e) => [e.pfad, e]));
+    const da = new Map(liste.filter((e) => !imArchiv(e.text)).map((e) => [e.pfad, e])); // der Platz einer Hand im Archiv bleibt gemerkt
     const abschnitte = p ? abschnitteAus(da.get(p.pfad).text) : [{ name: '', haende: haende.map((h) => h.pfad) }];
     const drin = abschnitte.flatMap((a) => a.haende).filter((h) => da.has(h));
     const auf = drin.filter((h) => t.reihe.includes(h)).length;
@@ -101,7 +104,7 @@ export function leiste(wurzel, fenster, { klappbar = true, bearbeiten = false } 
     if (document.activeElement !== wahl) {
       // Mehrere Welten: je Welt eine Gruppe, sonst stünde dort zweimal „Erster Abend“.
       const eintrag = (x) => el('option', { value: x.pfad }, x.felder.name || 'Playmat');
-      wahl.replaceChildren(...(namen.length ? welten.map((w, i) => el('optgroup', { label: namen[i] }, ...playmats.filter((x) => x.pfad.startsWith(`${w}/`)).map(eintrag))) : playmats.map(eintrag)), el('option', { value: ALLE }, 'Alle Hände'), el('option', { value: 'neu' }, 'Neue Playmat …'));
+      wahl.replaceChildren(...(namen.length ? welten.map((w, i) => el('optgroup', { label: namen[i] }, ...playmats.filter((x) => x.pfad.startsWith(`${w}/`)).map(eintrag))) : playmats.map(eintrag)), el('option', { value: ALLE }, 'Alle Hände'), el('option', { value: 'neu' }, 'Neue Playmat …'), ...(archiv ? [el('option', { value: 'archiv' }, 'Archiv …')] : []));
       wahl.value = p?.pfad ?? ALLE;
     }
     ordner.textContent = ordnen ? 'Fertig' : 'Bearbeiten';
@@ -119,6 +122,7 @@ export function leiste(wurzel, fenster, { klappbar = true, bearbeiten = false } 
         ...(p ? [el('label', {}, 'Playmat', el('input', { className: 'playmatname', 'data-k': 'playmat', value: p.felder.name ?? '', autocomplete: 'off', onchange: (ev) => { const n = ev.target.value.trim(); if (n) speichere(ausAnsicht(), n); } })),
         el('button', { onclick: () => { speichere([...ausAnsicht(), { name: 'Neue Überschrift', haende: [] }]).then(() => { fokus = '.abschnitt:last-of-type .ueberschrift'; zeige(); }); } }, '+ Überschrift'),
         el('button', { title: 'Dieselben Hände in einer zweiten Playmat', onclick: () => tue([], () => dupliziere(p.pfad)) }, 'Duplizieren'),
+        el('button', { title: 'Gespielt? Verschwindet samt ihren Händen aus allen Listen und lässt sich jederzeit zurückholen.', onclick: () => legeInsArchiv(p.pfad, p.felder.name || 'Playmat') }, 'Playmat ins Archiv'),
         el('button', { title: 'In den Papierkorb. Die Hände bleiben.', onclick: () => tue([p.pfad], () => inKorb(p.pfad)) }, 'Playmat löschen'),
         el('span', {}, 'Stapel ziehen, um sie zu ordnen.')] : [el('span', {}, 'Hier löschst du Hände ganz. Ihre Karten bleiben erhalten.')]))] : []),
       ...abschnitte.filter((a) => ordnen || a.haende.some((h) => da.has(h))).map((a) => el('section', { className: 'abschnitt', 'data-name': a.name, 'data-zahl': String(Math.min(8, a.haende.filter((h) => da.has(h)).length)) },

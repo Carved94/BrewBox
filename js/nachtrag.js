@@ -6,6 +6,7 @@ import { feldWert, setzeFeld, felderVon, VORLAGEN } from './akte.js';
 import { gefallenePersonen } from './kampf.js';
 import { holeLage } from './zeit.js';
 import { dabeigewesen, neuerAbend, weltDesAbends } from './abend.js';
+import { mitgehende, setzeArchiv, tischPlaymat } from './haende.js';
 
 export const ZUSTAENDE = ['verwundet', 'geflohen', 'gefangen', 'verstorben'];
 const tagDeutsch = (t) => t.split('-').reverse().join('.');
@@ -66,9 +67,12 @@ export async function nachtrag(wurzel, { zu }) {
     await speichere(pfad, schreibe({ felder: { art: 'protokoll', name: `Abend vom ${datum}`, tag, welttag: (await holeLage(welt)).k.tag }, text }));
     clearTimeout(uhr);
     await setzeAngabe('nachtrag', {});
+    const weg = matte && inArchiv.checked ? await mitgehende(matte.pfad) : [];
     await neuerAbend();
+    if (weg.length) await setzeArchiv(weg);
     zu();
   }
+  const matte = await tischPlaymat(), inArchiv = el('input', { type: 'checkbox', 'data-k': 'narchiv' });
   const knopf = el('button', { className: 'haupt', onclick: () => {
     if (knopf.dataset.sicher) return schliesse();
     knopf.dataset.sicher = 'ja';
@@ -78,6 +82,6 @@ export async function nachtrag(wurzel, { zu }) {
   } }, 'Abend abschließen');
   wurzel.replaceChildren(el('div', { className: 'nachkopf' }, el('h2', {}, `Nachtrag, ${tagDeutsch(tag)}`), el('button', { onclick: zu }, 'Später weiter')),
     el('div', { className: 'nachinhalt' }, el('p', { className: 'frage' }, 'Drei Antworten genügen. Alles andere kann leer bleiben.'), el('label', {}, 'Was ist passiert?'), gesamt, el('label', {}, 'Was wissen die Spieler jetzt?'), hinaus, el('p', { className: 'frage' }, 'Nur dieser Text steht danach unter „Für Spieler“ bereit.'), el('label', {}, 'Was steht an?'), ansteht, el('p', { className: 'frage' }, 'Das liegt beim nächsten Vorbereiten oben.'),
-      ...(karten.length ? [el('h3', { className: 'nachmehr' }, 'Wenn du noch magst: einzelne Karten'), el('p', { className: 'frage' }, 'Antippen öffnet. Was du einträgst, steht danach in der Chronik der Akte.'), ...karten.map(karte)] : [el('p', { className: 'nichts' }, 'Heute lag noch keine Karte auf dem Tisch.')]), el('div', { className: 'nachfuss' }, meldung, knopf)));
+      ...(karten.length ? [el('h3', { className: 'nachmehr' }, 'Wenn du noch magst: einzelne Karten'), el('p', { className: 'frage' }, 'Antippen öffnet. Was du einträgst, steht danach in der Chronik der Akte.'), ...karten.map(karte)] : [el('p', { className: 'nichts' }, 'Heute lag noch keine Karte auf dem Tisch.')]), el('div', { className: 'nachfuss' }, matte ? el('label', { className: 'archivwahl', title: 'Verschwindet samt ihren Händen aus allen Listen und lässt sich jederzeit zurückholen.' }, inArchiv, `„${matte.felder.name || 'Playmat'}“ ins Archiv legen`) : null, meldung, knopf)));
   wurzel.querySelectorAll('.nachkarte textarea').forEach((f) => { if (f.value) { f.style.height = `${f.scrollHeight + 2}px`; } });
 }

@@ -1,5 +1,5 @@
 // Der Kasten hat zwei Arbeitsweisen: „Welt bauen“ ist die Werkstatt, „Session vorbereiten“ verteilt Karten auf Hände.
-import { alle, hole, imKorb, beiAenderung } from './speicher.js';
+import { alle, angabe, hole, imKorb, beiAenderung } from './speicher.js';
 import { tisch, alleHaende, spaltenAus, karteInHand, bindeWelt } from './haende.js';
 import { leiste } from './leiste.js';
 import { vorbereiten, verteilung } from './vorbereiten.js';
@@ -114,12 +114,26 @@ addEventListener('keydown', (e) => { if (e.key === 'Escape' && !zug.aktiv && !$(
 $('#legende').addEventListener('click', legende);
 
 let brett, bau;
-beiAenderung((w) => { if (w.art !== 'stand') zeigeAlles(); });
+// Der Kasten liegt oft auf einem zweiten Monitor. Was am Tisch nur die Ansicht ändert (Reiter, Seite, Treffer, Furcht) oder nur den Abgleich,
+// zeichnet ihn darum nicht neu: Sonst blitzt er bei jedem Tipp. Gezeichnet wird, wenn sich ein Text oder die Lage der Karten geändert hat.
+let gezeichnet = null, reihum = Promise.resolve();
+async function hatSichGeaendert() {
+  const [liste, t, matte] = await Promise.all([alle(), angabe('tisch'), angabe('playmat')]), neu = new Map([['', JSON.stringify([t, matte])]]);
+  for (const e of liste) if (!e.pfad.endsWith('/abend/jetzt.md')) neu.set(e.pfad, e.konflikt ? `${e.text}\0${e.konflikt.text}` : e.text);
+  const alt = gezeichnet;
+  gezeichnet = neu;
+  return !alt || alt.size !== neu.size || [...neu].some(([p, x]) => alt.get(p) !== x);
+}
+beiAenderung((w) => {
+  if (w.art === 'stand') return;
+  reihum = reihum.then(async () => { if (await hatSichGeaendert() || (w.art !== 'tisch' && w.art !== 'eintraege')) zeigeAlles(); }).catch(console.error);
+});
 if (await starte()) {
   rueckKnopf($('#rueck'));
   bau = werkstatt($('#werkstatt'), { weltNeu: () => { auswahl.clear(); vorschau = null; zeigeAlles(); haendeleiste?.zeige(); } });
   if (!nur) bindeWelt(() => bau.welt());
   brett = vorbereiten($('#vorbereitung'), auswahl, { welt: () => bau.welt(), geaendert: zeigeAlles, zeige: (p) => { vorschau = p; vorschauStand = {}; zeigeVorschau(); } });
   if (!nur) starteAbend();
+  reihum = reihum.then(hatSichGeaendert);
   zeigeAlles();
 }

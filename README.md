@@ -30,6 +30,8 @@ Karteikasten für Spielleiter: Welten bauen im Kasten, Karten ausspielen auf dem
 | `js/geschichte.js` | Die Vergangenheit: Zeitleiste, Liste, Zeitalter, Zeitangaben lesen |
 | `js/leitfragen.js` | Felder für lange Texte, Leitfragen, Sorten der Lore |
 | `js/regeln.js` | Regelkern ohne Oberfläche: Regeldateien lesen und schreiben, Kampfpunkte, Phasen, Würfel, Loot. Enthält keine Regelwerksinhalte |
+| `js/archiv.js` | Archiv für gespielte Playmats und Hände. Im Kopf der Datei steht dann `archiv: Datum` |
+| `js/klappe.js` | Kleines Fenster an einem Knopf, übersteht das Neuzeichnen |
 | `js/kampf.js` | Gegner, Kolosse, Schauplätze und Gegenstände auf der Karte, das Kampfbrett, der Stand eines Kampfs |
 | `js/regelakte.js` | Das Regelwerk im Kasten: Listen, Formulare, Fähigkeiten übernehmen, Encounter bauen, Loot ziehen, Beute |
 | `js/druck.js` | Spielkarten, Karteikarten, Handouts und Landkarten als PDF in echten Millimetern |
@@ -106,7 +108,7 @@ Regelwerk und Kampf. `regelwerk/` ist keine Welt, alle Welten teilen es sich:
 | `## Segment: Bein` in einem Statblock | Teil eines Kolosses: `- Anzahl: 2`, `- SG: 14`, `- Treffer: 3`, dann seine Fähigkeiten. Ohne `Treffer` ist er immun |
 | `regelwerk/schauplatz`, `gegenstand`, `loot` | Ebenso. Loot: `wuerfel: Gewöhnlich = 1W12 \| …` im Kopf, je Zeile `- 1–3: Pfad` |
 | `welt/encounter/name.md` | Im Kopf `sc`, `stufe`, `leichter`, `mehrschaden`, `schwerer`, `schauplatz`, `ordner`. Unter `## Gruppen` je `### Gruppe` Zeilen `- Pfad \| Name \| herbeigerufen, versteckt \| Kennung`, unter `## Countdowns` `- Name \| 6 ↻ \| Kennung` |
-| `welt/sc/name.md` | Spielercharakter: `spieler`, `rolle`, `zustand` im Kopf, oben `Ausweichen`, `Schwellen`, `Rüstung`, `Treffer`, `Stress`, darunter `## Offene Fäden`, `## Bande`. Ausweichen und Schwellen stehen im Kampf mit da |
+| `welt/sc/name.md` | Spielercharakter: `spieler`, `rolle`, `zustand` im Kopf, oben `Ausweichen`, `Schwellen`, `Rüstung`, `Treffer`, `Stress`, darunter `## Offene Fäden`, `## Bande`. Ausweichen und Schwellen stehen im Kampf mit da, dort lassen sich auch Effekte festhalten. Die gehören zum Abend, nicht zur Akte |
 | `werte: Pfad` im Kopf einer Person | Ihr Statblock, mehrere mit `\|`. Karte und Encounter zeigen denselben Stand. Notizen zur Person stehen in ihrer Akte, nie im Statblock, denn den dürfen viele teilen |
 | `welt/beute/verteilt.md` | Je Zeile `- Datum \| an \| Anzahl \| Pfad \| Name \| woher` |
 

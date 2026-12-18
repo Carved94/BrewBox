@@ -211,16 +211,30 @@ export function kampfpunkte(o, statblockVon, vorgaenger = new Map()) {
 }
 
 // ---- Stand eines Gegners im laufenden Kampf: „tp=3 st=1 ph=1 z=vg cd0=4/6 s0-1=2 b0-1=1“ ----
+const entziffere = (t) => { try { return decodeURIComponent(t); } catch { return ''; } };
+/** e: frei benannte Effekte, nur bei Spielercharakteren. */
 export function standAus(t) {
-  const s = { tp: 0, st: 0, ph: 0, z: null, cd: {}, seg: {}, besch: {} };
+  const s = { tp: 0, st: 0, ph: 0, z: null, e: [], alt: {}, cd: {}, seg: {}, besch: {} };
   for (const w of (t ?? '').split(' ').filter(Boolean)) {
     const i = w.indexOf('='), k = w.slice(0, i), v = w.slice(i + 1);
     if (k === 'tp' || k === 'st' || k === 'ph') s[k] = Number(v) || 0; else if (k === 'z') s.z = [...v].filter((x) => x in ZUSTAENDE);
+    else if (/^p\d+$/.test(k)) s.alt[k.slice(1)] = v.split('/').map((x) => Number(x) || 0);
+    else if (k === 'e') s.e = v.split(',').map(entziffere).filter(Boolean);
     else if (/^cd/.test(k)) { const [jetzt, von] = v.split('/').map(Number); s.cd[k.slice(2)] = { jetzt, von }; } else if (/^s/.test(k)) s.seg[k.slice(1)] = Number(v) || 0; else if (/^b/.test(k)) s.besch[k.slice(1)] = v === '1';
   }
   return s;
 }
-export const standText = (s) => [s.tp && `tp=${s.tp}`, s.st && `st=${s.st}`, s.ph && `ph=${s.ph}`, s.z && `z=${s.z.join('') || '-'}`, ...Object.entries(s.cd).map(([k, c]) => `cd${k}=${c.jetzt}/${c.von}`), ...Object.entries(s.seg).filter(([, n]) => n).map(([k, n]) => `s${k}=${n}`), ...Object.entries(s.besch).filter(([, n]) => n).map(([k]) => `b${k}=1`)].filter(Boolean).join(' ');
+export const standText = (s) => [s.tp && `tp=${s.tp}`, s.st && `st=${s.st}`, s.ph && `ph=${s.ph}`, ...Object.entries(s.alt).filter(([, w]) => w.some(Boolean)).map(([k, w]) => `p${k}=${w.join('/')}`), s.z && `z=${s.z.join('') || '-'}`, s.e.length && `e=${s.e.map(encodeURIComponent).join(',')}`, ...Object.entries(s.cd).map(([k, c]) => `cd${k}=${c.jetzt}/${c.von}`), ...Object.entries(s.seg).filter(([, n]) => n).map(([k, n]) => `s${k}=${n}`), ...Object.entries(s.besch).filter(([, n]) => n).map(([k]) => `b${k}=1`)].filter(Boolean).join(' ');
+/** Effekte, die in den Texten dieser Gegner kursiv stehen („*Vergiftet*“). Gebeugte Formen, Verben und die drei Zustände, die es immer gibt, fallen weg. */
+const KEIN_EFFEKT = new Set([...Object.values(ZUSTAENDE), 'Zerstört', 'Beschädigt', 'Festsetzt', 'Bricht']);
+export const effekteAus = (texte) => [...new Set(texte.flatMap((t) => [...(t ?? '').matchAll(/(?<!\*)\*([A-ZÄÖÜ][a-zäöüß]+)[.,;:]?\*(?!\*)/g)].map((m) => m[1])))].filter((w) => /(t|d|los|mmen|ochen|angen|unden)$/.test(w) && !KEIN_EFFEKT.has(w)).sort((a, b) => a.localeCompare(b, 'de'));
+/** In eine andere Phase, vor oder zurück. Treffer und Stress der verlassenen Phase bleiben gemerkt, falls es ein Versehen war. */
+export function wechslePhase(s, ph) {
+  s.alt[s.ph] = [s.tp, s.st];
+  [s.tp, s.st] = s.alt[ph] ?? [0, 0];
+  delete s.alt[ph];
+  s.ph = ph; s.cd = {}; s.seg = {}; s.besch = {};
+}
 /** Jedes Segment einzeln: „Bein“ mal zwei sind Bein 1 und Bein 2. */
 export const einzelneSegmente = (o) => o.segmente.flatMap((s, i) => Array.from({ length: s.anzahl }, (_, n) => ({ k: `${i}-${n}`, name: s.anzahl > 1 ? `${s.name} ${n + 1}` : s.name, s })));
 /** „Tödlich“ auf einem Segment: Ist es zerstört, ist der ganze Koloss besiegt. */

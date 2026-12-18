@@ -3,6 +3,7 @@ import { sichtbare } from './speicher.js';
 import { ARTEN, INTERN, artVon, lies, symbol, el } from './eintrag.js';
 import { ALLE, spaltenAus, folgeAus, karteInHand, nimmAusHand, neueHand, alleHaende, allePlaymats, playmat, waehlePlaymat, abschnitteAus, tischPlaymat, legeAuf, weltname } from './haende.js';
 import { tue } from './zurueck.js';
+import { archivGefuellt, legeInsArchiv, zeigeArchiv } from './archiv.js';
 import { zug, ziehbar } from './ziehen.js';
 import { istRegelwerk } from './regeln.js';
 import { alsElemente } from './schreibfeld.js';
@@ -22,7 +23,9 @@ const maskiere = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
  * auswahl: Set der links gewählten Pfade. f.welt() ist die Welt, für die vorbereitet wird. f.geaendert() nach dem Verteilen, f.zeige(pfad) für die Vorschau.
  */
 export function vorbereiten(wurzel, auswahl, f) {
-  const wahl = el('select', { 'aria-label': 'Playmat wählen', onchange: () => { const w = wahl.value; wahl.blur(); waehlePlaymat(w); } });
+  const wahl = el('select', { 'aria-label': 'Playmat wählen', onchange: () => { const w = wahl.value; wahl.blur(); if (w === 'archiv') { wahl.value = gewaehlt; return zeigeArchiv(); } return waehlePlaymat(w); } });
+  let gewaehlt = ALLE;
+  const weglegen = el('button', { hidden: true, title: 'Gespielt? Verschwindet samt ihren Händen aus allen Listen und lässt sich jederzeit zurückholen.', onclick: () => legeInsArchiv(gewaehlt, wahl.selectedOptions[0].textContent) }, 'Ins Archiv');
   const stand = el('span', { className: 'verteilt', role: 'status' });
   const zwecke = el('span', { className: 'verteilt zwecke' });
   const gruppe = el('div', { className: 'gruppenblick' });
@@ -39,7 +42,7 @@ export function vorbereiten(wurzel, auswahl, f) {
     await tue(p ? [p.pfad] : [], () => neueHand(name, karten.reduce((s, k, i) => { (s[i % 3] ??= []).push(k); return s; }, [])));
     f.geaendert();
   } }, feld, anlegen);
-  wurzel.replaceChildren(el('div', { className: 'brettkopf' }, wahl, stand, zwecke, neu), anderswo, gruppe, brett);
+  wurzel.replaceChildren(el('div', { className: 'brettkopf' }, wahl, weglegen, stand, zwecke, neu), anderswo, gruppe, brett);
 
   async function lege(hand, karten) {
     auswahl.clear();
@@ -50,6 +53,7 @@ export function vorbereiten(wurzel, auswahl, f) {
   async function zeige() {
     if (zug.aktiv || wurzel.hidden) return;
     const [liste, haende, playmats, p] = await Promise.all([sichtbare(), alleHaende(), allePlaymats(), playmat()]), welt = f.welt(), amTisch = await tischPlaymat(), fremd = amTisch && amTisch.pfad.split('/')[0] !== welt ? await weltname(amTisch.pfad.split('/')[0]) : '';
+    const archiv = await archivGefuellt();
     if (zug.aktiv) return;
     anderswo.hidden = !fremd;
     anderswo.replaceChildren(...(fremd ? [`Auf dem Spieltisch liegt gerade „${amTisch.felder.name || 'Playmat'}“ aus ${fremd}. Deine Vorbereitung hier stört das nicht.`, p ? el('button', { 'data-k': 'auflegen', onclick: () => tue([], () => legeAuf(p.pfad)) }, `„${p.felder.name || 'Playmat'}“ auf den Spieltisch`) : ''] : []));
@@ -57,8 +61,9 @@ export function vorbereiten(wurzel, auswahl, f) {
     const karten = rufnamen([...da.values()].filter((e) => !INTERN.has(e.art) && !istRegelwerk(e.pfad) && e.pfad.split('/')[0] === welt)), nachPfad = new Map(haende.map((h) => [h.pfad, h]));
     const abschnitte = (p ? abschnitteAus(liste.find((e) => e.pfad === p.pfad).text) : [{ name: '', haende: haende.map((h) => h.pfad) }])
       .map((a) => ({ ...a, haende: a.haende.filter((h) => nachPfad.has(h)) })).filter((a) => a.haende.length);
-    wahl.replaceChildren(...playmats.map((x) => el('option', { value: x.pfad }, x.felder.name || 'Playmat')), el('option', { value: ALLE }, 'Alle Hände'));
-    wahl.value = p?.pfad ?? ALLE;
+    wahl.replaceChildren(...playmats.map((x) => el('option', { value: x.pfad }, x.felder.name || 'Playmat')), el('option', { value: ALLE }, 'Alle Hände'), ...(archiv ? [el('option', { value: 'archiv' }, 'Archiv …')] : []));
+    wahl.value = gewaehlt = p?.pfad ?? ALLE;
+    weglegen.hidden = !p;
     const verteilt = new Set(abschnitte.flatMap((a) => a.haende.flatMap((h) => spaltenAus(nachPfad.get(h).text).flat())));
     stand.textContent = `${[...verteilt].filter((x) => da.has(x) && !istRegelwerk(x)).length} von ${karten.length} Karten verteilt`;
     // Ein Abend nur aus Dread ermüdet. Die Zählung zeigt, ob die Mischung stimmt.

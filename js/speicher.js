@@ -54,6 +54,8 @@ export function verfolge(t) {
 export const alle = async () => liesAus('eintraege', (l) => l.getAll());
 /** Alles außer dem Papierkorb. Gelöschtes trägt oben in der Datei die Zeile „papierkorb: Datum“. */
 export const imKorb = (text) => /^---\n(?:(?!---\n)[^\n]*\n)*?papierkorb: /.test(text);
+/** Gespielte Hände und Playmats liegen im Archiv: aus dem Weg, aber nicht weg. */
+export const imArchiv = (text) => /^---\n(?:(?!---\n)[^\n]*\n)*?archiv: /.test(text);
 export const sichtbare = async () => (await alle()).filter((e) => !imKorb(e.text));
 export const hole = async (pfad) => liesAus('eintraege', (l) => l.get(pfad));
 export const angabe = async (name) => liesAus('angaben', (l) => l.get(name));
