@@ -82,11 +82,11 @@ const lager = (k, w) => { try { if (w === undefined) return localStorage.getItem
 export function geschichte(f) {
   let k = null, welt = '', alle = [], alter = [], ohneZeit = [], bezuege = new Map();
   let ansicht = lager('brewbox-geschichte') === 'liste' ? 'liste' : 'balken', s = null, gewaehlt = null, setzt = false, entwurf = null, seite = 'nichts';
-  const aus = new Set();
+  const aus = new Set(), klein = new Set(); // aus: ganz weg. klein: zugeklappt, der Name bleibt stehen.
 
   // ---- Bestand ----
   function rechne(liste, l, w) {
-    if (w !== welt) { s = null; gewaehlt = null; entwurf = null; seite = 'nichts'; setzt = false; aus.clear(); try { s = JSON.parse(lager(`brewbox-leiste-${w}`) ?? 'null'); } catch { s = null; } }
+    if (w !== welt) { s = null; gewaehlt = null; entwurf = null; seite = 'nichts'; setzt = false; aus.clear(); klein.clear(); try { for (const g of JSON.parse(lager(`brewbox-klein-${w}`) ?? '[]')) klein.add(g); } catch { /* dann ist alles offen */ } try { s = JSON.parse(lager(`brewbox-leiste-${w}`) ?? 'null'); } catch { s = null; } }
     k = l.k; welt = w; alle = []; alter = []; ohneZeit = []; bezuege = new Map();
     const haengt = (a, b) => bezuege.set(a, [...(bezuege.get(a) ?? []), b]);
     for (const x of liste) for (const v of x.verbindungen) if (x.art === 'geschichte' || f.da(v.ziel)?.art === 'geschichte') { haengt(x.pfad, v.ziel); haengt(v.ziel, x.pfad); }
@@ -165,7 +165,7 @@ export function geschichte(f) {
     function packe(eng) {
       let oben = 6;
       const bahnen = gruppen().filter((y) => !aus.has(y)).map((g) => {
-        const es = alle.filter((e) => e.gruppe === g), stuecke = [], enden_ = [], von = oben;
+        const es = klein.has(g) ? [] : alle.filter((e) => e.gruppe === g), stuecke = [], enden_ = [], von = oben;
         for (let i = 0; i < es.length; i++) { // drei und mehr Punkte fast auf derselben Stelle werden eine Zahl
           let j = i;
           while (es[j + 1] && es[j].pfad !== gewaehlt && es[j + 1].pfad !== gewaehlt && es[j].p0 === es[j].p1 && es[j + 1].p0 === es[j + 1].p1 && x(es[j + 1].p0) - x(es[j].p0) < eng) j++;
@@ -187,7 +187,8 @@ export function geschichte(f) {
     const teile = [], { bahnen, oben: hoehe } = gut;
     for (const { g, von: oben, stuecke } of bahnen) {
       const gi = gruppen().indexOf(g);
-      teile.push(Object.assign(el('div', { className: 'zlgruppe' }, g), { style: `top:${oben}px` }));
+      const zu = klein.has(g), zahl = alle.filter((e) => e.gruppe === g).length;
+      teile.push(Object.assign(el('button', { className: 'zlgruppe', 'data-k': `zk:${g}`, 'aria-expanded': String(!zu), title: zu ? 'Aufklappen' : 'Zuklappen', onclick: () => { zu ? klein.delete(g) : klein.add(g); lager(`brewbox-klein-${welt}`, JSON.stringify([...klein])); male(); } }, `${zu ? '▸' : '▾'} ${g}${zu ? ` (${zahl})` : ''}`), { style: `top:${oben}px` }));
       for (const t of stuecke) {
         const e = t.e ?? t.haufen[0], l = x(e.p0), text = t.e ? e.name : `${t.haufen.length} Ereignisse`, balken = t.e && e.p1 > e.p0, bb = balken ? Math.max(6, (e.p1 - e.p0) * s.z) : 0, lb = breiteVon(t, e), drin = bb > lb, r = l + (drin ? bb : bb + lb);
         const { reihe } = t;
@@ -243,7 +244,9 @@ export function geschichte(f) {
   rahmen.addEventListener('wheel', (ev) => {
     ev.preventDefault();
     const f_ = ev.deltaMode ? 30 : 1;
-    if (ev.shiftKey || Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) { s.ab += ((ev.deltaX || ev.deltaY) * f_) / s.z; male(); } else zoom(Math.exp(-ev.deltaY * f_ * 0.0018), ort(ev)[0]);
+    // Geht es unten weiter, rollt das Rad. Gezoomt wird dann mit Strg oder über der Jahresleiste oben.
+    const rollt = rolle.scrollHeight > rolle.clientHeight + 1 && !ev.ctrlKey && !ev.metaKey && ort(ev)[1] >= rolle.offsetTop;
+    if (ev.shiftKey || Math.abs(ev.deltaX) > Math.abs(ev.deltaY)) { s.ab += ((ev.deltaX || ev.deltaY) * f_) / s.z; male(); } else if (rollt) rolle.scrollTop += ev.deltaY * f_; else zoom(Math.exp(-ev.deltaY * f_ * 0.0018), ort(ev)[0]);
   }, { passive: false });
   rahmen.addEventListener('pointerdown', (ev) => {
     if (ev.button > 0) return;

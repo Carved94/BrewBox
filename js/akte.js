@@ -18,7 +18,7 @@ const lang = (art, fehlt = '') => THEMEN[art].map(([name, frage]) => ({ k: `teil
 // Häppchen liegen in der Datei bei den Geheimnissen. So fragt auch der Nachtrag danach, was die Spieler jetzt wissen.
 const happen = { ...geheim, gruppe: HAPPEN, frage: 'Was kann die Gruppe davon entdecken? Je Zeile ein Satz.' };
 const erzaehlt = { k: 'seite:Was man erzählt', gruppe: 'Was man erzählt', frage: 'Die Fassung, die jeder kennt.' }, stimmt = { k: 'seite:Was stimmt', gruppe: 'Was stimmt', frage: 'Die Wahrheit, für dich.' };
-export const ZWECKE = ['Dread', 'Verlust', 'Ohnmacht', 'Falsche Normalität', 'Verrat'];
+export const ZWECKE = ['Dread', 'Verlust', 'Ohnmacht', 'Falsche Normalität', 'Verrat', 'Lichtblick'];
 export const VORLAGEN = {
   person: [
     { k: 'kopf:rolle', name: 'Rolle', gruppe: BLICK, frage: 'Wer ist das, in einer Zeile?', fehlt: true },
@@ -82,7 +82,7 @@ export const VORLAGEN = {
     { k: 'seite:Spielen', gruppe: 'Spielen' },
     { k: 'teil:Spielen/Bild', name: 'Bild', gruppe: 'Spielen', frage: 'Was sieht man?', fehlt: true, fehltName: 'Bild der Szene' },
     { k: 'teil:Spielen/Tempo', name: 'Tempo', gruppe: 'Spielen', frage: 'Wann passiert was?', fehlt: true },
-    { k: 'kopf:zweck', name: 'Zweck', gruppe: 'Spielen', auswahl: ZWECKE, frage: 'Was soll die Szene auslösen?', fehlt: true },
+    { k: 'kopf:zweck', name: 'Zweck', gruppe: 'Spielen', auswahl: ZWECKE, frei: true, frage: 'Was soll die Szene auslösen?', fehlt: true },
     { k: 'zeile:Zweck', name: 'Wozu genau', gruppe: 'Spielen', frage: 'Der Zweck in einem Satz.', seite: 'Spielen' },
     { k: 'zeile:Tabubruch', name: 'Tabubruch', gruppe: 'Spielen', frage: 'Was bricht bei Pegel 3?', seite: 'Spielen' },
     { k: 'seite:Ausgang', gruppe: 'Ausgang', frage: 'Was folgt daraus?', fehlt: true },

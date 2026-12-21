@@ -32,6 +32,7 @@ import { istRegelwerk } from './regeln.js';
 import { ANREDEN } from './vorbereiten.js';
 import { artband } from './legende.js';
 import { ordnerPfad, sammlungen } from './sammlung.js';
+import { nachUmbenennen } from './umbenennen.js';
 
 const SAMMLUNGEN = [
   ['sc', 'Die Gruppe', ['sc']], ['person', 'Personen', ['person']], ['fraktion', 'Fraktionen', ['fraktion']], ['plot', 'Plots und Geheimnisse', ['plot']], ['lore', 'Lore', ['lore']],
@@ -397,8 +398,26 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
     const geheimes = k === 'plot' || k === 'lore' ? lebende().filter((x) => istThema(x.art) === (k === 'lore')).flatMap((x) => geheimnisse(feldWert(x.roh, 'seite:Geheimnisse')).map((g) => ({ ...g, x }))).sort((a, b) => a.enthuellt - b.enthuellt || deutsch(a.x.name, b.x.name)) : [];
     return [el('h1', { className: 'listentitel' }, name, el('small', {}, hier.length === gesamt ? `${gesamt}` : `${hier.length} von ${gesamt}`)), k === 'lore' ? leitfaden(gesamt) : null, arten && gesamt ? dieSammlungen.leiste(ordnerPfad(welt, k), dieSammlungen.faecher(ordnerPfad(welt, k)), hier) : null, ...filterzeilen,
       hier.length || (arten && gesamt) ? el('div', { id: 'liste' }, ...(arten ? dieSammlungen.fachliste(ordnerPfad(welt, k), hier, hier.length !== gesamt) : [el('div', { className: 'listen' }, ...hier.map((x) => treffer(x)))])) : el('p', { className: 'nichts' }, leer),
-      ...(geheimes.length ? [el('h1', { className: 'listentitel' }, k === 'lore' ? 'Häppchen' : 'Geheimnisse', el('small', {}, `${geheimes.filter((g) => !g.enthuellt).length} offen`)),
-        el('div', { className: 'listen breit' }, ...geheimes.map((g) => treffer(g.x, `${g.enthuellt ? 'Enthüllt: ' : ''}${ohneZeichen(g.text)}`)))] : [])].filter(Boolean);
+      ...(geheimes.length ? geheimListe(k === 'lore' ? 'Häppchen' : 'Geheimnisse', geheimes) : [])].filter(Boolean);
+  }
+
+  // Die Liste wächst mit jeder Session. Deshalb lässt sie sich nach allem eingrenzen, was ein Geheimnis berührt.
+  const geheimWahl = { akte: '', auch: false };
+  function geheimListe(titel, alle) {
+    const ziele = lebende().filter((x) => ['sc', 'person', 'ort', 'fraktion', 'plot', 'lore'].includes(x.art));
+    /** Berührt: wem es gehört, wo der ist, wozu er gehört, womit er verbunden ist und wer im Satz genannt wird. */
+    const beruehrt = ({ x, text }) => new Set([x.pfad, x.felder.ort, x.felder.fraktion, ...x.verbindungen.map((v) => v.ziel),
+      ...ziele.filter((y) => y.rufe.some((n) => new RegExp(`(?<!\\p{L})${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=s?(?!\\p{L}))`, 'u').test(text))).map((y) => y.pfad)]);
+    const mit = alle.map((g) => ({ ...g, an: beruehrt(g) })), moeglich = ziele.filter((y) => mit.some((g) => g.an.has(y.pfad))).sort(nachName);
+    if (!moeglich.some((y) => y.pfad === geheimWahl.akte)) geheimWahl.akte = '';
+    const da_ = mit.filter((g) => (geheimWahl.auch || !g.enthuellt) && (!geheimWahl.akte || g.an.has(geheimWahl.akte)));
+    const wahl = el('select', { 'data-k': 'geheimfilter', 'aria-label': 'Geheimnisse nach Person, Ort und mehr filtern', onchange: () => { geheimWahl.akte = wahl.value; wahl.blur(); zeige(); } }, el('option', { value: '' }, 'Alle'),
+      ...['sc', 'person', 'ort', 'fraktion', 'plot', 'lore'].map((art) => { const l = moeglich.filter((y) => y.art === art); return l.length ? el('optgroup', { label: MEHRZAHL[art] }, ...l.map((y) => el('option', { value: y.pfad }, y.kurz))) : null; }).filter(Boolean));
+    wahl.value = geheimWahl.akte;
+    const offen = alle.filter((g) => !g.enthuellt).length;
+    return [el('h1', { className: 'listentitel' }, titel, el('small', {}, geheimWahl.akte ? `${da_.length} passend, ${offen} offen` : `${offen} offen`)),
+      el('div', { className: 'chips geheimfilter' }, el('label', {}, 'Zu ', wahl), el('button', { 'data-k': 'geheimauch', 'aria-pressed': String(geheimWahl.auch), onclick: () => { geheimWahl.auch = !geheimWahl.auch; zeige(); } }, 'Auch enthüllte')),
+      da_.length ? el('div', { className: 'listen breit' }, ...da_.map((g) => treffer(g.x, `${g.enthuellt ? 'Enthüllt: ' : ''}${ohneZeichen(g.text)}`))) : el('p', { className: 'nichts' }, 'Dazu ist nichts offen.')];
   }
 
   /** Der Leitfaden für die Lore einer Welt: je Sorte ihre Fragen, dazu was es schon gibt. */
@@ -550,15 +569,26 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
   /** Ein Geheimnis ist ein Absatz oder Listenpunkt. „Enthüllt:“ davor heißt, die Spieler wissen es. */
   const geheimnisse = (text) => text.split('\n').map((z) => z.replace(/^- /, '').trim()).filter(Boolean).map((z) => { const m = z.match(/^\*\*Enthüllt:\*\* ?(.*)$/); return { text: m ? m[1] : z, enthuellt: !!m }; });
 
+  let umbenennung = null; // { pfad, x, alt, vorname }, solange das Namensfeld offen ist
   async function zeigeAkte() {
     const x = e, nenne = nenner(), f = x.felder;
     const zurueck = tiefe() ? el('button', { className: 'zurueck', 'data-k': 'zurueck', onclick: () => history.back() }, `‹ ${kuerze(history.state.von ?? 'Zurück', 40)}`) : null;
     const name = el('input', { id: 'name', value: f.name ?? '', autocomplete: 'off', disabled: x.tot, 'aria-label': 'Name', placeholder: 'Name', 'data-k': 'name' });
     let basisName = f.name ?? '';
-    name.addEventListener('focus', () => { basisName = name.value; betritt(x.pfad, 'kopf:name', basisName); });
+    name.addEventListener('focus', () => {
+      basisName = name.value; betritt(x.pfad, 'kopf:name', basisName);
+      // Zeichnet die Akte beim Tippen neu, bleibt der Name von vorher stehen.
+      if (umbenennung?.pfad !== x.pfad) umbenennung = { pfad: x.pfad, x, alt: name.value.trim(), vorname: vornamen().find(([, y]) => y.pfad === x.pfad)?.[0] };
+    });
     name.addEventListener('input', () => { betritt(x.pfad, 'kopf:name', basisName); tippt(name.value); basisName = name.value; });
     name.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === 'Escape') name.blur(); });
-    name.addEventListener('blur', verlassen);
+    name.addEventListener('blur', async () => {
+      await verlassen();
+      const u = umbenennung;
+      if (u?.pfad !== x.pfad || (document.activeElement?.id === 'name' && e?.pfad === x.pfad)) return;
+      umbenennung = null;
+      await nachUmbenennen({ ...u, alle: lebende(), zeige });
+    });
     const sprung = (pfad) => (da.has(pfad) ? verweis(da.get(pfad), da.get(pfad).kurz) : null);
     const ort = sprung(f.ort), teile = [
       el('span', {}, ARTEN[x.art].name, ...(ort ? [' in ', ort] : [])), sprung(f.fraktion), f.nummer, f.ab, x.art === 'lore' && f.unterart, x.art === 'person' && herkunft(f), f.status && gross(f.status), f.zustand && el('b', {}, f.zustand)].filter(Boolean);
@@ -571,7 +601,7 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
       dieKarte.zeige(x, da, await bildAdresse(x.felder.bild));
       const [f0] = felderVon(x.roh);
       if (x.konflikt) fuelleKonflikt(konflikt, x);
-      return [zurueck, kopf, konflikt, dieKarte.wurzel, el('div', { className: 'chips' }, el('button', { 'data-k': 'bildneu', onclick: waehleBild }, 'Kartenbild tauschen')), bildMeldung?.pfad === x.pfad ? el('p', { className: 'bildmeldung', role: 'status' }, bildMeldung.text) : null, el('section', { className: 'aktenteil', 'data-gruppe': 'Text' }, feld_(f0, nenne())), fuss(x)].filter(Boolean);
+      return [zurueck, kopf, konflikt, karteVon(x), dieKarte.wurzel, el('div', { className: 'chips' }, el('button', { 'data-k': 'bildneu', onclick: waehleBild }, 'Kartenbild tauschen')), bildMeldung?.pfad === x.pfad ? el('p', { className: 'bildmeldung', role: 'status' }, bildMeldung.text) : null, el('section', { className: 'aktenteil', 'data-gruppe': 'Text' }, feld_(f0, nenne())), fuss(x)].filter(Boolean);
     }
     if (regelwerk.kennt(x.art)) { if (x.konflikt) fuelleKonflikt(konflikt, x); return [zurueck, kopf, konflikt, x.tot ? null : x.art === 'statblock' || x.art === 'gegenstand' ? await zeigeBild(x) : null, ...regelwerk.seite(x), fuss(x)].filter(Boolean); }
     const gruppen = new Map();
@@ -608,10 +638,19 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
       mehr: x.art === 'person' ? [] : [el('button', { 'data-k': 'bildneu', onclick: waehleBild }, 'Tauschen'), el('button', { 'data-k': 'bildweg', onclick: () => setzeBild(x.pfad, '') }, 'Entfernen')] }) : null;
     const haupt = [...bauten].filter(([t]) => !neben.includes(t)).map(([, b]) => b);
     return [banner, bildMeldung?.pfad === x.pfad && alsBanner && !bild ? el('p', { className: 'bildmeldung', role: 'status' }, bildMeldung.text) : null, zurueck, kopf, konflikt, el('div', { className: 'bogenfelder' },
-      el('div', { className: 'aktenspalte' }, x.art === 'ereignis' && !x.tot ? dieUhr.zeitblock(x) : null, x.art === 'geschichte' && !x.tot ? dieGeschichte.zeitblock(x) : null, x.art === 'protokoll' && !x.tot ? dieChronik.kopf(x) : null, bild, ...haupt, x.art === 'person' && !x.tot ? regelwerk.werteblock(x) : null, !x.tot && ['plot', 'fraktion'].includes(x.art) ? dieUhr.uhrblock(x) : null, !x.tot && ['ort', 'person', 'fraktion', 'plot', 'lore'].includes(x.art) ? dieGeschichte.block(x) : null, inChronik),
+      el('div', { className: 'aktenspalte' }, x.art === 'ort' && !x.tot ? ortskarte(x) : x.art === 'landkarte' && !x.tot ? karteVon(x) : null, x.art === 'ereignis' && !x.tot ? dieUhr.zeitblock(x) : null, x.art === 'geschichte' && !x.tot ? dieGeschichte.zeitblock(x) : null, x.art === 'protokoll' && !x.tot ? dieChronik.kopf(x) : null, bild, ...haupt, x.art === 'person' && !x.tot ? regelwerk.werteblock(x) : null, !x.tot && ['plot', 'fraktion'].includes(x.art) ? dieUhr.uhrblock(x) : null, !x.tot && ['ort', 'person', 'fraktion', 'plot', 'lore'].includes(x.art) ? dieGeschichte.block(x) : null, inChronik),
       neben.some((t) => bauten.get(t)) || x.art === 'ort' ? el('div', { className: 'aktenspalte' }, x.art === 'ort' && !x.tot ? zeigeSzenen(x) : null, x.art === 'ort' ? zeigeDarin(x) : null, ...neben.map((t) => bauten.get(t))) : null),
     fuss(x)].filter(Boolean).map((n) => { if (n === konflikt && x.konflikt) fuelleKonflikt(n, x); return n; });
   }
+
+  // ---- Jeder Ort kann seine eigene Landkarte haben ----
+  const ortskarte = (x) => {
+    const karten = lebende().filter((y) => y.art === 'landkarte' && y.felder.ort === x.pfad).sort(nachName);
+    return el('div', { className: 'chips ortskarten', role: 'group', 'aria-label': 'Karte dieses Orts' }, ...karten.map((y) => el('button', { 'data-k': `ortskarte:${y.pfad}`, onclick: () => oeffne(y.pfad) }, symbol('landkarte'), y.name)),
+      karten.length ? null : el('button', { className: 'plus', 'data-k': 'ortskarte:neu', onclick: () => lege('landkarte', `Karte: ${x.kurz}`, { ort: x.pfad }) }, '+ Karte dieses Orts'));
+  };
+  const karteVon = (x) => el('label', { className: 'variantenzeile kartevon' }, 'Karte von', el('select', { 'data-k': 'kartevon', onchange: async (ev) => { await setzeKopf(x, { ort: ev.target.value }); await zeige(); } },
+    el('option', { value: '' }, 'der ganzen Welt'), ...lebende().filter((y) => y.art === 'ort').sort(nachName).map((y) => el('option', { value: y.pfad, selected: y.pfad === x.felder.ort }, y.kurz))));
 
   // ---- Ausführlich: lange Texte mit Leitfragen und eigenen Abschnitten ----
   const zeigeLang = (x, felder, nenne) => {
@@ -622,9 +661,9 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
       x.tot ? null : el('div', { className: 'chips' }, ...leer.map((y) => el('button', { className: 'plus', 'data-k': `plus:${y.k}`, title: y.frage, onclick: () => schreibe_(y.k) }, `+ ${y.name}`)), el('button', { className: 'plus eigen', 'data-k': 'abschnittneu', onclick: (ev) => titelfeld(ev.currentTarget, '', (t) => legeAbschnitt(x.pfad, t)) }, '+ Eigener Abschnitt')));
   };
   /** Ein kleines Feld anstelle des Knopfs. Es öffnet sich sofort im Tipp, sonst bleibt am iPad die Tastatur zu. */
-  function titelfeld(statt, wert, tu) {
+  function titelfeld(statt, wert, tu, platz = 'Titel, z. B. Der Brunnen', name = 'Titel des Abschnitts') {
     let fertig = false;
-    const feld = el('input', { value: wert, placeholder: 'Titel, z. B. Der Brunnen', 'aria-label': 'Titel des Abschnitts', autocomplete: 'off' });
+    const feld = el('input', { value: wert, placeholder: platz, 'aria-label': name, autocomplete: 'off' });
     const ab = async (gilt) => { if (fertig) return; fertig = true; const t = feld.value.trim(); form.replaceWith(statt); if (gilt && t && t !== wert) await tu(t); else zeige(); };
     const form = el('form', { className: 'titelfeld', 'data-pfad': e.pfad, onsubmit: (ev) => { ev.preventDefault(); ab(true); } }, feld, el('button', { className: 'haupt', onmousedown: (ev) => ev.preventDefault() }, 'Gut'));
     feld.addEventListener('keydown', (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); ab(false); } });
@@ -716,9 +755,12 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
       if (hinein) { if (tiefe()) history.back(); else gehe('sammlung', 'alle', true); }
     } }, x.tot ? 'Wiederherstellen' : 'In den Papierkorb'));
 
+  /** Bei freier Auswahl steht auch alles da, was in dieser Welt schon selbst eingetragen wurde. */
+  const wahlen = (y) => (y.frei ? [...new Set([...y.auswahl, ...lebende().filter((x) => x.art === e.art).map((x) => x.felder[y.k.slice(5)]), y.wert].filter(Boolean))] : y.auswahl);
   function feld_(y, nenne) {
     const tot = e.tot, name = y.name || y.gruppe;
-    if (y.auswahl) return el('div', { className: 'feldblock', 'data-feld': y.k }, el('h4', {}, y.name), el('div', { className: 'chips auswahl', role: 'group', 'aria-label': y.frage }, ...y.auswahl.map((w) => el('button', { 'data-k': `wahl:${w}`, disabled: tot, 'aria-pressed': String(w === y.wert), onclick: () => setzeKopf(e, { [y.k.slice(5)]: w === y.wert ? '' : w }) }, w))));
+    if (y.auswahl) return el('div', { className: 'feldblock', 'data-feld': y.k }, el('h4', {}, y.name), el('div', { className: 'chips auswahl', role: 'group', 'aria-label': y.frage }, ...wahlen(y).map((w) => el('button', { 'data-k': `wahl:${w}`, disabled: tot, 'aria-pressed': String(w === y.wert), onclick: () => setzeKopf(e, { [y.k.slice(5)]: w === y.wert ? '' : w }) }, w)),
+      y.frei && !tot ? el('button', { className: 'plus', 'data-k': 'wahl:eigen', onclick: (ev) => { const pfad = e.pfad; titelfeld(ev.currentTarget, '', (t) => setzeKopf(da.get(pfad), { [y.k.slice(5)]: t }), 'z. B. Atempause', `Eigener ${y.name}`); } }, '+ Eigener') : null));
     if (y.schlicht && e.art === 'skript') {
       const pfad = e.pfad;
       let gemeldet = y.wert; // was dieses Feld zuletzt zum Speichern gegeben hat

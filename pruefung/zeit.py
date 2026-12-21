@@ -36,6 +36,7 @@ async def main():
       c=await b.new_context(viewport={'width':w,'height':h},**k); c.on('weberror',lambda e:err.append(str(e.error)))
       t=await c.new_page(); await t.goto(U); await t.fill('#schluessel','gut'); await t.click('#anmeldung button'); await t.wait_for_selector('#drin:visible'); await t.goto(U+'kasten.html'); await t.wait_for_selector('#stand[data-art=gut]'); await t.wait_for_timeout(300); return c,t
     c,k=await geraet(1500,1000)
+    await k.click('[data-k="fach:wartet"]') # wartende Countdowns sind zugeklappt
     ok(await k.is_visible('.uhrleiste') and 'Tag 1 · Tag' in await k.inner_text('.uhrjetzt') and '8. Nebel' in await k.inner_text('.uhrjetzt'),'Weltenuhr ist die Startseite, Datum im eigenen Kalender'); t=await k.inner_text('.uhrspalten'); ok('noch 3 von 6' in t and 'Als Nächstes: Der Keller läuft voll' in t and 'Bedingung offen: jemand taucht' in t,'Countdowns mit Phase und Bedingung'); ok(not await k.locator('.stehtan').count(),'nichts steht an'); await k.screenshot(path=B+'uhr.png')
     # Lange Rast
     await k.click('[data-k=zeitvergeht]'); t=await k.inner_text('.zeitfenster'); ok('Die Flut: 3 → 2' in t and 'Das Wrack' not in t and 'Tag 1 · Spät: Markttag' in t and await k.input_value('[data-k=bistag]')=='2' and await k.input_value('[data-k=bisstufe]')=='0','Lange Rast: Vorschau bis zum nächsten Morgen'); ok(repo()[KAL]==D['zeit/kalender.md'],'noch nichts geändert')
