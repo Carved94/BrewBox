@@ -96,11 +96,11 @@ async def main():
     # Jahr eurer Geschichte ändern: Abstände bleiben
     await k.fill('[data-k=zljahr]','1000'); await k.keyboard.press('Tab'); ok(await repo_bis(lambda r:'erster: 8 | 1 | 1000' in r[W+'zeit/kalender.md']) and repo()[G('c')]==D['geschichte/c.md'],'Anfangsjahr geändert, die Einträge bleiben gleich'); await k.click('[data-k=zlalles]')
     ok(await k.evaluate("(()=>{const z=document.querySelector('.zeitleiste');return z.querySelector('.haufen')&&z.scrollHeight<=z.clientHeight+2})()"),'viele Einträge: eng Liegendes ist gebündelt, nichts muss scrollen')
-    for _ in range(6):
-      if await k.locator('[data-pfad$="/c.md"]').count(): break
-      await k.locator('.haufen').first.click(); await k.wait_for_timeout(150)
-    ok(await k.locator('[data-pfad$="/c.md"]').count()==1,'ein Tipp auf das Bündel zeigt, was darin liegt')
-    await k.click('[data-pfad$="/c.md"]'); ok(await bis(k,"/Jahr 612[^]*vor 388 Jahren/.test(document.querySelector('.zlseite').textContent)"),'Abstand stimmt weiter'); await k.click('#rueck'); await repo_bis(lambda r:'| 735' in r[W+'zeit/kalender.md'])
+    for i in range(6):
+      if await k.locator('.zlseite [data-k$="/c.md"]').count(): break
+      await k.locator('.haufen').nth(i).click(); await k.wait_for_timeout(150)
+    ok(await k.locator('.zlseite [data-k$="/c.md"]').count()==1,'ein Tipp auf das Bündel zeigt, was darin liegt')
+    await k.click('.zlseite [data-k$="/c.md"]'); ok(await k.locator('[data-k=zlbuendel]').count()==1,'zurück zum Bündel'); ok(await bis(k,"/Jahr 612[^]*vor 388 Jahren/.test(document.querySelector('.zlseite').textContent)"),'Abstand stimmt weiter'); await k.click('#rueck'); await repo_bis(lambda r:'| 735' in r[W+'zeit/kalender.md'])
     # Gruppen, Liste, Akte, Kalender
     await k.click('[data-k="zg:Kriege"]'); ok(await bis(k,"!document.querySelector('.zeitleiste').textContent.includes('Pestjahre')"),'Gruppe ausgeblendet'); await k.click('[data-k="zg:Kriege"]'); await k.click('[data-k="zla:liste"]'); await k.wait_for_selector('.zlliste li'); t=await k.inner_text('.zlliste'); ok(t.index('Zeit der Könige')<t.index('Gründung des Hafens')<t.index('Die stillen Jahre')<t.index('Olgas Geburt')<t.index('heute')<t.index('Vorfall 5'),'Liste von früher nach heute'); await k.screenshot(path=B+'liste.png'); await k.reload(); await k.wait_for_selector('.zlliste li'); ok(True,'Neuladen bleibt in der Liste'); await k.click('[data-k="zla:balken"]')
     await zu('#akte/'+G('h')); await k.wait_for_selector('.zeitblock'); ok('3. Frost 697' in await k.inner_text('.zeitblock') and 'vor 38 Jahren' in await k.inner_text('.zeitblock'),'Akte zeigt, wann'); await k.click('[data-k=zbzeigen]'); ok(await bis(k,"document.querySelector('.zlding.gewaehlt .zlname')?.textContent==='Olgas Geburt'"),'von der Akte auf die Leiste'); await k.click('[data-k=zlkalender]'); ok(await bis(k,"document.querySelector('.monatskopf h2')?.textContent==='Frost, Jahr 697'") and 'Olgas Geburt' in await k.inner_text('.kalender'),'derselbe Tag im Kalender')

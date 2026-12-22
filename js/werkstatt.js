@@ -1,7 +1,7 @@
 // Die Werkstatt: links Orte und Sammlungen, in der Mitte die Akte mit Feldern, rechts die Zusammenhänge. Vorlage: vorlagen/werkstatt.png.
 import { alle, hole, imKorb } from './speicher.js';
 import { speichere, schreibeStelle, entscheide } from './abgleich.js';
-import { ARTEN, INTERN, artVon, lies, schreibe, symbol, el } from './eintrag.js';
+import { ARTEN, INTERN, artVon, lies, schreibe, symbol, el, tausche } from './eintrag.js';
 import { LOSE, ortVon, legeDazu, nimmLose, spaltenAus, abschnitteAus, karteInHand, neueHand, inKorb, neuerPfad, tischPlaymat } from './haende.js';
 import { netz } from './netz.js';
 import { weltenuhr, istUhr } from './uhr.js';
@@ -141,6 +141,8 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
   let gedrueckt = false, wartend = false, laeuft = null;
   addEventListener('pointerdown', () => { gedrueckt = true; }, true);
   for (const was of ['pointerup', 'pointercancel']) addEventListener(was, () => setTimeout(() => { gedrueckt = false; if (wartend) zeige(); }, 0), true);
+  // Ein Auswahlfeld schluckt in manchen Browsern das Loslassen der Maus. Ohne das hier bliebe die Seite bis zum nächsten Tipp stehen.
+  for (const was of ['change', 'focusout']) addEventListener(was, (ev) => { if (ev.target.matches?.('select')) setTimeout(() => { gedrueckt = false; if (wartend) zeige(); }, 0); }, true);
   function zeige() {
     if (document.body.classList.contains('session')) return Promise.resolve();
     if (gedrueckt || zug.aktiv) { wartend = true; return Promise.resolve(); }
@@ -402,22 +404,41 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
   }
 
   // Die Liste wächst mit jeder Session. Deshalb lässt sie sich nach allem eingrenzen, was ein Geheimnis berührt.
-  const geheimWahl = { akte: '', auch: false };
+  const geheimWahl = { akte: '', auch: false, wort: '', art: '', mehr: false, vermerke: false };
   function geheimListe(titel, alle) {
-    const ziele = lebende().filter((x) => ['sc', 'person', 'ort', 'fraktion', 'plot', 'lore'].includes(x.art));
-    /** Berührt: wem es gehört, wo der ist, wozu er gehört, womit er verbunden ist und wer im Satz genannt wird. */
-    const beruehrt = ({ x, text }) => new Set([x.pfad, x.felder.ort, x.felder.fraktion, ...x.verbindungen.map((v) => v.ziel),
-      ...ziele.filter((y) => y.rufe.some((n) => new RegExp(`(?<!\\p{L})${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=s?(?!\\p{L}))`, 'u').test(text))).map((y) => y.pfad)]);
-    const mit = alle.map((g) => ({ ...g, an: beruehrt(g) })), moeglich = ziele.filter((y) => mit.some((g) => g.an.has(y.pfad))).sort(nachName);
-    if (!moeglich.some((y) => y.pfad === geheimWahl.akte)) geheimWahl.akte = '';
-    const da_ = mit.filter((g) => (geheimWahl.auch || !g.enthuellt) && (!geheimWahl.akte || g.an.has(geheimWahl.akte)));
-    const wahl = el('select', { 'data-k': 'geheimfilter', 'aria-label': 'Geheimnisse nach Person, Ort und mehr filtern', onchange: () => { geheimWahl.akte = wahl.value; wahl.blur(); zeige(); } }, el('option', { value: '' }, 'Alle'),
-      ...['sc', 'person', 'ort', 'fraktion', 'plot', 'lore'].map((art) => { const l = moeglich.filter((y) => y.art === art); return l.length ? el('optgroup', { label: MEHRZAHL[art] }, ...l.map((y) => el('option', { value: y.pfad }, y.kurz))) : null; }).filter(Boolean));
-    wahl.value = geheimWahl.akte;
-    const offen = alle.filter((g) => !g.enthuellt).length;
-    return [el('h1', { className: 'listentitel' }, titel, el('small', {}, geheimWahl.akte ? `${da_.length} passend, ${offen} offen` : `${offen} offen`)),
-      el('div', { className: 'chips geheimfilter' }, el('label', {}, 'Zu ', wahl), el('button', { 'data-k': 'geheimauch', 'aria-pressed': String(geheimWahl.auch), onclick: () => { geheimWahl.auch = !geheimWahl.auch; zeige(); } }, 'Auch enthüllte')),
-      da_.length ? el('div', { className: 'listen breit' }, ...da_.map((g) => treffer(g.x, `${g.enthuellt ? 'Enthüllt: ' : ''}${ohneZeichen(g.text)}`))) : el('p', { className: 'nichts' }, 'Dazu ist nichts offen.')];
+    const ziele = lebende().filter((x) => ['sc', 'person', 'ort', 'fraktion', 'plot', 'lore'].includes(x.art)), vor = vornamen();
+    const namen = ziele.flatMap((y) => y.rufe.map((n) => [n, y])).concat(vor).map(([n, y]) => ({ n, y, m: null }));
+    const genannt = (text) => namen.filter((t) => text.includes(t.n) && (t.m ??= new RegExp(`(?<!\\p{L})${t.n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?=s?(?!\\p{L}))`, 'u')).test(text)).map((t) => t.y.pfad);
+    // Genau heißt: Es gehört dieser Akte, oder der Satz nennt sie. Alles über Ort, Fraktion oder Verbindung steht getrennt darunter.
+    const mit = alle.map((g) => ({ ...g, genau: new Set([g.x.pfad, ...genannt(g.text)]), nah: new Set([g.x.felder.ort, g.x.felder.fraktion, ...g.x.verbindungen.map((v) => v.ziel)]) }));
+    const wo = el('span', { className: 'platzhalter' }), mehr = el('span', { className: 'platzhalter' }), rest = el('div', {}); // das Suchfeld bleibt stehen, nur drumherum wird neu gezeichnet
+    const gilt = (g) => geheimWahl.auch || !g.enthuellt;
+    const zeile = (g) => treffer(g.x, `${g.enthuellt ? 'Enthüllt: ' : ''}${ohneZeichen(g.text)}`);
+    function male() {
+      const w = geheimWahl, wort = w.wort.trim().toLocaleLowerCase('de'), da_ = mit.filter(gilt), zahl = new Map();
+      for (const g of da_) if (g.x.art !== 'ereignis') for (const p of g.genau) zahl.set(p, (zahl.get(p) ?? 0) + 1);
+      const moeglich = ziele.filter((y) => zahl.has(y.pfad) || y.pfad === w.akte).sort(nachName), arten = [...new Set(da_.map((g) => g.x.art))];
+      if (!moeglich.some((y) => y.pfad === w.akte)) w.akte = '';
+      if (!arten.includes(w.art)) w.art = '';
+      const passt = da_.filter((g) => (!w.art || g.x.art === w.art) && (!wort || `${g.text} ${g.x.name}`.toLocaleLowerCase('de').includes(wort)));
+      const genau = passt.filter((g) => !w.akte || g.genau.has(w.akte)), nah = w.akte ? passt.filter((g) => !g.genau.has(w.akte) && g.nah.has(w.akte)) : [];
+      const wahl = el('select', { 'data-k': 'geheimfilter', 'aria-label': 'Um wen oder was geht es?', onchange: () => { w.akte = wahl.value; w.mehr = false; male(); } }, el('option', { value: '' }, 'Egal, um wen es geht'),
+        ...['sc', 'person', 'ort', 'fraktion', 'plot', 'lore'].map((art) => { const l = moeglich.filter((y) => y.art === art); return l.length ? el('optgroup', { label: MEHRZAHL[art] }, ...l.map((y) => el('option', { value: y.pfad }, `${y.kurz} (${zahl.get(y.pfad) ?? 0})`))) : null; }).filter(Boolean));
+      wahl.value = w.akte;
+      wo.replaceChildren(wahl); mehr.replaceChildren(el('button', { 'data-k': 'geheimauch', 'aria-pressed': String(w.auch), onclick: () => { w.auch = !w.auch; male(); } }, 'Auch enthüllte'));
+      const kopf = [
+        arten.length > 1 ? el('div', { className: 'chips', role: 'group', 'aria-label': 'Steht in' }, el('span', {}, 'Steht in'), ...arten.map((a) => el('button', { 'data-k': `geheimart:${a}`, 'aria-pressed': String(a === w.art), onclick: () => { w.art = w.art === a ? '' : a; male(); } }, MEHRZAHL[a] ?? ARTEN[a].name))) : null].filter(Boolean);
+      // An gespielten Ereignissen steht oft nur, wer davon weiß. Das ist nützlich, aber kein Geheimnis und liegt darum in einem eigenen Fach.
+      const vermerk = (g) => g.x.art === 'ereignis' && w.art !== 'ereignis', eigene = w.akte ? genau.filter((g) => g.x.pfad === w.akte) : [], andere = genau.filter((g) => !eigene.includes(g) && !vermerk(g)), vermerke = genau.filter((g) => !eigene.includes(g) && vermerk(g));
+      const block = (name, gs) => (gs.length ? [name ? el('h3', {}, `${name} (${gs.length})`) : null, el('div', { className: 'listen breit' }, ...gs.map(zeile))] : []), wer_ = w.akte ? da.get(w.akte).kurz : '';
+      const unten = [...block(`Steht bei ${wer_}`, eigene), ...block(w.akte ? `Nennt ${wer_}` : '', andere), eigene.length || andere.length ? null : el('p', { className: 'nichts' }, 'Dazu ist nichts offen.'),
+        vermerke.length ? el('button', { className: 'leise zuklapp', 'data-k': 'geheimvermerke', 'aria-expanded': String(w.vermerke), onclick: () => { w.vermerke = !w.vermerke; male(); } }, `${w.vermerke ? '▾' : '▸'} An Ereignissen vermerkt (${vermerke.length})`) : null, vermerke.length && w.vermerke ? el('div', { className: 'listen breit' }, ...vermerke.map(zeile)) : null,
+        nah.length ? el('button', { className: 'leise zuklapp', 'data-k': 'geheimnah', 'aria-expanded': String(w.mehr), onclick: () => { w.mehr = !w.mehr; male(); } }, `${w.mehr ? '▾' : '▸'} Nur über Ort, Fraktion oder Verbindung (${nah.length})`) : null, nah.length && w.mehr ? el('div', { className: 'listen breit' }, ...nah.map(zeile)) : null].filter(Boolean);
+      rest.replaceChildren(...kopf, ...unten);
+    }
+    const feld = el('input', { type: 'search', value: geheimWahl.wort, placeholder: 'Wort im Geheimnis', 'aria-label': 'Geheimnisse nach einem Wort durchsuchen', autocomplete: 'off', 'data-k': 'geheimwort', oninput: () => { geheimWahl.wort = feld.value; male(); } });
+    male();
+    return [el('h1', { className: 'listentitel' }, titel, el('small', {}, `${alle.filter((g) => !g.enthuellt).length} offen`)), el('div', { className: 'geheimteil' }, el('div', { className: 'chips geheimfilter' }, wo, feld, mehr), rest)];
   }
 
   /** Der Leitfaden für die Lore einer Welt: je Sorte ihre Fragen, dazu was es schon gibt. */
@@ -935,7 +956,8 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
     return aus.map((b, i) => [b, i]).sort(([a, i], [b, j]) => reihe.indexOf(a.y.art) - reihe.indexOf(b.y.art) || i - j).map(([b]) => b);
   }
 
-  async function zeigeRechts() {
+  /** still: Nur auf dem Tisch hat sich etwas bewegt, die Texte sind gleich. */
+  async function zeigeRechts(still = false) {
     const x = e, platz = await ortVon(x.pfad);
     // Wer rechts gerade tippt, wird nicht unterbrochen.
     if (x !== e || (rechts.contains(document.activeElement) && document.activeElement.matches('input'))) return;
@@ -970,7 +992,7 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
     } }, el('option', { value: '' }, 'In einen Stapel legen …'), ...haende.sort(nachName).map((h) => { const drin = stapel.includes(h); return el('option', { value: h.pfad, disabled: drin }, `${h.name}${drin ? ' ✓' : ''}`); }), el('option', { value: '+' }, 'Neuer Stapel …'));
     // Ein fertiger Text schreibt sich nie von selbst um. Er bekommt nur den Hinweis.
     const pruefen = ['szene', 'skript'].includes(x.art) ? lebende().filter((y) => y.art === 'person' && y.felder.zustand && [...y.rufe, ...vornamen().filter(([, z]) => z === y).map(([n]) => n)].some((n) => new RegExp(`(?<!\\p{L})${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}s?(?!\\p{L})`, 'u').test(x.text))) : [];
-    rechts.replaceChildren(...[
+    const neu = [
       druckstand ? el('p', { className: druckstand.geaendert ? 'pruefen' : 'frage' }, druckstand.geaendert ? el('b', {}, 'Seit dem Druck geändert. ') : '', `Gedruckt am ${druckstand.tag.split('-').reverse().join('.')}.`) : null,
       x.art === 'handout' ? el('button', { className: 'austeilen', 'data-k': 'austeilen', 'aria-pressed': String(!!x.felder.ausgeteilt), onclick: () => setzeKopf(x, { ausgeteilt: x.felder.ausgeteilt ? '' : new Date().toLocaleDateString('sv') }) }, x.felder.ausgeteilt ? `Ausgeteilt am ${x.felder.ausgeteilt.split('-').reverse().join('.')} ✓` : 'Als ausgeteilt merken') : null,
       ...pruefen.map((y) => el('p', { className: 'pruefen' }, el('b', {}, 'Prüfen: '), verweis(y, y.kurz), ` ist ${y.felder.zustand}.`)),
@@ -999,7 +1021,8 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
         el('button', { id: 'tisch', 'data-k': 'tisch', disabled: !!inHand, onclick: async () => { await tue([], () => (platz === LOSE ? nimmLose : legeDazu)(x.pfad)); if (!platz) hingelegt(); } }, inHand ? `Liegt in „${da.get(platz)?.name ?? 'Hand'}“` : platz ? 'Zurücklegen' : 'Auf den Tisch'),
         zeigbar(x.roh) && darfHinaus(x) ? el('button', { 'data-k': 'zeigen', title: 'Bild und Text „Für Spieler“ im Spielerfenster', onclick: async () => sage(await schalteSchirm(x.pfad)) }, 'Den Spielern zeigen') : null,
         el('button', { 'data-k': 'drucken', onclick: () => { druck.waehle(x); gehe('sammlung', 'druck'); } }, 'Drucken'), ...review.block(x)),
-    ].filter(Boolean));
+    ].filter(Boolean);
+    if (still) tausche(rechts, neu); else rechts.replaceChildren(...neu);
   }
 
   /** „+ Verbinden“: Name tippen, vorhandenen Eintrag nehmen oder neu anlegen, dann die Art der Beziehung. */
@@ -1088,5 +1111,11 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
     if (ev.key === 'Escape') { if (!neuliste.hidden) { neuZu(); neu.focus(); } else if (ev.target === suche && suche.value) { suche.value = ''; zeige(); } else klappeZu(); }
     if (ev.key === 'Enter' && ev.target === suche && suche.value.trim()) mitte.querySelector('.treffer')?.click();
   });
-  return { zeige, oeffne, sichere, lade, welt: () => welt, fallen: (fach, pfad) => dieSammlungen.fallen(fach, pfad) };
+  /** Am Tisch wurde nur eine Karte hingelegt oder weggenommen: Die Akte bleibt stehen, nur der Knopf rechts ändert sich. */
+  function nurTisch() {
+    if (hier.was === 'sammlung' && hier.wert === 'jetzt') return zeige();
+    laeuft = (laeuft ?? Promise.resolve()).then(() => (e ? zeigeRechts(true) : null));
+    return laeuft;
+  }
+  return { zeige, nurTisch, oeffne, sichere, lade, welt: () => welt, fallen: (fach, pfad) => dieSammlungen.fallen(fach, pfad) };
 }

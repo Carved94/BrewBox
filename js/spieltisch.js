@@ -372,6 +372,7 @@ function weiter(k, inhalt) {
 
 // Solange ein Finger oder die Maus unten ist, wartet jede Meldung von außen. Sonst ginge der nächste schnelle Tipp ins Leere.
 let gedrueckt = false, wartend = false;
+for (const was of ['change', 'focusout']) addEventListener(was, (ev) => { if (ev.target.matches?.('select')) setTimeout(() => { gedrueckt = false; if (wartend) { wartend = false; zeige(true); } }, 0); }, true);
 addEventListener('pointerdown', () => { gedrueckt = true; }, true);
 for (const was of ['pointerup', 'pointercancel']) addEventListener(was, () => setTimeout(() => { gedrueckt = false; if (wartend) { wartend = false; zeige(true); } }, 0), true);
 async function zeige(nebenbei = false) {

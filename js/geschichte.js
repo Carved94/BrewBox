@@ -86,7 +86,7 @@ export function geschichte(f) {
 
   // ---- Bestand ----
   function rechne(liste, l, w) {
-    if (w !== welt) { s = null; gewaehlt = null; entwurf = null; seite = 'nichts'; setzt = false; aus.clear(); klein.clear(); try { for (const g of JSON.parse(lager(`brewbox-klein-${w}`) ?? '[]')) klein.add(g); } catch { /* dann ist alles offen */ } try { s = JSON.parse(lager(`brewbox-leiste-${w}`) ?? 'null'); } catch { s = null; } }
+    if (w !== welt) { s = null; gewaehlt = null; buendel = null; entwurf = null; seite = 'nichts'; setzt = false; aus.clear(); klein.clear(); try { for (const g of JSON.parse(lager(`brewbox-klein-${w}`) ?? '[]')) klein.add(g); } catch { /* dann ist alles offen */ } try { s = JSON.parse(lager(`brewbox-leiste-${w}`) ?? 'null'); } catch { s = null; } }
     k = l.k; welt = w; alle = []; alter = []; ohneZeit = []; bezuege = new Map();
     const haengt = (a, b) => bezuege.set(a, [...(bezuege.get(a) ?? []), b]);
     for (const x of liste) for (const v of x.verbindungen) if (x.art === 'geschichte' || f.da(v.ziel)?.art === 'geschichte') { haengt(x.pfad, v.ziel); haengt(v.ziel, x.pfad); }
@@ -193,7 +193,7 @@ export function geschichte(f) {
         const e = t.e ?? t.haufen[0], l = x(e.p0), text = t.e ? e.name : `${t.haufen.length} Ereignisse`, balken = t.e && e.p1 > e.p0, bb = balken ? Math.max(6, (e.p1 - e.p0) * s.z) : 0, lb = breiteVon(t, e), drin = bb > lb, r = l + (drin ? bb : bb + lb);
         const { reihe } = t;
         if (r < -40 || l > w + 40) continue;
-        const n = el('button', { className: `zlding g${gi % 5}${balken ? ' balken_' : ''}${drin ? ' drin' : ''}${e.um ? ' ungefaehr' : ''}${t.haufen ? ' haufen' : ''}${e.kommt ? ' kommt_' : ''}${t.e && e.pfad === gewaehlt ? ' gewaehlt' : ''}`, 'data-k': `zl:${t.haufen ? 'h' : ''}${e.pfad}`, 'data-pfad': t.haufen ? '' : e.pfad, title: t.haufen ? t.haufen.slice(0, 12).map((y) => y.name).join('\n') : `${e.name}\n${wannText(e)}`, onclick: () => { if (t.haufen) naheran(t.haufen); else waehle(e.pfad); } },
+        const n = el('button', { className: `zlding g${gi % 5}${balken ? ' balken_' : ''}${drin ? ' drin' : ''}${e.um ? ' ungefaehr' : ''}${t.haufen ? ' haufen' : ''}${e.kommt ? ' kommt_' : ''}${t.e && e.pfad === gewaehlt ? ' gewaehlt' : ''}`, 'data-k': `zl:${t.haufen ? 'h' : ''}${e.pfad}`, 'data-pfad': t.haufen ? '' : e.pfad, title: t.haufen ? t.haufen.slice(0, 12).map((y) => y.name).join('\n') : `${e.name}\n${wannText(e)}`, onclick: () => { if (t.haufen) zeigeBuendel(t.haufen); else waehle(e.pfad); } },
           balken ? el('i', { className: 'zlbalken' }) : null, el('span', { className: 'zlmarke' }, t.haufen ? '⋯' : zeichen(e.zeichen)), el('span', { className: 'zlname' }, text));
         const bl = Math.max(l, -6000), br = Math.min(l + bb, w + 6000); // sehr lange Balken kappen, sonst rechnet der Browser mit Millionen Punkten
         n.style.left = `${bl}px`; n.style.top = `${oben + 26 + reihe * 38}px`; n.style.width = `${drin ? br - bl : (balken ? br - bl : 0) + lb}px`;
@@ -227,6 +227,9 @@ export function geschichte(f) {
   }
   const naheran = (es) => { const p0 = es[0].p0, p1 = es.at(-1).p0, sp = Math.max(p1 - p0, 1 / jahrLang(k)); s = { z: Math.min(zMax(), (b() * 0.7) / sp), ab: 0 }; s.ab = p0 - 60 / s.z; male(); };
   const hin = (e) => { if (!e?.von) return; s ??= { z: 4, ab: 0 }; const x0 = (e.p0 - s.ab) * s.z; if (x0 < 10 || x0 > b() - Math.min(b() * 0.6, breite(e.name) + 60)) s.ab = e.p0 - (b() * 0.35) / s.z; };
+  let buendel = null; // Pfade: was in dem angetippten Bündel steckt
+  /** Am selben Tag hilft kein Heranzoomen mehr. Darum steht alles aus dem Bündel als Liste daneben. */
+  function zeigeBuendel(es) { buendel = es.map((e) => e.pfad); gewaehlt = null; entwurf = null; maleSeite(true); male(); }
   function waehle(pfad) { gewaehlt = gewaehlt === pfad && !entwurf ? null : pfad; entwurf = null; maleSeite(true); if (gewaehlt && ansicht === 'balken' && !finde(gewaehlt)?.zeitalter) hin(finde(gewaehlt)); male(); if (ansicht === 'liste') maleListe(); }
 
   // ---- Zeigen mit Maus, Finger und Tasten ----
@@ -337,16 +340,22 @@ export function geschichte(f) {
   const beispiele = () => { const j = heute(k).jahr; return `${j - 20}, um ${j - 300}, vor 400 Jahren, ${k.monate[0].name} ${j - 1}, 3. ${k.monate[0].name} ${j - 1}`; };
   let nachher = false; // nach dem Eintragen dorthin schieben
   function maleSeite(jetzt = false) {
-    const e = gewaehlt ? finde(gewaehlt) : null, marke = entwurf ? `form:${entwurf.pfad}` : e ? `${e.pfad}|${e.x.roh}|${(bezuege.get(e.pfad) ?? []).map((p) => f.da(p)?.name).join()}|${k.erster.join()}` : 'leer';
+    const e = gewaehlt ? finde(gewaehlt) : null, marke = entwurf ? `form:${entwurf.pfad}` : e ? `${e.pfad}|${e.x.roh}|${(bezuege.get(e.pfad) ?? []).map((p) => f.da(p)?.name).join()}|${k.erster.join()}` : buendel ? `buendel:${buendel.map((p) => `${finde(p)?.name}${finde(p)?.kommt}`).join('|')}` : 'leer';
     if (!jetzt && marke === seite) return; // ein Abgleich reißt niemandem das Formular weg
     if (!jetzt && entwurf) return;
-    seite = marke; neben.hidden = !entwurf && !e;
+    const drin = (buendel ?? []).map(finde).filter(Boolean);
+    seite = marke; neben.hidden = !entwurf && !e && !drin.length;
     haupt.classList.toggle('mitseite', !neben.hidden);
     if (entwurf) { neben.replaceChildren(formular()); const i = neben.querySelector('[data-k="zf:name"]'); i.focus({ preventScroll: false }); return; }
-    if (!e) { neben.replaceChildren(); return; }
+    if (!e) {
+      neben.replaceChildren(...(drin.length ? [el('div', { className: 'zlkopf' }, el('h2', {}, `${drin.length} Ereignisse`), el('button', { className: 'leise', 'aria-label': 'Schließen', 'data-k': 'zlzu', onclick: () => { buendel = null; maleSeite(true); male(); } }, '✕')),
+        drin.at(-1).p0 - drin[0].p0 > 1 / jahrLang(k) ? el('div', { className: 'chips' }, el('button', { 'data-k': 'zlnaheran', onclick: () => naheran(drin) }, 'Näher heran')) : null,
+        el('div', { className: 'zlbuendel' }, ...drin.map((y) => el('button', { className: `treffer${y.kommt ? ' kommt_' : ''}`, 'data-k': `zbu:${y.pfad}`, onclick: () => waehle(y.pfad) }, zeichen(y.zeichen), el('span', {}, el('b', {}, y.name), el('small', {}, [wannText(y), y.kommt && 'steht noch aus'].filter(Boolean).join(' · '))))))].filter(Boolean) : []));
+      return;
+    }
     const blick = feldWert(e.x.roh, 'seite:Auf einen Blick') || feldWert(e.x.roh, 'teil:Ausführlich/Verlauf'), text = blick.replace(/\*\*|==|^- /gm, '');
     const da = [...new Set(bezuege.get(e.pfad) ?? [])].map(f.da).filter((y) => y && !y.tot);
-    neben.replaceChildren(...[el('div', { className: 'zlkopf' }, zeichen(e.zeichen), el('h2', {}, e.name), el('button', { className: 'leise', 'aria-label': 'Schließen', 'data-k': 'zlzu', onclick: () => waehle(e.pfad) }, '✕')),
+    neben.replaceChildren(...[buendel?.includes(e.pfad) ? el('button', { className: 'leise', 'data-k': 'zlbuendel', onclick: () => waehle(e.pfad) }, `‹ Alle ${buendel.length} Ereignisse`) : null, el('div', { className: 'zlkopf' }, zeichen(e.zeichen), el('h2', {}, e.name), el('button', { className: 'leise', 'aria-label': 'Schließen', 'data-k': 'zlzu', onclick: () => { buendel = null; waehle(e.pfad); } }, '✕')),
       el('p', { className: 'zlwann' }, el('b', {}, wannText(e)), e.von && !e.euch ? el('span', {}, [abstand(k, e.von), dauer(e)].filter(Boolean).join(' · ')) : null), e.zeitalter || e.euch ? el('p', { className: 'frage' }, e.euch ? EUCH : 'Zeitalter') : el('p', { className: 'frage' }, `Gruppe: ${e.gruppe}`),
       text ? el('p', {}, text.length > 320 ? `${text.slice(0, 320).replace(/\s+\S*$/, '')} …` : text) : el('p', { className: 'frage' }, 'Noch nicht beschrieben.'),
       da.length ? el('div', { className: 'chips' }, ...da.map((y) => el('button', { 'data-art': y.art, 'data-k': `zb:${y.pfad}`, onclick: () => f.oeffne(y.pfad) }, symbol(y.art), y.kurz))) : null,

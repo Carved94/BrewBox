@@ -87,3 +87,8 @@ export function el(name, eigenschaften = {}, ...kinder) {
   e.append(...kinder.filter((x) => x != null));
   return e;
 }
+/** Setzt neue Kinder ein. Sind es gleich viele, wird nur ausgetauscht, was anders aussieht. So blitzt nichts, was gleich geblieben ist. */
+export function tausche(platz, neu) {
+  if (platz.children.length !== neu.length) { platz.replaceChildren(...neu); return; }
+  [...platz.children].forEach((alt, i) => { if (!alt.isEqualNode(neu[i])) alt.replaceWith(neu[i]); });
+}

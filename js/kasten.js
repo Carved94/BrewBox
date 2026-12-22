@@ -7,7 +7,7 @@ import { werkstatt } from './werkstatt.js';
 import { karte } from './karte.js';
 import { tue, rueckKnopf } from './zurueck.js';
 import { zug, ziehbar, stapelBei, markiere } from './ziehen.js';
-import { ARTEN, INTERN, artVon, lies, symbol, el } from './eintrag.js';
+import { ARTEN, INTERN, artVon, lies, symbol, el, tausche } from './eintrag.js';
 import { starte } from './rahmen.js';
 import { starteAbend } from './abend.js';
 import { regelzugang } from './kampf.js';
@@ -37,7 +37,7 @@ async function zeigeListe() {
     .filter((e) => !istRegelwerk(e.pfad) || suche || filter.has(e.art)) // das Regelwerk ist groß, es zeigt sich nur auf Nachfrage
     .filter((e) => (!filter.has('offen') || !wo.has(e.pfad)) && (![...filter].some((x) => x !== 'offen') || filter.has(e.art)))
     .sort((a, b) => rang(a) - rang(b) || (a.felder.name ?? '').localeCompare(b.felder.name ?? '', 'de'));
-  $('#kartenliste').replaceChildren(...treffer.map((e) => {
+  tausche($('#kartenliste'), treffer.map((e) => {
     const gewaehlt = auswahl.has(e.pfad), zusatz = [wo.get(e.pfad)?.join(', ') ?? 'noch nicht verteilt', liegen.has(e.pfad) && 'auf dem Tisch', e.konflikt && 'zwei Fassungen'];
     return el('li', {}, el('button', { className: `treffer${gewaehlt ? ' gewaehlt' : ''}`, 'data-art': e.art, 'data-pfad': e.pfad, onclick: () => waehle(e.pfad), 'aria-pressed': String(gewaehlt) },
       symbol(e.art), el('span', {}, el('b', {}, e.felder.name || 'Ohne Namen'), el('small', {}, [ARTEN[e.art].name, ...zusatz].filter(Boolean).join(', '))), el('span', { className: 'haken', 'aria-hidden': 'true' }, gewaehlt ? '✓' : '')));
@@ -120,16 +120,22 @@ let brett, bau;
 // Der Kasten liegt oft auf einem zweiten Monitor. Was am Tisch nur die Ansicht ändert (Reiter, Seite, Treffer, Furcht) oder nur den Abgleich,
 // zeichnet ihn darum nicht neu: Sonst blitzt er bei jedem Tipp. Gezeichnet wird, wenn sich ein Text oder die Lage der Karten geändert hat.
 let gezeichnet = null, reihum = Promise.resolve();
-async function hatSichGeaendert() {
-  const [liste, t, matte] = await Promise.all([alle(), angabe('tisch'), angabe('playmat')]), neu = new Map([['', JSON.stringify([t, matte])]]);
+/** '' = nichts, 'tisch' = nur Karten hingelegt oder weggenommen, 'alles' = Texte oder Playmat. */
+async function wasIstNeu() {
+  const [liste, t, matte] = await Promise.all([alle(), angabe('tisch'), angabe('playmat')]), neu = new Map([['', JSON.stringify(t)], ['matte', JSON.stringify(matte)]]);
   for (const e of liste) if (!e.pfad.endsWith('/abend/jetzt.md')) neu.set(e.pfad, e.konflikt ? `${e.text}\0${e.konflikt.text}` : e.text);
   const alt = gezeichnet;
   gezeichnet = neu;
-  return !alt || alt.size !== neu.size || [...neu].some(([p, x]) => alt.get(p) !== x);
+  if (!alt || alt.size !== neu.size) return 'alles';
+  const anders = [...neu].filter(([p, x]) => alt.get(p) !== x);
+  return !anders.length ? '' : anders.length === 1 && anders[0][0] === '' ? 'tisch' : 'alles';
 }
 beiAenderung((w) => {
   if (w.art === 'stand') return;
-  reihum = reihum.then(async () => { if (await hatSichGeaendert() || (w.art !== 'tisch' && w.art !== 'eintraege')) zeigeAlles(); }).catch(console.error);
+  reihum = reihum.then(async () => { 
+    const neu = await wasIstNeu();
+    if (neu === 'alles' || (w.art !== 'tisch' && w.art !== 'eintraege')) zeigeAlles(); else if (neu === 'tisch') await (modus() === 'session' ? zeigeListe() : bau?.nurTisch());
+  }).catch(console.error);
 });
 if (await starte()) {
   rueckKnopf($('#rueck'));
@@ -137,6 +143,6 @@ if (await starte()) {
   if (!nur) bindeWelt(() => bau.welt());
   brett = vorbereiten($('#vorbereitung'), auswahl, { welt: () => bau.welt(), geaendert: zeigeAlles, zeige: (p) => { vorschau = p; vorschauStand = {}; zeigeVorschau(); } });
   if (!nur) starteAbend();
-  reihum = reihum.then(hatSichGeaendert);
+  reihum = reihum.then(wasIstNeu);
   zeigeAlles();
 }

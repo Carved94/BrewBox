@@ -5,7 +5,7 @@ import { speichere } from './abgleich.js';
 import { artVon, lies, schreibe, symbol, el } from './eintrag.js';
 import { feldWert, setzeFeld, verbinde } from './akte.js';
 import { neuerPfad } from './haende.js';
-import { tue } from './zurueck.js';
+import { tue, sage } from './zurueck.js';
 
 // ---- Kalender: eine Datei je Welt. Ohne Datei gilt eine schlichte Vorgabe. ----
 const VORGABE = { tag: 1, stufe: 0, zeiten: ['Morgen', 'Mittag', 'Abend', 'Nacht'], woche: ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'], monate: ['Erster', 'Zweiter', 'Dritter', 'Vierter', 'Fünfter', 'Sechster', 'Siebter', 'Achter', 'Neunter', 'Zehnter', 'Elfter', 'Zwölfter'].map((n) => ({ name: `${n} Mond`, tage: 28 })), erster: [1, 1, 1] };
@@ -103,7 +103,10 @@ async function halteFest(welt, l, { text, plot, ort, bekannt = false, eingriff =
   await speichere(pfad, t);
   return pfad;
 }
-export const entscheideEreignis = (e, stand) => aendereKopf(e.pfad, { stand });
+export async function entscheideEreignis(e, stand) {
+  await aendereKopf(e.pfad, { stand });
+  sage(stand ? `„${e.name}“ ist ${stand === 'passiert' ? 'passiert' : 'ausgefallen'}. Zurück geht es mit „Rückgängig“ oder unter „Schon entschieden“.` : `„${e.name}“ ist wieder offen.`);
+}
 export async function verschiebe(l, e, um) {
   const [tag, stufe] = ausPunkt(l.k, Math.max(e.punkt, l.jetzt) + um);
   await aendereKopf(e.pfad, { tag, stufe });
@@ -136,10 +139,10 @@ export function anstehendes(welt, l, { oeffne, neu }) {
     const titel = oeffne ? el('button', { className: 'stehttitel', 'data-k': `auf:${id}`, onclick: () => oeffne(pfad) }, s.name) : el('b', { className: 'stehttitel' }, s.name);
     if (s.was === 'ereignis') {
       const { e } = s, wann = e.punkt === l.jetzt ? 'jetzt' : `war für ${zeitText(l.k, e.tag, e.stufe)} geplant`;
-      return el('li', { className: 'steht', 'data-was': 'ereignis' }, symbol('ereignis'), el('div', {}, titel, el('small', {}, [e.allein ? 'läuft von allein' : 'wartet auf die Gruppe', wann, e.vorher && !e.vorher.stand ? `erst nach: ${e.vorher.name}` : '', e.pruefen ? `prüfen, „${e.vorher.name}“ ist ausgefallen` : ''].filter(Boolean).join(' · ')),
-        el('div', { className: 'chips' }, knopf(`ja:${id}`, 'Passiert', () => entscheideEreignis(e, 'passiert'), 'haupt'), knopf(`nein:${id}`, 'Fällt aus', () => entscheideEreignis(e, 'verhindert')), knopf(`spaeter:${id}`, 'Später', () => verschiebe(l, e, 1)))));
+      return el('li', { className: 'steht', 'data-was': 'ereignis' }, symbol('ereignis'), el('div', {}, titel, el('small', {}, ['Noch offen', e.allein ? 'läuft von allein' : 'wartet auf die Gruppe', wann, e.vorher && !e.vorher.stand ? `erst nach: ${e.vorher.name}` : '', e.pruefen ? `prüfen, „${e.vorher.name}“ ist ausgefallen` : ''].filter(Boolean).join(' · ')),
+        el('div', { className: 'chips' }, knopf(`ja:${id}`, 'Ist passiert', () => entscheideEreignis(e, 'passiert')), knopf(`nein:${id}`, 'Fällt aus', () => entscheideEreignis(e, 'verhindert')), knopf(`spaeter:${id}`, 'Später', () => verschiebe(l, e, 1)))));
     }
-    if (s.was === 'phase') return el('li', { className: 'steht', 'data-was': 'phase' }, symbol('plot'), el('div', {}, titel, el('small', {}, `${s.u.name}, noch ${s.u.rest} von ${s.u.lang}`), el('div', { className: 'chips' }, knopf(`ja:${id}`, 'Passiert', () => entscheidePhase(welt, l, s, true), 'haupt'), knopf(`nein:${id}`, 'Fällt aus', () => entscheidePhase(welt, l, s, false)))));
+    if (s.was === 'phase') return el('li', { className: 'steht', 'data-was': 'phase' }, symbol('plot'), el('div', {}, titel, el('small', {}, `${s.u.name}, noch ${s.u.rest} von ${s.u.lang}`), el('div', { className: 'chips' }, knopf(`ja:${id}`, 'Ist passiert', () => entscheidePhase(welt, l, s, true)), knopf(`nein:${id}`, 'Fällt aus', () => entscheidePhase(welt, l, s, false)))));
     const { u } = s, g = gezogen.get(u.pfad);
     return el('li', { className: 'steht', 'data-was': 'ende' }, symbol('plot'), el('div', {}, titel, el('small', {}, u.ausgaenge.length ? 'Wie geht es aus? Erst deine Wahl gilt.' : 'Die Zeit ist um.'),
       el('div', { className: 'ausgaenge' }, ...u.ausgaenge.map((a, i) => { const b = knopf(`aus:${id}:${i}`, a.text, async () => { gezogen.delete(u.pfad); await entscheideEnde(welt, l, u, a.text); }, g === a.text ? 'gezogen' : ''); if (u.ausgaenge.length > 1) b.append(el('small', {}, ` ${a.gewicht}×`)); return b; })),

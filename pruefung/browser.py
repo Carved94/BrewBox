@@ -23,7 +23,7 @@ for p in repo(): put('/_set',{'p':p,'t':None})
 for p,t in D.items(): put('/_set',{'p':W+p,'t':t})
 for p,t in R.items(): put('/_set',{'p':p,'t':t})
 if art=='firefox':
-  o=webdriver.FirefoxOptions(); o.binary_location=os.environ['FIREFOX']; o.add_argument('-headless'); o.set_preference('intl.accept_languages','de')
+  o=webdriver.FirefoxOptions(); o.binary_location=os.environ['FIREFOX']; o.add_argument('-headless'); o.set_preference('intl.accept_languages','de'); o.set_preference('browser.download.alwaysOpenPanel',False) # sonst landen die Tasten nach einem Download im Download-Fenster
   d=webdriver.Firefox(options=o,service=webdriver.FirefoxService(os.environ['GECKODRIVER']))
 else:
   o=webdriver.WebKitGTKOptions(); o.binary_location=os.environ.get('MINIBROWSER','/usr/lib/x86_64-linux-gnu/webkit2gtk-4.1/MiniBrowser'); o.add_argument('--automation')
@@ -83,7 +83,10 @@ try:
   klick('[data-k=bilddatei]'); ok(bis(ST+".startsWith('Das Bild liegt')"),'Bild gesichert: '+js('return '+ST))
   # Zeit
   zu('#uhr/'); klick('[data-k=ereignisneu]'); ok(bis("document.activeElement.id==='name'"),'Ereignis: Name gleich tippbar'); tippe('Nebel steigt',Keys.ENTER); ok(in_repo(lambda r:any('name: Nebel steigt' in v for v in r.values())),'Ereignis angelegt')
-  zu('#uhr/'); klick('[data-k=zeitvergeht]'); E('.zeitfenster'); klick('[data-k=uebernehmen]'); klick('.zeitfenster .steht button','Passiert'); ok(in_repo(lambda r:'tag: 2' in r.get(W+'zeit/kalender.md','') and any('name: Nebel steigt' in v and 'stand: passiert' in v for v in r.values())),'Lange Rast, Ereignis bestätigt'); ok(bis("!document.querySelector('.zeitfenster')"),'Fenster zu')
+  zu('#uhr/'); klick('[data-k=zeitvergeht]'); E('.zeitfenster'); klick('[data-k=uebernehmen]'); klick('.zeitfenster .steht button','Ist passiert'); ok(in_repo(lambda r:'tag: 2' in r.get(W+'zeit/kalender.md','') and any('name: Nebel steigt' in v and 'stand: passiert' in v for v in r.values())),'Lange Rast, Ereignis bestätigt'); ok(bis("!document.querySelector('.zeitfenster')"),'Fenster zu')
+  zu('#uhr/'); klick('.gewesen button','Doch offen'); ok(in_repo(lambda r:any('name: Nebel steigt' in v and 'stand: passiert' not in v for v in r.values())),'versehentlich Abgehaktes wieder offen'); ok(E('.steht','Nebel steigt'),'steht wieder an')
+  # Die Seite muss einem Auswahlfeld sofort folgen, auch wenn das Loslassen der Maus darin verschwindet.
+  js("document.body.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}))"); Select(E('[data-k=uhrholen]')).select_by_index(1); ok(E('.uhr.ohneuhr'),'ohne Countdown auf die Weltenuhr geholt, sofort zu sehen'); d.save_screenshot(f'/tmp/brewbox-pruefung/{art}_uhr.png')
   for x in ('kalender','ablauf'): zu(f'#{x}/'); ok(E('.monat' if x=='kalender' else '.ablauf table') and js('return document.documentElement.scrollWidth<=innerWidth'),x); d.save_screenshot(f'/tmp/brewbox-pruefung/{art}_{x}.png')
   # Lange Texte, eigener Abschnitt, Lore, Zeitleiste
   zu('#akte/'+W+'ort/hafen.md'); klick('[data-k="plus:teil:Ausführlich/Beschreibung"]'); time.sleep(.3); tippe('Teer und Salz.'); klick('.leithilfe summary'); time.sleep(.2); ok(js("return !document.querySelector('.leithilfe').open&&document.activeElement.className.includes('schreiben')"),'Leitfragen zuklappen, das Feld bleibt offen'); tippe(' Und Nebel.'); fertig(); ok(in_repo(lambda r:'## Ausführlich\n\n### Beschreibung\n\nTeer und Salz. Und Nebel.' in r[W+'ort/hafen.md']),'lange Beschreibung')
