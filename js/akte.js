@@ -12,6 +12,7 @@ const spieler = { k: 'seite:Für Spieler', gruppe: SPIELER, frage: 'Nur dieser T
 const geheim = { k: 'seite:Geheimnisse', gruppe: GEHEIM, frage: 'Was weiß niemand? Je Zeile ein Satz.' };
 const hinter = { k: 'seite:Akte', gruppe: HINTER, frage: 'Was sollte man außerdem wissen?' };
 const runde = { k: 'teil:Akte/Deine Runde', name: 'Deine Runde', gruppe: HINTER, frage: 'Was ist in deiner Runde anders?' };
+const faeden = { k: 'seite:Offene Fäden', gruppe: 'Offene Fäden', still: true, frage: 'Was folgt daraus noch? Je Zeile ein Satz. Steht auf der Weltenuhr, bis du es abhakst.' };
 const teil = (name, frage, mehr) => ({ k: `teil:${BLICK}/${name}`, name, gruppe: BLICK, frage, ...mehr });
 /** Felder für lange Texte. Was darin steht, bleibt in der Akte. */
 const lang = (art, fehlt = '') => THEMEN[art].map(([name, frage]) => ({ k: `teil:${LANG}/${name}`, name, gruppe: LANG, frage, ...(name === fehlt ? { fehlt: true } : {}) }));
@@ -73,6 +74,7 @@ export const VORLAGEN = {
     { k: `seite:${BLICK}`, gruppe: BLICK, frage: 'Was passiert, und wer ist dabei?' },
     { k: 'seite:Wenn die Gruppe eingreift', gruppe: 'Wenn die Gruppe eingreift', frage: 'Was ändert sich dann?' },
     { k: 'seite:Wenn nicht', gruppe: 'Wenn nicht', frage: 'Was folgt, wenn niemand etwas tut?' },
+    faeden,
     geheim, hinter, spieler,
   ],
   szene: [
@@ -102,6 +104,7 @@ export const VORLAGEN = {
     { k: `seite:${BLICK}`, gruppe: BLICK, frage: 'Die Session in ein paar Sätzen.' },
     { k: 'seite:Ereignisse', gruppe: 'Ereignisse' },
     { k: 'seite:Was ansteht', gruppe: 'Was ansteht', frage: 'Wo geht es weiter, was ist versprochen, was rückt näher?' },
+    faeden,
     { k: 'seite:Hinter den Kulissen', gruppe: 'Hinter den Kulissen', frage: 'Was hat das Gegenüber daraus gelernt, und was tut es als Nächstes?' },
     { k: 'seite:Dabei', gruppe: 'Dabei', frage: 'Wer und was kam vor?' }, spieler,
   ],

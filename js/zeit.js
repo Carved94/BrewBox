@@ -40,11 +40,35 @@ export const datumText = (k, tag) => { const d = datum(k, tag); return `${d.tag}
 export const zeitText = (k, tag, stufe) => `Tag ${tag}${stufe == null ? '' : ` · ${k.zeiten[Math.min(stufe, k.zeiten.length - 1)]}`}`;
 
 // ---- Ereignisse und Countdowns ----
+/** Ein Satz, worum es geht: für Überschriften, die man nach drei Wochen nicht mehr zuordnen kann. x: { felder, roh } */
+export function worum(x, lang = 170) {
+  const f = (k) => feldWert(x.roh, k), t = (f('seite:Auf einen Blick') || f('frei') || f('zeile:Anker') || x.felder.rolle || f('seite:Auslöser') || f('zeile:Will') || f('zeile:Wer') || '').replace(/\*\*|==|^\s*[-*>] /gm, '').replace(/\s+/g, ' ').trim();
+  return t.length > lang ? `${t.slice(0, lang).replace(/\s+\S*$/, '')} …` : t;
+}
 export const STAENDE = { passiert: 'Passiert', verhindert: 'Ausgefallen' };
 function ereignisAus(x, k) {
   const f = x.felder, tag = f.tag == null || f.tag === '' ? null : ganz(f.tag, null), stufe = Math.min(Math.max(0, ganz(f.stufe, 0)), k.zeiten.length - 1);
   return { x, pfad: x.pfad, name: x.name, tag, stufe, punkt: tag == null ? null : punkt(k, tag, stufe), stand: STAENDE[f.stand] ? f.stand : '', allein: f.laeuft !== 'gruppe', bekannt: f.wissen === 'bekannt', nach: f.nach ?? '' };
 }
+// ---- Offene Fäden: was aus Gespieltem noch folgt. Ein Faden steht dort, wo er herkommt: in der Session oder im Ereignis, unter „Offene Fäden“. ----
+const FADEN = 'seite:Offene Fäden';
+export const fadenText = (l) => l.map((f) => `- ${f.fertig ? '**Erledigt:** ' : ''}${f.text}`).join('\n');
+export const faedenAus = (roh) => feldWert(roh, FADEN).split('\n').map((z) => z.replace(/^\s*[-*] /, '').trim()).filter(Boolean).map((z) => { const m = z.match(/^\*\*Erledigt:\*\* ?(.*)$/); return { text: m ? m[1] : z, fertig: !!m }; });
+const mitFaeden = (roh, l) => setzeFeld(roh, FADEN, fadenText(l));
+const folgenVon = (roh, stand) => (STAENDE[stand] ? feldWert(roh, stand === 'passiert' ? 'seite:Wenn nicht' : 'seite:Wenn die Gruppe eingreift').split('\n').map((z) => z.replace(/^\s*[-*] /, '').trim()).filter(Boolean) : []);
+/** Entschieden: Aus „Wenn nicht“ oder „Wenn die Gruppe eingreift“ werden offene Fäden. Wird die Entscheidung geändert, gehen die der alten wieder, außer sie sind schon erledigt. */
+export function mitStand(roh, stand) {
+  const alt = folgenVon(roh, lies(roh).felder.stand), neu = folgenVon(roh, stand), da = faedenAus(roh).filter((f) => f.fertig || !alt.includes(f.text) || neu.includes(f.text));
+  return mitFaeden(setzeFeld(roh, 'kopf:stand', stand), [...da, ...neu.filter((t) => !da.some((f) => f.text === t)).map((text) => ({ text, fertig: false }))]);
+}
+const aendereFaeden = (pfad, wie) => tue([pfad], async () => { const t = (await hole(pfad)).text; await speichere(pfad, mitFaeden(t, wie(faedenAus(t)))); });
+export const neuerFaden = (pfad, text) => aendereFaeden(pfad, (l) => [...l, { text: text.replace(/\s*\n\s*/g, ' ').trim(), fertig: false }]);
+export const erledigeFaden = (pfad, text, fertig = true) => aendereFaeden(pfad, (l) => l.map((f) => (f.text === text ? { ...f, fertig } : f)));
+/** Alle Fäden einer Welt, die jüngste Session zuerst. */
+export const alleFaeden = (liste) => liste.filter((x) => x.art === 'protokoll' || x.art === 'ereignis').sort((a, b) => (Number(b.felder.welttag ?? b.felder.tag) || 0) - (Number(a.felder.welttag ?? a.felder.tag) || 0) || (Number(b.felder.nummer) || 0) - (Number(a.felder.nummer) || 0))
+  .flatMap((x) => (x.roh.includes('## Offene Fäden') ? faedenAus(x.roh).map((f) => ({ ...f, pfad: x.pfad, woher: x.art === 'protokoll' && x.felder.nummer ? `Session ${x.felder.nummer}` : x.name })) : []));
+export const letzteSession = (liste) => liste.filter((x) => x.art === 'protokoll').sort((a, b) => (Number(b.felder.nummer) || 0) - (Number(a.felder.nummer) || 0) || (b.felder.tag ?? '').localeCompare(a.felder.tag ?? ''))[0] ?? null;
+
 const zeilen = (t) => t.split('\n').map((z) => z.replace(/^\s*(?:[-*]|\d+\.(?=\s))\s*/, '').trim()).filter(Boolean);
 /** `uhr: 3 | 6` heißt: noch 3 von 6. Phasen „3: Text“ geschehen, wenn noch 3 übrig sind. Ausgänge „2: Text“ zählen doppelt beim Würfeln. */
 export function uhrAus(x) {
@@ -53,7 +77,7 @@ export function uhrAus(x) {
   const schon = new Set((x.felder.phasenda ?? '').split(' ').filter(Boolean).map(Number));
   const phasen = zeilen(feldWert(x.roh, 'seite:Phasen')).map((z) => { const m = z.match(/^(\d+)\s*[:.]\s*(.+)$/); return m ? { bei: Number(m[1]), text: m[2] } : null; }).filter(Boolean).sort((a, b) => b.bei - a.bei);
   const ausgaenge = zeilen(feldWert(x.roh, 'seite:Ausgänge')).map((z) => { const m = z.match(/^(\d+)\s*[:×x]\s*(.+)$/); return m ? { gewicht: Math.max(1, Number(m[1])), text: m[2] } : { gewicht: 1, text: z }; });
-  return { x, pfad: x.pfad, name: x.name, rest: Math.max(0, Math.min(rest, lang)), lang, takt: ['tag', 'stufe', 'hand'].includes(x.felder.takt) ? x.felder.takt : 'tag', wartet: !!x.felder.bedingung && x.felder.bedingungda !== 'ja', bedingung: x.felder.bedingung ?? '', fertig: x.felder.uhrende === 'ja', phasen, schon, ausgaenge };
+  return { x, pfad: x.pfad, name: x.name, rest: Math.max(0, Math.min(rest, lang)), lang, takt: ['tag', 'stufe', 'hand'].includes(x.felder.takt) ? x.felder.takt : 'tag', wartet: !!(x.felder.bedingung || x.felder.startnach) && x.felder.bedingungda !== 'ja', bedingung: x.felder.bedingung ?? '', startnach: x.felder.startnach ?? '', fertig: x.felder.uhrende === 'ja', phasen, schon, ausgaenge };
 }
 export const dringend = (u) => !u.wartet && u.rest <= Math.max(1, u.lang / 3);
 export const naechstePhase = (u) => u.phasen.find((p) => p.bei < u.rest)?.text ?? (u.ausgaenge.length === 1 ? u.ausgaenge[0].text : 'Zeit abgelaufen');
@@ -62,13 +86,16 @@ export const naechstePhase = (u) => u.phasen.find((p) => p.bei < u.rest)?.text ?
 export function zeitlage(liste, kalendertext) {
   const k = kalenderAus(kalendertext), jetzt = punkt(k, k.tag, k.stufe);
   const ereignisse = liste.filter((x) => x.art === 'ereignis').map((x) => ereignisAus(x, k)).sort((a, b) => (a.punkt ?? Infinity) - (b.punkt ?? Infinity) || a.name.localeCompare(b.name, 'de'));
-  const da = new Map(ereignisse.map((e) => [e.pfad, e])), uhren = liste.map(uhrAus).filter(Boolean).sort((a, b) => a.wartet - b.wartet || a.rest - b.rest);
+  const da = new Map(ereignisse.map((e) => [e.pfad, e])), uhren = liste.map(uhrAus).filter(Boolean);
+  // „Startet mit“: Ist das Ereignis passiert, läuft der Countdown. Gespeichert wird dafür nichts.
+  for (const u of uhren) { u.start = da.get(u.startnach) ?? null; if (u.start?.stand === 'passiert') u.wartet = false; else if (u.startnach && !u.start && !u.bedingung) u.wartet = false; }
+  uhren.sort((a, b) => a.wartet - b.wartet || a.rest - b.rest);
   for (const e of ereignisse) { e.vorher = da.get(e.nach) ?? null; e.pruefen = !e.stand && e.vorher?.stand === 'verhindert' && e.x.felder.geprueft !== 'ja'; }
   const steht = [
     ...ereignisse.filter((e) => !e.stand && e.punkt != null && e.punkt <= jetzt).map((e) => ({ was: 'ereignis', e, name: e.name })),
     ...uhren.filter((u) => !u.fertig && !u.wartet).flatMap((u) => [...u.phasen.filter((p) => p.bei >= u.rest && p.bei > 0 && !u.schon.has(p.bei)).map((p) => ({ was: 'phase', u, p, name: p.text })), ...(u.rest === 0 ? [{ was: 'ende', u, name: `${u.name}: abgelaufen` }] : [])]),
   ];
-  return { k, jetzt, ereignisse, uhren, steht, kommt: ereignisse.filter((e) => !e.stand && e.punkt != null && e.punkt > jetzt), ohneZeit: ereignisse.filter((e) => !e.stand && e.punkt == null), gewesen: ereignisse.filter((e) => e.stand === 'passiert') };
+  return { k, jetzt, ereignisse, uhren, steht, kommt: ereignisse.filter((e) => !e.stand && e.punkt != null && e.punkt > jetzt), ohneZeit: ereignisse.filter((e) => !e.stand && e.punkt == null), gewesen: ereignisse.filter((e) => e.stand === 'passiert'), faeden: alleFaeden(liste) };
 }
 /** Dasselbe, wenn gerade keine Liste zur Hand ist (Spieltisch). */
 export async function holeLage(welt) {
@@ -104,7 +131,7 @@ async function halteFest(welt, l, { text, plot, ort, bekannt = false, eingriff =
   return pfad;
 }
 export async function entscheideEreignis(e, stand) {
-  await aendereKopf(e.pfad, { stand });
+  await tue([e.pfad], async () => speichere(e.pfad, mitStand((await hole(e.pfad)).text, stand)));
   sage(stand ? `„${e.name}“ ist ${stand === 'passiert' ? 'passiert' : 'ausgefallen'}. Zurück geht es mit „Rückgängig“ oder unter „Schon entschieden“.` : `„${e.name}“ ist wieder offen.`);
 }
 export async function verschiebe(l, e, um) {
@@ -132,14 +159,14 @@ const gezogen = new Map(); // gewürfelter, noch nicht bestätigter Ausgang je C
 export function anstehendes(welt, l, { oeffne, neu }) {
   const knopf = (k, t, tu, klasse = '') => el('button', { 'data-k': k, className: klasse, onclick: async (ev) => { ev.currentTarget.disabled = true; await tu(); neu?.(); } }, t);
   const offene = l.steht.filter((s) => s.was === 'ereignis').map((s) => s.e);
-  const alle = (stand) => tue(offene.map((e) => e.pfad), async () => { for (const e of offene) await setze(e.pfad, { stand }); });
+  const alle = (stand) => tue(offene.map((e) => e.pfad), async () => { for (const e of offene) await speichere(e.pfad, mitStand((await hole(e.pfad)).text, stand)); });
   const vieles = offene.length > 3 ? [el('li', { className: 'steht vieles' }, el('span', {}), el('div', {}, el('span', { className: 'stehttitel' }, `${offene.length} Ereignisse auf einmal`), el('div', { className: 'chips' }, knopf('alleja', 'Alle passiert', () => alle('passiert')), knopf('allenein', 'Alle ausgefallen', () => alle('verhindert')))))] : [];
   return [...vieles, ...l.steht.map((s) => {
     const pfad = s.was === 'ereignis' ? s.e.pfad : s.u.pfad, id = `${s.was}:${pfad}:${s.p?.bei ?? ''}`;
     const titel = oeffne ? el('button', { className: 'stehttitel', 'data-k': `auf:${id}`, onclick: () => oeffne(pfad) }, s.name) : el('b', { className: 'stehttitel' }, s.name);
     if (s.was === 'ereignis') {
       const { e } = s, wann = e.punkt === l.jetzt ? 'jetzt' : `war für ${zeitText(l.k, e.tag, e.stufe)} geplant`;
-      return el('li', { className: 'steht', 'data-was': 'ereignis' }, symbol('ereignis'), el('div', {}, titel, el('small', {}, ['Noch offen', e.allein ? 'läuft von allein' : 'wartet auf die Gruppe', wann, e.vorher && !e.vorher.stand ? `erst nach: ${e.vorher.name}` : '', e.pruefen ? `prüfen, „${e.vorher.name}“ ist ausgefallen` : ''].filter(Boolean).join(' · ')),
+      return el('li', { className: 'steht', 'data-was': 'ereignis' }, symbol('ereignis'), el('div', {}, titel, worum(e.x) ? el('p', { className: 'worum' }, worum(e.x)) : null, el('small', {}, ['Noch offen', e.allein ? 'läuft von allein' : 'wartet auf die Gruppe', wann, e.vorher && !e.vorher.stand ? `erst nach: ${e.vorher.name}` : '', e.pruefen ? `prüfen, „${e.vorher.name}“ ist ausgefallen` : ''].filter(Boolean).join(' · ')),
         el('div', { className: 'chips' }, knopf(`ja:${id}`, 'Ist passiert', () => entscheideEreignis(e, 'passiert')), knopf(`nein:${id}`, 'Fällt aus', () => entscheideEreignis(e, 'verhindert')), knopf(`spaeter:${id}`, 'Später', () => verschiebe(l, e, 1)))));
     }
     if (s.was === 'phase') return el('li', { className: 'steht', 'data-was': 'phase' }, symbol('plot'), el('div', {}, titel, el('small', {}, `${s.u.name}, noch ${s.u.rest} von ${s.u.lang}`), el('div', { className: 'chips' }, knopf(`ja:${id}`, 'Ist passiert', () => entscheidePhase(welt, l, s, true)), knopf(`nein:${id}`, 'Fällt aus', () => entscheidePhase(welt, l, s, false)))));

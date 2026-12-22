@@ -126,7 +126,7 @@ export function chronik(f) {
     return el('div', { className: 'chronikkopf', 'data-pfad': x.pfad }, feld('nummer', 'Session', { type: 'number', min: 0 }), feld('tag', 'Gespielt am', { type: 'date' }));
   }
   function session(x, offen, treffer) {
-    const liste = ereignisse(x), text = kurzfassung(x), seiten = ['Was ansteht', 'Hinter den Kulissen', 'Für Spieler', 'Dabei'].map((n) => [n, feldWert(x.roh, `seite:${n}`)]).filter(([, w]) => w), nenne = f.nenne(), name = titel(x);
+    const liste = ereignisse(x), text = kurzfassung(x), seiten = ['Was ansteht', 'Offene Fäden', 'Hinter den Kulissen', 'Für Spieler', 'Dabei'].map((n) => [n, feldWert(x.roh, `seite:${n}`)]).filter(([, w]) => w), nenne = f.nenne(), name = titel(x);
     const punkt = (e, i) => (form?.pfad === x.pfad && form.i === i ? el('li', {}, formular(x, i)) : el('li', { 'data-ereignis': `${x.pfad}#${i}`, className: 'cereignis' }, el('div', { className: 'ctext' }, ...alsElemente(e.text, nenne)),
       el('div', { className: 'cfuss' }, ...e.betrifft.map(chip).filter(Boolean), ...e.wissen.map(weissEs), el('button', { className: 'leise', 'data-k': `ca:${x.pfad}:${i}`, onclick: () => schreibe_(x.pfad, i) }, 'Ändern'))));
     const knapp = el('div', { className: 'csumme', tabIndex: -1 }, ...alsElemente(text, nenne)), lang = text.length > 420;

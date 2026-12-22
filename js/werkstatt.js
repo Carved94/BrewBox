@@ -284,7 +284,7 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
     eingang: () => lebende().filter((x) => imEingang(x) && !x.felder.spaeter).length,
     zuletzt: () => { try { return JSON.parse(lager('brewbox-zuletzt') ?? '[]').map((p) => da.get(p)).find((x) => x && !x.tot && !INTERN.has(x.art)) ?? null; } catch { return null; } },
     abend: async () => { const p = await tischPlaymat(); return p?.pfad.startsWith(`${welt}/`) ? lies(p.text).felder.name : ''; },
-    vorbereiten: () => $('[data-modus=session]').click(),
+    vorbereiten: () => $('[data-modus=session]').click(), nenne: () => nenner()(),
   });
   const uhrkopf = el('div', {}), dieGeschichte = geschichte({
     oeffne: (p) => oeffne(p), gehe: (was, wert) => gehe(was, wert), zeige: () => zeige(), da: (p) => da.get(p) ?? null,
@@ -540,7 +540,7 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
     // Was die Gruppe hier über die Welt entdecken kann: offene Häppchen, die mit den Karten oder ihrem Ort zu tun haben.
     const stuecke = um.filter((x) => istThema(x.art)).flatMap((x) => geheimnisse(feldWert(x.roh, 'seite:Geheimnisse')).filter((g) => !g.enthuellt).map((g) => ({ x, g })));
     const liegt = [...await karten()], kampf = regelwerk.kaempfer(liegt);
-    return [el('h1', { className: 'listentitel' }, 'Passend zum Tisch'), kampf.length && !liegt.some((p) => da.get(p)?.art === 'encounter') ? el('div', { className: 'chips' }, el('button', { className: 'haupt', 'data-k': 'kampfausjetzt', title: kampf.map((p) => da.get(p).name).join(', '), onclick: () => regelwerk.kampfAus(liegt) }, `Kampf starten (${kampf.length})`)) : null, ...dieUhr.alsNaechstes(), stuecke.length ? el('h3', {}, 'Lore, die hier passt') : null, stuecke.length ? el('ul', { className: 'geheim lorejetzt' }, ...stuecke.slice(0, 8).map(({ x, g }) => el('li', {}, el('div', {}, ...alsElemente(g.text), el('button', { className: 'leise', 'data-k': `lj:${x.pfad}`, onclick: () => oeffne(x.pfad) }, x.name)), el('button', { className: 'zustand', 'aria-pressed': 'false', title: 'Antippen, sobald die Spieler es wissen', onclick: () => enthuelle(x.pfad, g.text) }, 'offen')))) : null, el('p', { className: 'frage' }, nah.length ? 'Hängt mit den Karten zusammen, die gerade auf dem Tisch liegen.' : 'Auf dem Tisch liegt nichts, womit etwas verbunden ist.'),
+    return [el('h1', { className: 'listentitel' }, 'Passend zum Tisch'), kampf.length && !liegt.some((p) => da.get(p)?.art === 'encounter') ? el('div', { className: 'chips' }, el('button', { className: 'haupt', 'data-k': 'kampfausjetzt', title: kampf.map((p) => da.get(p).name).join(', '), onclick: () => regelwerk.kampfAus(liegt) }, `Kampf starten (${kampf.length})`)) : null, ...dieUhr.alsNaechstes(lebende()), stuecke.length ? el('h3', {}, 'Lore, die hier passt') : null, stuecke.length ? el('ul', { className: 'geheim lorejetzt' }, ...stuecke.slice(0, 8).map(({ x, g }) => el('li', {}, el('div', {}, ...alsElemente(g.text), el('button', { className: 'leise', 'data-k': `lj:${x.pfad}`, onclick: () => oeffne(x.pfad) }, x.name)), el('button', { className: 'zustand', 'aria-pressed': 'false', title: 'Antippen, sobald die Spieler es wissen', onclick: () => enthuelle(x.pfad, g.text) }, 'offen')))) : null, el('p', { className: 'frage' }, nah.length ? 'Hängt mit den Karten zusammen, die gerade auf dem Tisch liegen.' : 'Auf dem Tisch liegt nichts, womit etwas verbunden ist.'),
       el('div', { className: 'listen' }, ...nah.map((x) => treffer(x, undefined, true))), zuletzt.length ? el('h3', {}, 'Zuletzt geöffnet') : null, el('div', { className: 'listen' }, ...zuletzt.map((x) => treffer(x, undefined, true)))].filter(Boolean);
   }
 
@@ -641,7 +641,7 @@ export function werkstatt(wurzel, { weltNeu = () => {} } = {}) {
       const nochmal = abschrift ? el('details', { className: 'abschrift' }, el('summary', {}, `Abschrift aus der Chronik (${abschrift.split('\n').length})`), ...alsElemente(abschrift)) : null;
       if (nochmal && !voll.length) return el('section', { className: 'aktenteil', 'data-gruppe': titel }, nochmal);
       const anbieten = leer.filter((y) => y.name && !y.fehlt && !x.tot);
-      if (!voll.length && !felder.some((y) => y.auswahl && y.fehlt) && !IMMER.has(titel) && titel !== 'Text') {
+      if (!voll.length && !felder.some((y) => y.auswahl && y.fehlt) && (!IMMER.has(titel) || felder.every((y) => y.still)) && titel !== 'Text') {
         return anbieten.length || haupt ? el('section', { className: 'aktenteil leise-teil', 'data-gruppe': titel }, el('h3', {}, titel), el('div', { className: 'chips' }, ...[haupt, ...anbieten.filter((y) => y !== haupt)].map(plus))) : null;
       }
       return el('section', { className: `aktenteil${titel === GRUPPE.SPIELER ? ' freigabe' : ''}`, 'data-gruppe': titel },

@@ -44,6 +44,10 @@ Alle Farben stehen als Variablen oben in `css/brewbox.css`.
 - **Ein Bild beantwortet eine Frage.** Überblick: Wer steht zu wem? Rund um: Was hängt an dieser Person? Eigenes Netz: Wer zählt bei diesem Anlass? Alles auf einmal ist nie der Anfang.
 - Verstorbene sind hohl, gestrichelt und durchgestrichen. Linien tragen Worte erst, wenn jemand ausgewählt ist.
 - Was passiert ist, ist ein gefüllter Punkt, was ansteht ein eckiger Ring. Ereignisse tragen ein Zeichen: ▸ läuft von allein, ◇ wartet auf die Gruppe, ✓ passiert, ✕ ausgefallen, ! prüfen.
+- **Was ansteht, erklärt sich.** Unter jeder Überschrift steht ein Satz, denn nach drei Wochen kennt niemand mehr jeden Titel.
+- **Ereignisse sind, was ohne die Gruppe geschieht.** Was auf die Gruppe wartet, gehört in eine Szene. Folgen stehen im auslösenden Ereignis unter „Wenn nicht“ und „Wenn die Gruppe eingreift“ und werden beim Entscheiden offene Fäden.
+- **Ein offener Faden steht dort, wo er herkommt** (Session oder Ereignis, Seite „Offene Fäden“). Die Weltenuhr sammelt sie nur. Es gibt keine eigene Akte dafür.
+- **Der Nachtrag fragt nur nach dem, was im Text vorkommt oder fällig war.**
 - Countdowns zeigen, was noch übrig ist. Im letzten Drittel wird der Balken gestreift.
 - Das Blatt für Spieler ist hell und in Vorleseschrift: Es sieht aus wie Papier, nicht wie das Programm.
 
